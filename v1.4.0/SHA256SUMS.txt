@@ -1,0 +1,2 @@
+f2a2340d4956aca32784795743fdf2d3b9f31d183ef7763d9a234c0f2bdd1a9a  WhatCanCross-1.4-macOS.zip
+880fbf448c9a5c8d94609eb7a06aeda1842ee0345ac0a7ffd318ea53dcbc5c9d  WhatCanCross-1.4-source.zip
