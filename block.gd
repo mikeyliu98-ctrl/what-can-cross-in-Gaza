@@ -148,6 +148,7 @@ func building(row):
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
 		if rng.randf()<.24:
 			slab(mid+outward*.18+UP*3.76,dir*.44,UP*.31,outward*.27,Color("998e74"))
+	minaret(ring,centroid,height)
 	var triangles=Geometry2D.triangulate_polygon(ring)
 	props.set_color(CONCRETE)
 	props.set_normal(UP)
@@ -156,6 +157,59 @@ func building(row):
 	if not distant and rng.randf()<.58:
 		slab(Vector3(centroid.x,.62,centroid.y)+height,Vector3.RIGHT*.66,UP*.66,Vector3.BACK*.69,METAL)
 	if not distant: rooftop(ring,points,centroid,height,floors,tone)
+
+func ring_band(center,radius,y0,y1,tint,sides=8,r1=-1.0):
+	if r1<0: r1=radius
+	for k in sides:
+		var a=Vector3(cos(k*TAU/sides),0,sin(k*TAU/sides))
+		var b=Vector3(cos((k+1)*TAU/sides),0,sin((k+1)*TAU/sides))
+		quad(props,center+a*radius+UP*y0,center+b*radius+UP*y0,center+b*r1+UP*y1,center+a*r1+UP*y1,tint*(.84+.16*a.x),1,1,(a+b).normalized())
+
+func minaret(ring,centroid,height):
+	# The map has no mosque data, so a few low, broad buildings become
+	# neighbourhood mosques. Their minarets mark the skyline from far away
+	# and carry the green lights seen across Gaza at night.
+	var roll=hash(ring)%1000
+	if roll>=32 or height.y>10: return
+	var radius=INF
+	for pt in ring:
+		radius=minf(radius,pt.distance_to(centroid))
+	if radius<4: return
+	var stone=Color("e3dccb")
+	var top=height.y-.08
+	var corner=ring[0].move_toward(centroid,2.2)
+	var base=Vector3(corner.x,top,corner.y)
+	var tall=18.0+float(roll%7)*1.6
+	ring_band(base,1.05,0,1.2,stone)
+	ring_band(base,.82,1.2,tall,stone)
+	ring_band(base,1.25,tall,tall+.25,Color("bfb6a2"))
+	ring_band(base,1.25,tall+.25,tall+1.0,stone*.9,8,1.25)
+	ring_band(base,.66,tall+1.0,tall+3.4,stone)
+	ring_band(base,.8,tall+3.4,tall+3.6,Color("bfb6a2"))
+	ring_band(base,.8,tall+3.6,tall+5.6,Color("4c7a5d"),8,.02)
+	slab(base+UP*(tall+6.1),Vector3.RIGHT*.02,UP*.5,Vector3.BACK*.02,Color("c9a74a"))
+	# Green light rings on the balconies.
+	for y in [tall+.95,tall+3.55]:
+		var r=1.27 if y<tall+2 else .82
+		lamps.set_color(Color(.4,1.,.5,1.))
+		for k in 8:
+			var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*r
+			var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*r
+			var n=(a+b).normalized()
+			lamps.set_normal(n)
+			for v in [base+a+UP*y,base+b+UP*y,base+b+UP*(y+.15),base+a+UP*y,base+b+UP*(y+.15),base+a+UP*(y+.15)]:
+				lamps.add_vertex(v)
+	# A low dome over the prayer hall.
+	var dome=Vector3(centroid.x,top,centroid.y)
+	var dr=minf(radius*.7,6.0)
+	ring_band(dome,dr,0,.6,stone)
+	var prev=dr
+	for k in range(1,5):
+		var r=dr*cos(k*PI/9)
+		ring_band(dome,prev,.6+dr*sin((k-1)*PI/9)*.9,.6+dr*sin(k*PI/9)*.9,Color("8fa3a8") if roll%2 else Color("c8b27a"),12,r)
+		prev=r
+	ring_band(dome,prev,.6+dr*sin(4*PI/9)*.9,.6+dr*.9,Color("8fa3a8") if roll%2 else Color("c8b27a"),12,0.0)
+	slab(dome+UP*(.6+dr*.9+.5),Vector3.RIGHT*.02,UP*.5,Vector3.BACK*.02,Color("c9a74a"))
 
 func wall_life(a,dir,outward,length,floors,face):
 	# Split air conditioners and laundry racks under the windows. Their own
