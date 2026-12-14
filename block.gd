@@ -40,6 +40,19 @@ var trees=[]
 var signs=0
 var distant=false
 var building_index=0
+# Houses added where the map had no footprints (tools/infill.py).
+static var infill_db
+var infill_level=-1
+var blade_signs=0
+var lanes=[]
+
+func facing_street(p,outward):
+	# True when a mapped street runs within a few metres in front of the wall.
+	var front=Vector2(p.x+outward.x*2.0,p.z+outward.z*2.0)
+	for row in lanes:
+		var q=Geometry2D.get_closest_point_to_segment(front,Vector2(row[1],row[2]),Vector2(row[3],row[4]))
+		if q.distance_to(front)<row[0]*.5+5.5: return true
+	return false
 var street_index=0
 
 func vertex(st,p,u,v):
@@ -118,7 +131,7 @@ func building(row):
 		var war_rng=RandomNumberGenerator.new()
 		war_rng.seed=hash(row)+53
 		# UNOSAT, 11 October 2025: 4 destroyed, 3 severe, 2 moderate, 1 possible.
-		level=int(tile_damage.get("b",{}).get(str(building_index),0))
+		level=int(tile_damage.get("b",{}).get(str(building_index),0)) if infill_level<0 else infill_level
 		tone.a=level/4.0
 		if level==4:
 			ruin_state=2
@@ -242,6 +255,8 @@ func building(row):
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
 		wall_life(a,dir,outward,length,floors,i)
+		if old_city(a) and level<2 and entry>0 and length>=4.5 and not mosque and mark==null and facing_street((a+b)*.5,outward):
+			souq_front(a,dir,outward,length,bays,entry,hash(row)+i)
 		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28:
 			var drain=a+dir*.43+height*.5+outward*.12
@@ -749,11 +764,13 @@ func street(row,index,scenery):
 	surface_rng.seed=hash(row)+11
 	var paved=width>=8 or (width>=6 and surface_rng.randf()<.7) or (width>4 and surface_rng.randf()<.5)
 	var damage=surface_rng.randf()*(.7 if width>=8 else 1.0)
+	var historic=old_city((a+b)*.5) and width<8
 	# UNOSAT and UN-Habitat road assessment, May 2024.
 	var road_level=int(tile_damage.get("r",{}).get(index,0)) if wartime else 0
-	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(1.0 if paved else 0.0,damage,road_level/4.0))
+	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(.5 if historic else (1.0 if paved else 0.0),damage,road_level/4.0))
 	if distant: return
 	var length=a.distance_to(b)
+	if historic and length>8: cable_bundle(a,b,dir,side,width,length)
 	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
 	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
@@ -870,8 +887,20 @@ func build_slice(data,materials,scenery,deadline):
 		if damage_db==null:
 			damage_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/damage.json"))
 		tile_damage=damage_db.get(tile_key,{})
+	lanes=data[0]
 	while building_index<data[1].size():
 		building(data[1][building_index])
+		building_index+=1
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	if infill_db==null:
+		infill_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/infill.json"))
+	var extra=infill_db.get(tile_key,[])
+	var mapped=data[1].size()
+	while building_index<mapped+extra.size():
+		var lot=extra[building_index-mapped]
+		infill_level=int(lot[1])
+		building([lot[0]]+lot.slice(2))
+		infill_level=-1
 		building_index+=1
 		if deadline and Time.get_ticks_usec()>=deadline: return false
 	while street_index<data[0].size():
@@ -883,6 +912,7 @@ func build_slice(data,materials,scenery,deadline):
 	if landmark_grounds==null: load_places()
 	for mark in landmark_grounds.get(tile_key,[]):
 		landmark_ground(mark,data[0])
+	old_city_ground()
 	finish_mesh(materials)
 	return true
 
@@ -1458,3 +1488,171 @@ func landmark_ground(mark,streets):
 	var facing=-across
 	sign_label(sign_at,facing,mark,1.6)
 	slab(sign_at+UP*.85,Vector3(facing.z,0,-facing.x)*1.3,UP*.85,facing*.05,Color("3a3f3a"))
+
+# --- Old City street life ------------------------------------------------------
+# The historic core around the Great Omari Mosque: paved lanes, souq shopfronts
+# with roll-up shutters, and the cable bundles strung between houses.
+const OLD_CENTER=Vector2(420,520)
+const OLD_RADII=Vector2(390,440)
+
+static func old_city(p):
+	var q=(Vector2(p.x,p.z) if p is Vector3 else p)-OLD_CENTER
+	return (q/OLD_RADII).length_squared()<1.0
+
+func old_city_ground():
+	# Interlocking pavers under the lanes and squares of the historic core.
+	var parts=tile_key.split("_")
+	if parts.size()!=2: return
+	var origin=Vector2(int(parts[0]),int(parts[1]))*160.0
+	var step=10.0
+	for i in 16:
+		for j in 16:
+			var c=origin+Vector2(i+.5,j+.5)*step
+			if not old_city(c): continue
+			var p=Vector3(origin.x+i*step,.004,origin.y+j*step)
+			var q=Vector3(step,0,0)
+			var r=Vector3(0,0,step)
+			quad(roads,p,p+q,p+q+r,p+r,Color(.5,.3,0),1,1,UP)
+
+func souq_front(a,dir,outward,length,bays,entry,local_seed):
+	# Ground floor bays become shops: a shutter box over each opening, some
+	# shutters rolled down and painted, others open with goods on the step.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=local_seed
+	var cell=length/bays
+	var shades=[Color("3f6b58"),Color("2f5674"),Color("6d7174"),Color("8a8f8c"),Color("7b4a33"),Color("3d4d3f")]
+	for j in bays:
+		if absf(j+.5-entry)<.1: continue
+		if cell<2.2: continue
+		var mid=a+dir*cell*(j+.5)
+		var half=dir*cell*.4
+		var face=mid+outward*.07
+		# Rolled shutter housing and guide rails.
+		var box_front=face+outward*.22
+		quad(props,box_front-half*1.02+UP*2.56,box_front+half*1.02+UP*2.56,box_front+half*1.02+UP*2.88,box_front-half*1.02+UP*2.88,Color("5a5e5b"),1,1,outward)
+		quad(props,face-half*1.02+UP*2.56,face+half*1.02+UP*2.56,box_front+half*1.02+UP*2.56,box_front-half*1.02+UP*2.56,Color("3c3f3d"),1,1,-UP)
+		for s in [-1,1]:
+			var rail=face+half*s+outward*.05
+			quad(props,rail-dir*.035,rail+dir*.035,rail+dir*.035+UP*2.56,rail-dir*.035+UP*2.56,Color("4b4f4d"),1,1,outward)
+		var roll=local_rng.randf()
+		var paint=shades[local_rng.randi()%shades.size()]
+		if roll<.38:
+			# Shutter down: ribbed steel with a faded paint band.
+			var bottom=face+UP*.05
+			if local_rng.randf()<.3: paint=paint.lerp(Color("8a5a3a"),.3)
+			quad(props,bottom-half,bottom+half,bottom+half+UP*2.52,bottom-half+UP*2.52,paint,1,1,outward)
+			var lip=bottom+outward*.008
+			for k in range(1,12):
+				var y=UP*(2.52*k/12)
+				quad(props,lip-half+y,lip+half+y,lip+half+y+UP*.035,lip-half+y+UP*.035,paint*.62,1,1,outward)
+			var lock=lip+UP*.1
+			quad(props,lock-dir*.06,lock+dir*.06,lock+dir*.06+UP*.06,lock-dir*.06+UP*.06,Color("c9b27a"),1,1,outward)
+		elif roll<.82:
+			# Shutter up, goods spilling onto the pavement.
+			var kind=local_rng.randi()%5
+			var step_out=mid+outward*.55
+			if kind==0:
+				# Grocer: tilted crates of produce on a trestle.
+				slab(step_out+UP*.42,half*.9,UP*.03,outward*.42,Color("8a6a45"))
+				for k in 3:
+					var crate=step_out+half*(k-1)*.62+UP*.6
+					slab(crate,dir*cell*.12,UP*.13,outward*.32,Color("a77a45"))
+					var fruit=[Color("c4572d"),Color("d6a13c"),Color("7d9442"),Color("932e3a"),Color("e2c35a")][local_rng.randi()%5]
+					var top=crate+UP*.15
+					quad(props,top-dir*cell*.11-outward*.3,top+dir*cell*.11-outward*.3,top+dir*cell*.11+outward*.3,top-dir*cell*.11+outward*.3,fruit)
+				for k in 2:
+					slab(step_out+half*(k*2-1)*.86+UP*.21,dir*.03,UP*.21,outward*.03,METAL)
+			elif kind==1:
+				# Spice and grain sacks with rolled-down tops.
+				for k in local_rng.randi_range(3,5):
+					var sack=step_out+half*local_rng.randf_range(-.85,.85)+outward*local_rng.randf_range(-.15,.2)
+					var grain=[Color("c2562c"),Color("d8b04a"),Color("8b5a2b"),Color("e8dcc0"),Color("6f7a36")][local_rng.randi()%5]
+					slab(sack+UP*.22,dir*.19,UP*.22,outward*.17,Color("cdbb93"))
+					quad(props,sack+UP*.45-dir*.17-outward*.15,sack+UP*.45+dir*.17-outward*.15,sack+UP*.45+dir*.17+outward*.15,sack+UP*.45-dir*.17+outward*.15,grain)
+			elif kind==2:
+				# Clothes and bags hung from the shutter box.
+				for k in 4:
+					var hook=face+half*(k/1.5-1.0)*.85+UP*2.5+outward*.22
+					var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("1e1f22"),Color("d9a441"),Color("5b7d4e")][local_rng.randi()%6]
+					var drop=local_rng.randf_range(.7,1.2)
+					quad(props,hook-dir*.2,hook+dir*.2,hook+dir*.24-UP*drop,hook-dir*.24-UP*drop,cloth,1,1,outward)
+			elif kind==3:
+				# Household goods: stacked plastic tubs and buckets.
+				for k in 3:
+					var stack=step_out+half*(k-1)*.75
+					var plastic=[Color("2f7fb6"),Color("d63c3c"),Color("e9c03a"),Color("38a067")][local_rng.randi()%4]
+					var tall=local_rng.randi_range(2,4)*.24
+					slab(stack+UP*tall*.5,dir*.18,UP*tall*.5,outward*.18,plastic)
+			else:
+				# A chair by the door for the shopkeeper.
+				var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
+				var seat=step_out+half*.5
+				slab(seat+UP*.22,dir*.2,UP*.22,outward*.2,plastic*.92)
+				slab(seat+UP*.45,dir*.21,UP*.02,outward*.21,plastic)
+				slab(seat+UP*.72-outward*.2,dir*.2,UP*.27,outward*.02,plastic)
+			prop_collider(step_out,dir,.6,.8,cell*.85)
+		if roll>=.38 and roll<.82 and local_rng.randf()<.45:
+			# Canvas awning over the open shop, cranked down on its arms.
+			var canvas=[Color("2d6a4f"),Color("9b2226"),Color("1d4e89"),Color("c9a227"),Color("6c757d")][local_rng.randi()%5]
+			var top=face+UP*2.62
+			var lip=top+outward*1.25-UP*.42
+			for k in 4:
+				var s0=-half+half*(k/2.0)
+				var s1=-half+half*((k+1)/2.0)
+				var tint=canvas if k%2 else canvas.lerp(Color("efe6d0"),.55)
+				quad(props,top+s0,top+s1,lip+s1,lip+s0,tint)
+				quad(props,lip+s0,lip+s1,lip+s1-UP*.16,lip+s0-UP*.16,tint*.85,1,1,outward)
+			for sgn in [-1,1]:
+				var arm=face+half*sgn*.95+UP*1.95
+				var tip=lip+half*sgn*.95
+				quad(props,arm,tip,tip+UP*.03,arm+UP*.03,METAL)
+		if blade_signs<14 and local_rng.randf()<.12:
+			# A sign hung at right angles so it reads from along the lane.
+			blade_signs+=1
+			var board_tone=[Color("f2ead3"),Color("1f4f3a"),Color("7a1f22"),Color("1d3d63")][local_rng.randi()%4]
+			var hang=face+half*.9+UP*3.35+outward*.72
+			slab(hang,outward*.55,UP*.3,dir*.035,board_tone)
+			slab(hang+UP*.36-outward*.1,outward*.62,UP*.018,dir*.018,METAL)
+			var label=Label3D.new()
+			label.font=preload("res://fonts/NotoSansArabic-Regular.ttf")
+			label.font_size=56
+			label.pixel_size=.0062
+			label.outline_size=0
+			label.modulate=Color("1d1d1b") if board_tone.v>.7 else Color("f1e7c7")
+			label.text=["صيدلية","حلاق","عطارة","ذهب","أحذية","اتصالات","مطعم","كهرباء","ملابس","فلافل"][local_rng.randi()%10]
+			for sgn in [-1,1]:
+				var side_label=label.duplicate() if sgn>0 else label
+				side_label.position=hang+dir*(.04*sgn)
+				side_label.rotation.y=atan2(dir.x*sgn,dir.z*sgn)
+				side_label.double_sided=false
+				side_label.visibility_range_end=60
+				add_child(side_label)
+		# Painted shop board above the shutter on some bays.
+		if local_rng.randf()<.3:
+			var board_tone=[Color("1f4f3a"),Color("7a1f22"),Color("1d3d63"),Color("e3d6b0")][local_rng.randi()%4]
+			slab(face+UP*3.02+outward*.06,half,UP*.2,outward*.04,board_tone)
+
+func cable_bundle(a,b,dir,side,width,length):
+	# Low-voltage and phone lines zig-zag across the lanes between houses.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+7
+	var count=mini(5,int(length/7))
+	var half=side*(width*.5+1.6)
+	for n in count:
+		var t0=local_rng.randf_range(.05,.95)*length
+		var t1=clampf(t0+local_rng.randf_range(-6,6),0,length)
+		var h0=local_rng.randf_range(4.2,6.4)
+		var h1=local_rng.randf_range(4.2,6.4)
+		var start=a+dir*t0-half+UP*h0
+		var end=a+dir*t1+half+UP*h1
+		var sag=local_rng.randf_range(.35,.9)
+		var tone=Color("1f2021") if local_rng.randf()<.8 else Color("3b3b35")
+		var lines=local_rng.randi_range(1,2)
+		for l in lines:
+			var off=UP*(l*.07)+dir*(l*.05)
+			var prev=start+off
+			for k in 4:
+				var t=(k+1)/4.0
+				var p=start.lerp(end,t)+off-UP*sag*sin(PI*t)
+				quad(props,prev,p,p+UP*.028,prev+UP*.028,tone)
+				prev=p

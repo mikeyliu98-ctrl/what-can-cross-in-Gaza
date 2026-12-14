@@ -47,7 +47,39 @@ void fragment() {
 	float sunk = max(broken, hole) * (1.-fade*.5);
 	vec3 pothole = dirt*mix(.62, .85, smoothstep(.0,.1,hole_shape-.04));
 	vec3 col = mix(asphalt_col, mix(dirt, pothole, hole), sunk);
-	col = mix(dirt, col, step(.5, paved));
+	col = mix(dirt, col, step(.75, paved));
+	// Old City lanes: interlocking concrete pavers laid in alternating
+	// blocks, sand swept into the joints, oil stains and missing pieces.
+	float laid = step(.25, paved) * step(paved, .75);
+	if (laid > .5) {
+		vec2 block = floor(ground / 1.2);
+		bool turn = mod(block.x + block.y, 2.) > .5;
+		vec2 q = turn ? ground.yx : ground;
+		q /= vec2(.24, .12);
+		q.x += .5 * mod(floor(q.y), 2.);
+		vec2 brick = floor(q);
+		vec2 f = fract(q);
+		float aa = fwidth(q.x) * 1.5;
+		float joint = min(min(f.x, 1.-f.x) * .24, min(f.y, 1.-f.y) * .12);
+		float seam = 1. - smoothstep(.006, .012 + aa * .1, joint);
+		float tone = pick2(brick + block * 7.);
+		vec3 grey = vec3(.5, .485, .455) * (.78 + .36 * tone);
+		vec3 ochre = vec3(.6, .47, .36) * (.8 + .3 * tone);
+		vec3 paver = mix(grey, ochre, step(.93, tone) + .25 * smoothstep(.3, .8, texture(sand, ground * .02).r));
+		paver *= .88 + .2 * fine;
+		vec3 grout = dust * vec3(.8, .74, .64);
+		vec3 laidcol = mix(paver, grout, seam * (1. - fade) * .75);
+		// Distant pavers read as their average with sand in the joints.
+		laidcol = mix(laidcol, mix(paver, grout, .3), fade * .6);
+		// Missing pavers, oil and tea stains, drifted sand.
+		float gone = step(.985 - damage * .02, pick2(brick * 1.7 + 4.)) * (1. - fade);
+		laidcol = mix(laidcol, dirt * .8, gone);
+		float stain = smoothstep(.62, .82, texture(asphalt, ground * .045).r) * .35;
+		laidcol *= 1. - stain;
+		float drift = smoothstep(.62, .9, grit + .25 * fine);
+		laidcol = mix(laidcol, dirt, drift * .55);
+		col = laidcol;
+	}
 	// Old strike craters: a scorched pit with a ring of thrown debris.
 	vec2 big = floor(ground / 40.);
 	float cp = pick2(big + 3.1);
