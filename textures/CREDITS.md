@@ -1,0 +1,7 @@
+# Art credits
+
+- The white World Food Programme mark is from the [WFP site](https://cdn.wfp.org/guides/ui/assets/v0.0.1/logos/standard/en/wfp-logo-standard-white-en.svg). WFP retains its rights to its emblem. Its depiction on vehicles and uniforms in this independent fictional game does not indicate affiliation or endorsement.
+- Head and hand geometry was adapted from the [MakeHuman community base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier. Run `python3 tools/anatomy.py /path/to/base.obj` with NumPy to regenerate the three mesh extracts. Clothing, movement and materials are original game designs. The figures do not represent specific people.
+- CC0 surfaces and sky by [Poly Haven](https://polyhaven.com/license) include [Worn Asphalt](https://polyhaven.com/a/worn_asphalt), [Worn Cracked Plaster](https://polyhaven.com/a/worn_cracked_plaster), [Worn Mossy Plasterwall](https://polyhaven.com/a/worn_mossy_plasterwall), [Concrete Debris](https://polyhaven.com/a/concrete_debris), [Sandy Gravel](https://polyhaven.com/a/sandy_gravel) and [Kloofendal Misty Morning](https://polyhaven.com/a/kloofendal_misty_morning_puresky).
+- Barlow and Noto Sans Arabic use the SIL Open Font License. Noto Sans Arabic copyright 2010 and 2012–2020 Google Inc., 2015–2020 Google LLC. License texts are in fonts/.
+- See data/README.md for OpenStreetMap credits.

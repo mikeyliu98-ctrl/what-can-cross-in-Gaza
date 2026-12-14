@@ -7,7 +7,7 @@ var tires = []
 var gate_arms = []
 var pots = []
 var smoke = []
-var legs = []
+var palm_mesh
 var sand = "c1a17f"
 var dark = "253a3c"
 var teal = "237b79"
@@ -97,15 +97,17 @@ func crate(parent, id, type):
 	return b
 
 func truck():
+	var profile=preload("res://profile.gd")
+	var blue="006da9"
 	var b = AnimatableBody3D.new()
 	b.sync_to_physics = false
 	add_child(b)
 	box(b,0,0.81,0.6,2.52,0.22,4.52,"54605c",true)
 	box(b,0,0.6,-0.5,1.8,0.28,5.6,dark)
-	box(b,0,1.24,-2.62,2.52,1.5,1.88,"f1e7cb",true)
+	box(b,0,1.24,-2.62,2.52,1.5,1.88,"f6f7f5",true)
 	box(b,0,2.38,-2.62,2.47,0.98,1.84,"274554",true)
 	box(b,0,2.93,-2.59,2.63,0.18,2,white)
-	box(b,0,1.53,-2.62,2.54,0.24,1.9,teal)
+	box(b,0,1.53,-2.62,2.54,0.24,1.9,blue)
 	box(b,0,0.7,-3.62,2.67,0.28,0.26,dark)
 	box(b,0,1.1,-3.59,1.32,0.54,0.1,dark)
 	box(b,0,0.74,-3.76,0.62,0.17,0.03,gold)
@@ -127,8 +129,8 @@ func truck():
 		box(b,side*1.41,2.48,-3.22,0.38,0.055,0.06,dark)
 		box(b,side*1.57,2.25,-3.22,0.17,0.44,0.18,dark)
 		box(b,side*1.283,1.765,-2.32,0.055,0.06,0.27,dark)
-		box(b,side*1.24,1.19,0.6,0.09,0.55,4.48,teal,true)
-		box(b,side*1.24,1.48,0.6,0.1,0.06,4.48,"9ccac0")
+		box(b,side*1.24,1.19,0.6,0.09,0.55,4.48,blue,true)
+		box(b,side*1.24,1.48,0.6,0.1,0.06,4.48,"bdd6e0")
 		for j in 5:
 			box(b,side*1.301,1.17,-1.54+j*1.07,0.044,0.62,0.08,dark)
 		for z in [-2.57,1.75]:
@@ -138,37 +140,32 @@ func truck():
 			cylinder(wheel,0.24*side,0,0,0.32,0.06,"9aa39e").rotation.z = PI/2
 			cylinder(wheel,0.29*side,0,0,0.15,0.09,dark,6).rotation.z = PI/2
 		box(b,side,0.74,2.89,0.38,0.15,0.065,"bc4634")
-	box(b,0,1.16,2.82,2.54,0.53,0.12,teal,true)
-	sign_text(b,"FIELD   /   01",Vector3(0,1.16,2.89),0.31)
+	box(b,0,1.16,2.82,2.54,0.53,0.12,blue,true)
+	profile.badge(b,Vector3(0,1.16,2.89),1.01)
+	box(b,0,2.37,-1.65,2.31,.92,.07,blue)
+	profile.badge(b,Vector3(0,2.37,-1.603),1.78)
+	box(b,0,1.63,-3.6,1.31,.55,.084,blue)
+	profile.badge(b,Vector3(0,1.63,-3.65),1.12,PI)
+	for s in [-1,1]:
+		box(b,1.283*s,1.55,-2.62,.06,.71,1.53,blue)
+		profile.badge(b,Vector3(1.32*s,1.55,-2.62),1.39,s*PI/2)
+		for j in 2:
+			profile.badge(b,Vector3(1.304*s,1.19,-1.01+2.14*j),.94,s*PI/2)
 	return b
 
-func person(p, coat, player=false):
-	var b = CharacterBody3D.new()
+func person(p,variant,gender,style,worker=false):
+	var b=preload("res://walker.gd").new()
+	b.npc=true
+	b.crew=worker
+	b.variant=variant
+	b.identity.gender=gender
+	b.identity.style=style
+	b.identity.tone=variant%3
 	add_child(b)
-	b.position = p
-	if player:
-		collider(b,Vector3(0,0.84,0),Vector3(0.54,1.66,0.54))
-		b.collision_layer = 4
-		b.collision_mask = 1
-	var skin = "ad6846"
-	for s in [-1,1]:
-		var leg = group(b,Vector3(s*0.15,0.8,0))
-		if player:
-			legs.append(leg)
-		box(leg,0,-0.4,0,0.235,0.73,0.26,"364857")
-		box(leg,0,-0.7,-0.055,0.245,0.18,0.36,dark)
-		box(b,s*0.365,1.1,0,0.18,0.55,0.31,"f7d8a1")
-		box(b,s*0.365,0.78,0,0.17,0.21,0.2,skin)
-	box(b,0,1.08,0,0.57,0.76,0.4,coat)
-	box(b,0,0.96,0,0.59,0.095,0.41,white)
-	box(b,0,1.63,-0.025,0.42,0.43,0.42,skin)
-	box(b,0,1.8,0.01,0.47,0.19,0.465,dark)
-	box(b,0,1.54,0.16,0.47,0.52,0.19,dark)
-	if player:
-		box(b,0,1.42,0.06,0.6,0.14,0.46,teal)
-		for x in [-0.18,0.18]:
-			box(b,x,1.18,0.21,0.054,0.38,0.026,white)
+	b.position=p
+	b.scale=Vector3.ONE*(.93+.024*(variant%5))
 	return b
+
 func cart(player):
 	var g = group(player,Vector3(0,0,-1.02))
 	g.visible=false
@@ -193,39 +190,59 @@ func belts(b):
 func lighting():
 	var sun=DirectionalLight3D.new()
 	add_child(sun)
-	sun.rotation_degrees=Vector3(-42,132,0)
-	sun.light_color=Color("ffe8ca")
-	sun.light_energy=0.61
+	sun.rotation_degrees=Vector3(-26,132,0)
+	sun.light_color=Color("ffdcad")
+	sun.light_energy=0.93
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=70
-	sun.shadow_bias=0.045
+	sun.directional_shadow_max_distance=96
+	sun.shadow_bias=0.047
 	var e=Environment.new()
 	e.background_mode=Environment.BG_SKY
 	e.sky=Sky.new()
-	var sk=ProceduralSkyMaterial.new()
-	sk.sky_top_color=Color("4989ac")
-	sk.sky_horizon_color=Color("ffecd0")
-	sk.sky_curve=0.26
-	sk.ground_horizon_color=Color("ffe7ba")
+	var sk=PanoramaSkyMaterial.new()
+	sk.panorama=preload("res://textures/morning.hdr")
+	sk.energy_multiplier=.59
 	e.sky.sky_material=sk
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color=Color("d1e5ff")
-	e.ambient_light_energy=0.55
+	e.ambient_light_color=Color("ccdbdf")
+	e.ambient_light_energy=0.36
+	e.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
 	e.fog_enabled=true
-	e.fog_light_color=Color("f4ddc1")
-	e.fog_density=0.0045
-	e.fog_sky_affect=0.09
+	e.fog_light_color=Color("bbbaaa")
+	e.fog_density=0.008
+	e.fog_sky_affect=.22
+	e.adjustment_enabled=true
+	e.adjustment_saturation=.77
+	e.adjustment_contrast=1.1
 	var env=WorldEnvironment.new()
 	env.environment=e
 	add_child(env)
+	var layer=CanvasLayer.new()
+	layer.layer=-1
+	# Draw the film layer behind the menus.
+	add_child(layer)
+	var screen=ColorRect.new()
+	screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.material=ShaderMaterial.new()
+	screen.material.shader=preload("res://weather.gdshader")
+	layer.add_child(screen)
+
+func terrain(obj,texture,tiling):
+	var mat=obj.material_override.duplicate()
+	mat.albedo_texture=texture
+	mat.uv1_triplanar=true
+	mat.uv1_scale=Vector3.ONE/tiling
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	obj.material_override=mat
 
 func build(sites):
 	rng.seed=1234
 	lighting()
 	var base=StaticBody3D.new()
 	add_child(base)
-	box(base,0,-0.23,-201,240,0.42,630,sand,true)
-	box(base,0,-0.01,-207,12,0.02,432,"797b70")
+	terrain(box(base,0,-0.23,-201,240,0.42,630,sand,true),preload("res://textures/sandy_gravel.jpg"),5)
+	terrain(box(base,0,-0.01,-207,12,0.02,432,"c5c6bb"),preload("res://textures/worn_asphalt.jpg"),6)
 	for i in 109:
 		box(self,0,0.012,8-4*i,0.14,0.02,2,white)
 	for s in [-1,1]:
@@ -268,7 +285,9 @@ func marking(x,z,w,d,tone):
 		box(self,x,0.045,z+s*d/2,w,0.018,0.113,tone)
 
 func yard():
-	box(self,0,0.015,0,25,0.026,18,"a79882")
+	person(Vector3(-7.3,0,-1.7),0,1,0,true).rotation.y=-2.2
+	person(Vector3(5,0,3.8),3,0,1,true).rotation.y=.7
+	terrain(box(self,0,0.015,0,25,0.026,18,"d3c7b5"),preload("res://textures/concrete_debris.jpg"),7)
 	marking(0,-0.4,4.2,8.5,white)
 	for side in [-1,1]:
 		var color=teal if side<0 else "ba5228"
@@ -298,7 +317,7 @@ func yard():
 func warehouse(x,z,yaw):
 	var g=group(self,Vector3(x,0,z))
 	g.rotation.y=yaw
-	box(g,0,3,0,20,6,8,"dbb077")
+	terrain(box(g,0,3,0,20,6,8,"dbb077"),preload("res://textures/worn_mossy_plasterwall.jpg"),6)
 	for s in [-1,1]:
 		box(g,s*5.2,6.65,0,10.8,0.26,9,"526260").rotation.z=-s*0.12
 		box(g,s*5.2,6.42,-4.47,10.8,0.32,0.16,"ac5030").rotation.z=-s*0.12
@@ -332,7 +351,7 @@ func container_box(x,y,z,c):
 func building(x,z,n):
 	var h=n*3.2
 	var c=["e8bd92","b99076","cca68c","e4cdab"][rng.randi()%4]
-	box(self,x,h/2,z,8,h,8,c)
+	terrain(box(self,x,h/2,z,8,h,8,c),preload("res://textures/worn_cracked_plaster.jpg"),5)
 	box(self,x,h,z,8.4,0.43,8.4,"dfc5a6")
 	cylinder(self,x+1,h+1,z,0.89,1.7,"676968",8)
 	for j in n:
@@ -342,16 +361,12 @@ func building(x,z,n):
 			box(self,x,y,z+i*2.5,8.05,1.66,1.25,"72695b")
 
 func palm(x,z,scale_factor):
-	var g=group(self,Vector3(x,0,z))
-	g.scale=Vector3.ONE*scale_factor
-	cylinder(g,0,3.1,0,0.33,6.2,"885536",7,0.53).rotation.z=0.06
-	for i in 11:
-		var leaf=group(g,Vector3(-0.2,6.1,0))
-		leaf.rotation.y=i*2.4
-		leaf.rotation.z=rng.randf_range(-0.34,0.6)
-		var c=["58663b","808744","445638"][i%3]
-		box(leaf,0.99,0.18,0,2.15,0.17,0.62,c).rotation.z=0.17
-		box(leaf,2.47,0.05,0,1.43,0.16,0.49,c).rotation.z=-0.52
+	if not palm_mesh: palm_mesh=preload("res://grove.gd").new().build(true)
+	var tree=MeshInstance3D.new()
+	tree.mesh=palm_mesh
+	tree.position=Vector3(x,0,z)
+	tree.scale=Vector3.ONE*scale_factor
+	add_child(tree)
 
 func cone(x,z):
 	box(self,x,0.08,z,0.53,0.15,0.53,dark)
@@ -382,7 +397,7 @@ func station(s,i):
 	marking(7,z,5,5,white)
 	marking(0,z,9,10,gold)
 	sign_text(self,"RECEIVE",Vector3(7,0.056,z+1.6),0.77).rotation.x=-PI/2
-	person(Vector3(9.4,0,z-1.6),c).rotation.y=PI/2
+	person(Vector3(9.4,0,z-1.6),[2,3,4][i],[0,1,0][i],[1,2,2][i]).rotation.y=PI/2
 	for j in 3:
 		var g=group(self,Vector3(14,0,z+8*j-8))
 		for side in [-1,1]:

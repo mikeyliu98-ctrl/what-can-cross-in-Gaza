@@ -9,6 +9,7 @@ var crates = {}
 var minutes = 480
 var entry = "Pending"
 var incident = ""
+var coordinator = "Mariam"
 var medical = "No injuries reported to dispatch."
 var disabled = false
 var affected = -1
@@ -132,7 +133,7 @@ func disrupt(i):
 	else:
 		update(i,"Closed","Dispatch has suspended all movement here. Withdraw.")
 		if incident == "player":
-			medical = "Mariam, our coordinator, died in the strike. I spoke to her just before the handoff. Other injuries are unknown."
+			medical = coordinator+", our coordinator, died in the strike. We spoke just before the handoff. Other injuries are unknown."
 		elif incident == "colleague":
 			medical = "Adel, our driver, died in the strike. He used to bring coffee for the early shift. Other injuries are unknown."
 	for id in ids("held") + ids("zone"):

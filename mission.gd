@@ -11,6 +11,11 @@ var ui = PanelUI.new()
 var cam = Camera3D.new()
 var truck
 var player
+var preview_turn=0.0
+var fill=OmniLight3D.new()
+var overhead=false
+var yaw=0.0
+var pitch=-.34
 var cart
 var straps
 var bodies = {}
@@ -73,13 +78,19 @@ func _ready():
 		options[k] = cfg.get_value("effects",k,options[k])
 	add_child(world)
 	add_child(cam)
+	add_child(fill)
+	fill.omni_range=3.0
+	fill.light_color=Color("ffede0")
+	fill.light_energy=.75
 	add_child(audio)
 	add_child(engine)
 	engine.stream = sound(56,0.5,true)
 	engine.volume_db = -25
 	world.build(book.sites)
 	truck = world.truck()
-	player = world.person(Vector3(-3,0,2),"f18a30",true)
+	player = preload("res://walker.gd").new()
+	world.add_child(player)
+	player.position=Vector3(-3,0,2)
 	cart = world.cart(player)
 	straps = world.belts(truck)
 	for id in book.crates:
@@ -368,12 +379,13 @@ func drive(dt):
 				break
 
 func walk(dt):
-	var v = Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized()
+	if not overhead:
+		yaw+=axis(KEY_LEFT,KEY_RIGHT)*dt*2
+		pitch=clampf(pitch+axis(KEY_UP,KEY_DOWN)*dt,-.95,.32)
+	var v = Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,0 if overhead else yaw)
 	if v.length()>0:
 		player.rotation.y=atan2(-v.x,-v.z)
-	motion += dt*10
-	for i in 2:
-		world.legs[i].rotation.x=sin(motion+i*PI)*0.45*v.length()
+	player.animate(dt,v.length()*3.4,not carried.is_empty() or dolly)
 	player.velocity=v*(2.45 if dolly else (3.4 if carried.is_empty() else 1.8))
 	player.velocity.y=-2
 	player.move_and_slide()
@@ -419,9 +431,16 @@ func animate_strike(dt):
 		page="dispatch"
 
 func camera_pose():
-	if page=="title" or (page=="settings" and back=="title"):
-		cam.position=Vector3(-10,4.4,-12)
-		cam.look_at(Vector3(3.9,1.75,-2.5))
+	cam.fov=43
+	fill.visible=page=="profile"
+	if page=="profile":
+		fill.position=player.position+Vector3(-.65,1.9,1.35)
+		player.rotation.y=PI+.43+preview_turn
+		cam.position=player.position+Vector3(-.09,1.47,1.79)
+		cam.look_at(player.position+Vector3(-.38,1.23,0))
+	elif page=="title" or (page=="settings" and back=="title"):
+		cam.position=Vector3(-8.6+sin(elapsed*.13)*.25,2.1,-10.7)
+		cam.look_at(Vector3(2.4,1.75,-2.3))
 	elif strike>=0:
 		var j = Vector3.ZERO
 		if options["Camera shake"] and strike>0.88 and strike<1.6:
@@ -431,6 +450,15 @@ func camera_pose():
 	elif driving:
 		cam.position=truck.position+Vector3(0,6.6,12.4)
 		cam.look_at(truck.position+Vector3(0,1,-6))
+	elif not overhead:
+		cam.fov=62
+		var pivot=player.position+Vector3.UP*1.52
+		var aim=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
+		var eye=pivot+aim.z*3.65+aim.x*.68+Vector3.UP*.43
+		var ray=PhysicsRayQueryParameters3D.create(pivot,eye,1)
+		var hit=get_world_3d().direct_space_state.intersect_ray(ray)
+		cam.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.16)
+		cam.basis=aim
 	else:
 		var target = player.position*0.78+truck.position*0.22
 		cam.position=target+Vector3(0,10,9.3)
@@ -456,6 +484,8 @@ func _physics_process(dt):
 			engine.play()
 	else:
 		engine.stop()
+	var capture=page=="" and not driving and not overhead
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	world.tick(elapsed,book)
 	camera_pose()
 	ui.queue_redraw()
@@ -466,8 +496,25 @@ func finish():
 
 func action(key):
 	match key:
+		"profile":
+			page="profile"
+			preview_turn=0
+		"gender","style","tone":
+			var id=player.identity
+			id.set(key,(id.get(key)+1)%3)
+			player.rebuild()
+		"turn":
+			preview_turn+=PI/2
+		"saved":
+			player.identity.save()
+			player.rotation.y=0
+			page="title"
+		"explore":
+			get_tree().change_scene_to_file("res://city.tscn")
+			return
 		"start":
 			book=Ledger.new(shift)
+			book.coordinator=player.identity.first_name()
 			page="board"
 		"shift":
 			shift=(shift+1)%book.data.variants.size()
@@ -552,13 +599,18 @@ func action(key):
 	ui.queue_redraw()
 
 func _input(e):
+	if e is InputEventMouseMotion and page=="" and not driving and not overhead:
+		yaw-=e.relative.x*.0032
+		pitch=clampf(pitch-e.relative.y*.0028,-.95,.32)
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		ui.click(e.position)
 	if not e is InputEventKey or not e.pressed or e.echo:
 		return
 	var k=e.physical_keycode
 	if page!="":
-		if k==KEY_ESCAPE and page=="plan":
+		if k==KEY_ESCAPE and page=="profile":
+			action("saved")
+		elif k==KEY_ESCAPE and page=="plan":
 			action("board")
 		elif k==KEY_ESCAPE and page in ["settings","board","sources","credits"]:
 			action({"settings":"back","board":"play","sources":"closing","credits":"closing"}[page])
@@ -566,6 +618,8 @@ func _input(e):
 			ui.keypress(k)
 		return
 	match k:
+		KEY_V:
+			overhead=not overhead
 		KEY_M,KEY_ESCAPE,KEY_TAB:
 			page="board"
 		KEY_F:

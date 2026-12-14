@@ -1,10 +1,18 @@
 # What Can Cross?
 
-**One truck, three requests** is an offline, single-player 3D logistics game. Play as Mariam, a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. This schematic route is not real-world guidance.
+**One truck, three requests** is an offline, single-player 3D logistics game. Choose a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. This schematic route is not real-world guidance.
 
 Independent educational game inspired by public reporting. It is not affiliated with or endorsed by WFP or the United Nations.
 
-The game depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
+Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
+
+## Gaza City edition
+
+Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Both modes use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
+
+**Explore Gaza City** opens a separate free-roam mode. Choose a journal stop with the mouse or arrow keys, or click anywhere on the atlas to mark a nearby street. Press Enter to travel there or M to walk from your current position. The amber compass point shows the bearing. WASD moves, Shift runs and the mouse or arrows turn the camera. F calls the truck on a sufficiently wide street, enters a parked truck or exits when stopped. Brake with Space. E reads a nearby journal entry or shows a resident’s words as text. Journal discoveries persist locally. M or Esc opens the atlas. Press Q there to return to the title.
+
+The free-roam map uses a January 2023 historical street network, building footprints and coastline. It covers the urban area within an approximate play boundary. Buildings are exterior shells. Street details are generated, some passages may be blocked, and fast travel can reposition you. The story is separate and uses a fictional delivery corridor. Press V in story mode to swap between the shoulder and overhead views. See [map source and coverage](data/README.md) and [art credits](textures/CREDITS.md).
 
 ## Run
 
@@ -74,7 +82,7 @@ Select the shift number on the opening screen to cycle through variants. Future 
 | 02 | Strike after the first receipt. The crew survives. Stage two matching crates before signing the first to try the limited handoff. |
 | 03 | Cargo clears, inland movement is denied. Hold or redirect. |
 | 04 | The food cannot enter. |
-| 05 / 06 | Strike after the first receipt. Adel or Mariam dies. Dima closes the shift. |
+| 05 / 06 | Strike after the first receipt. Adel or the selected coordinator dies. Dima closes the shift. |
 | 07 | Uninterrupted route for comparing allocations. |
 | 08 | Strike after the first receipt closes the site entirely. |
 
@@ -82,5 +90,5 @@ Select the shift number on the opening screen to cycle through variants. Future 
 
 - `data/shift.json` holds cargo, reports and events. `data/sources.json` contains dated WFP and OCHA cards and links. Keep the two cargo keys, three site order and eight truck slots when editing this mission. New route geometry also needs changes in `yard.gd` and the map in `interface.gd`.
 - `ledger.gd` owns the crate history and access decisions. `mission.gd` coordinates interactions, timing, audio and cameras. `yard.gd` builds the original geometry. `interface.gd` draws menus, HUD and credits. Barlow fonts are bundled under the licenses in `fonts/`.
-- Driving follows a straight, bounded corridor. The truck and dolly use assisted movement. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. There is no mid-shift save.
+- In story mode, driving follows a straight, bounded corridor. The truck and dolly use assisted movement. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. There is no mid-shift save.
 - The 15–20 minute target has not been timed with human players. Early closure, short routes and scripted losses can end much sooner. Linux graphical checks use software rendering and dummy audio. Mac hardware, live browser launch and audible playback remain unverified.

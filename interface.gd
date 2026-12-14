@@ -68,6 +68,7 @@ func _draw():
 		focus=0
 	match last:
 		"title": opening()
+		"profile": character_menu()
 		"": hud()
 		"impact":
 			if game.strike>0.88:
@@ -86,24 +87,56 @@ func _draw():
 				_: dialog()
 
 func opening():
-	rect(0,0,558,900,paper)
-	rect(0,0,10,900,pop)
-	draw_texture_rect(preload("res://icon.svg"),Rect2(54,48,54,54),false)
-	txt("GAZA    /    FIELD LOGISTICS",126,82,21,teal,bold)
-	txt("WHAT CAN",50,240,119,ink,title)
-	txt("CROSS?",50,372,160,teal,title)
-	rect(56,410,58,6,pop)
-	txt("One truck, three requests",55,468,32,ink,bold)
-	paragraph("You’re Mariam, a Palestinian coordinator supporting a WFP operation. This fictional shift draws on 2024–2025 reporting.",56,505,450,22,grey)
-	btn("start","Read dispatch",55,604,450,65,true)
-	btn("settings","Effects & subtitles",55,681,260)
-	btn("shift","Shift   %02d   /   %02d"%[game.shift+1,b.data.variants.size()],325,681,180)
-	paragraph("Includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",56,778,453,19,ink)
-	rect(56,821,448,1,Color("d4d7ca"))
-	paragraph(LIGHT,56,846,458,16,grey)
-	rect(599,799,337,60,ink)
-	rect(620,824,10,10,pop)
-	txt("08:00    /    STAGING YARD",648,837,22,paper,bold)
+	for x in range(0,1080,3):
+		rect(x,0,3,900,Color(.022,.035,.03,.96*(1-smoothstep(180,1080,x))))
+	for y in range(680,900,2):
+		rect(0,y,1440,2,Color(.021,.036,.03,.94*smoothstep(680,900,y)))
+	var pale=Color("f1eddf")
+	var amber=Color("e9be78")
+	var light=Color("babcae")
+	rect(84,84,38,3,amber)
+	txt("G A Z A     /     F I E L D    J O U R N A L",141,92,17,amber,bold)
+	txt("WHAT CAN",79,218,122,pale,title)
+	txt("CROSS?",78,355,165,pale,title)
+	paragraph("You’re "+game.player.identity.first_name()+", a Palestinian aid coordinator. Follow a fictional shift inspired by 2024–2025 reporting, or explore a city remembered.",86,412,498,22,pale)
+	var buttons_list=[
+		["start","One truck, three requests","STORY"],
+		["explore","Explore Gaza City","FREE ROAM"],
+		["profile","Choose character",game.player.identity.first_name().to_upper()],
+		["settings","Effects & subtitles",""],
+		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
+	for i in buttons_list.size():
+		var y=484+i*52
+		var r=Rect2(84,y,503,51)
+		var sel=focus==i or r.has_point(mouse)
+		if sel:
+			rect(84,y,503,51,Color(.89,.84,.69,.1))
+			rect(84,y+7,3,42,amber)
+		txt(buttons_list[i][1],105,y+37,26,pale if sel else light,bold)
+		draw_string(bold,Vector2(406,y+35),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
+		actions.append([buttons_list[i][0],r])
+	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
+	paragraph(LIGHT,86,855,990,17,light)
+	txt("08:00    /    STAGING YARD",1137,853,20,pale,bold)
+
+func character_menu():
+	var who=game.player.identity
+	for x in range(0,930,3):
+		rect(x,0,3,900,Color(.028,.044,.036,.97*(1-smoothstep(360,930,x))))
+	txt("YOUR COORDINATOR",82,142,72,paper,title)
+	txt(who.first_name().to_upper(),87,208,34,pop,bold)
+	paragraph("Choose your character for story and free roam. Clothing and appearance are yours to choose.",87,266,480,23,paper)
+	var choices=[["gender","Gender",who.GENDERS[who.gender]],["style","Headwear",who.STYLES[who.style]],["tone","Skin tone",str(who.tone+1)+"   /   3"],["turn","Turn around","90°"],["saved","Save and return","Esc"]]
+	for i in choices.size():
+		var y=363+i*78
+		var r=Rect2(86,y,511,66)
+		var sel=focus==i or r.has_point(mouse)
+		rect(86,y,511,66,Color("d9b677") if i==4 else Color(.12,.15,.13,.92))
+		if sel: rect(86,y,5,66,paper)
+		txt(choices[i][1],111,y+42,24,ink if i==4 else paper,bold)
+		draw_string(bold,Vector2(345,y+42),choices[i][2],HORIZONTAL_ALIGNMENT_RIGHT,227,22,ink if i==4 else pop)
+		actions.append([choices[i][0],r])
+	txt("Select a row to cycle through options.",87,809,21,paper)
 
 func board():
 	rect(60,40,1320,820,paper)
@@ -139,7 +172,7 @@ func board():
 				txt(id,x+15,671,21,paper,bold)
 	txt("Yard reserve     %d ready   /   %d dry"%[b.ids("yard","R").size(),b.ids("yard","D").size()],105,718,21,grey)
 	txt("Cargo entry   ·   "+b.entry+"      /      Inland   ·   "+b.sites[2].access,665,622,22,teal,bold)
-	paragraph("WASD move   ·   E lift or place   ·   Q set down   ·   R rotate   ·   G dolly   ·   B add second   ·   Z recover   ·   T straps   ·   F drive or park   ·   Space brake   ·   H sign receipt   ·   M dispatch",665,660,640,21,ink)
+	paragraph("WASD move   ·   V camera   ·   E lift or place   ·   Q set down   ·   R rotate   ·   G dolly   ·   B add second   ·   Z recover   ·   T straps   ·   F drive or park   ·   Space brake   ·   H sign receipt   ·   M dispatch",665,660,640,21,ink)
 	btn("play","Resume route" if b.minutes>480 or b.ids("truck") else "Begin loading",104,759,350,64,true)
 	btn("settings","Effects & subtitles",470,759,265,64)
 	if b.entry=="Pending": btn("plan","Plan load",752,759,213,64)
@@ -182,7 +215,7 @@ func hud():
 			task+="     /     B   Add   ·   40 kg max"
 	rect(31,30,480,88,ink)
 	txt(b.clock()+"     /     "+loc,54,66,23,paper,bold)
-	txt("M   Dispatch & controls     ·     %.1f L"%game.fuel,54,99,20,pop)
+	txt("M   Dispatch     ·     V   Camera     ·     %.1f L"%game.fuel,54,99,20,pop)
 	rect(1048,30,360,88,ink)
 	txt("READY    %d       DRY    %d       /    8"%[b.ids("truck","R").size(),b.ids("truck","D").size()],1073,66,22,paper,bold)
 	txt(("Secured" if game.strapped else "Loose")+"    ·    "+("%d km/h"%abs(game.speed*3.6) if game.driving else "F   Drive     G   Dolly"),1073,98,20,pop)
@@ -262,9 +295,9 @@ func dialog():
 		"dispatch":
 			card("MOVEMENT STOPPED",b.medical+" I’ve logged %d confirmed receipts. I’m closing the route."%b.ids("received").size(),[["finish","Record the shift as Dima"]],"DIMA    /    DISPATCHER’S ACCOUNT")
 		"closing":
-			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["sources","Read the sources"],["credits","Credits"],["restart","New shift"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
+			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["sources","Read the sources"],["credits","Credits"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
 		"credits":
-			card("WHAT CAN CROSS?","Original art, code and sound for this project. Reporting by WFP and UN OCHA. Barlow fonts by Jeremy Tribby (OFL). "+LIGHT,[["closing","Return"]],"CREDITS")
+			card("WHAT CAN CROSS?","Map © OpenStreetMap contributors (ODbL). Art includes MakeHuman and Poly Haven assets. WFP mark © WFP. "+LIGHT,[["closing","Return"]],"CREDITS")
 
 func debrief():
 	rect(96,50,1248,800,paper)
