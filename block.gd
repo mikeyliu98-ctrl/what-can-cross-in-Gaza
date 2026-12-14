@@ -488,6 +488,34 @@ func pavement_life(start,end,dir,out,width):
 				slab(crate+UP*.36,dir*.25,UP*.03,out*.19,fruit)
 			prop_collider(p,dir,.5,.4,1.9)
 
+func bunting(a,b,dir,side,width):
+	# Strings of pennants across narrow streets, in the flag's four colours.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+3
+	if local_rng.randf()>.3: return
+	var colours=[Color("b3262e"),Color("1f7a43"),Color("ece8dc"),Color("1b1b1b")]
+	var reach=width*.5+1.9
+	for line in local_rng.randi_range(1,2):
+		var mid=a.lerp(b,local_rng.randf_range(.3,.7))
+		var h=5.2+line*.6
+		var count=int(reach*2/.55)
+		for k in count:
+			var t=float(k)/count
+			var p=mid+side*(t*2-1)*reach+UP*(h-sin(t*PI)*.7)
+			var q=mid+side*((t+.6/count)*2-1)*reach+UP*(h-sin((t+.6/count)*PI)*.7)
+			var tip=(p+q)*.5-UP*.36
+			var tint=colours[k%4]
+			props.set_color(tint)
+			props.set_normal(dir)
+			for v in [p,q,tip]:
+				vertex(props,v,0,0)
+		var s0=mid-side*reach+UP*h
+		var s1=mid+side*reach+UP*h
+		for k in 6:
+			var e0=s0.lerp(s1,k/6.0)-UP*sin(k/6.0*PI)*.7
+			var e1=s0.lerp(s1,(k+1)/6.0)-UP*sin((k+1)/6.0*PI)*.7
+			quad(props,e0,e1,e1+UP*.02,e0+UP*.02,Color("2a2a2a"),1,1,dir)
+
 func street(row,index,scenery):
 	var width=row[0]
 	var y=.008+width*.001
@@ -504,6 +532,7 @@ func street(row,index,scenery):
 		for i in range(1,int(length)-1,6):
 			var c=a+dir*i+UP*.023
 			quad(props,c-side*.07,c+side*.07,c+side*.07+dir*2,c-side*.07+dir*2,Color("bcaa83"))
+	if length>10 and width<=6: bunting(a,b,dir,side,width)
 	# Reserve the first section of the right verge for parked vehicles.
 	if length<7: return
 	var edge=(a+b)*.5+crossway*(1 if rng.randi()%2 else -1)
