@@ -15,3 +15,12 @@ After rebuilding the map, run `python3 tools/streets.py` from the project root u
 - `parking` adjusts a decorative vehicle’s distance from the start of a street segment, or skips the space when it would obstruct a road or building.
 - `walk` clips pavement spans at junctions. `garden` marks space for a planted bed, bench or market stand. These decorations are fictional.
 - The ten stops in `walks.json` pair with the fictional resident stories in `voices.json` by district name. [Dialogue sources and voice credits](DIALOGUE.md) describe the fictional scenes and synthetic Arabic performances.
+
+## Wartime damage
+
+Press Y in free roam to show wartime damage. `damage.json` links buildings and street segments in `city.zip` to two UNOSAT assessments, published on HDX under CC BY-SA:
+
+- [UNOSAT Gaza Strip Comprehensive Damage Assessment, 11 October 2025](https://data.humdata.org/dataset/unosat-gaza-strip-comprehensive-damage-assessment-11-october-2025). A building takes the most severe class among damage sites within 1.5 m of its outline. Destroyed buildings become low shells with debris. Severely damaged buildings lose upper floors. Moderately or possibly damaged buildings show shell holes, scorching and blown-out windows.
+- [UNOSAT and UN-Habitat Gaza Strip Road Network Comprehensive Damage Assessment, 29 May 2024](https://data.humdata.org/dataset/unosat-gaza-strip-road-network-comprehensive-damage-assessment). A street segment takes the class of the nearest assessed road within 6 m. That class sets craters, broken paving and rubble.
+
+Debris shapes, craters, tree damage and burnt vehicles are generated. Buildings with no matching damage site stand intact. The assessments come from satellite imagery and do not record every building or interior. `damage.json` is a derived database shared under CC BY-SA 4.0. To rebuild it, run `python3 tools/damage.py SITES.gdb ROADS.gdb` with pyogrio, shapely 2.x and pyproj.

@@ -4,6 +4,15 @@ extends StaticBody3D
 var wall=SurfaceTool.new()
 var roads=SurfaceTool.new()
 var props=SurfaceTool.new()
+var lamps=SurfaceTool.new()
+var pools=SurfaceTool.new()
+var ruin=SurfaceTool.new()
+static var wartime=false
+static var damage_db
+var tile_damage={}
+var level=0
+static var lamp_material
+static var pool_material
 var collision=PackedVector3Array()
 var rng=RandomNumberGenerator.new()
 const UP=Vector3.UP
@@ -39,16 +48,17 @@ func quad(st,a,b,c,d,tint,w=1.0,h=1.0,normal=Vector3.UP):
 		vertex(st,c,w,h)
 		vertex(st,d,0,h)
 
-func slab(center,x,y,z,tint):
+func slab(center,x,y,z,tint,st=null):
+	if st==null: st=props
 	var n=z.normalized()
 	var r=x.normalized()
 	var top=center+y
 	var base=center-y
-	quad(props,top-x-z,top+x-z,top+x+z,top-x+z,tint)
-	quad(props,base-x+z,base+x+z,top+x+z,top-x+z,tint,.8,.8,n)
-	quad(props,base+x-z,base-x-z,top-x-z,top+x-z,tint,.8,.8,-n)
-	quad(props,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
-	quad(props,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
+	quad(st,top-x-z,top+x-z,top+x+z,top-x+z,tint)
+	quad(st,base-x+z,base+x+z,top+x+z,top-x+z,tint,.8,.8,n)
+	quad(st,base+x-z,base-x-z,top-x-z,top+x-z,tint,.8,.8,-n)
+	quad(st,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
+	quad(st,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
 func building(row):
 	# A facade has the same height and colour at both detail levels.
@@ -65,6 +75,27 @@ func building(row):
 		floors=1+rng.randi_range(0,4)
 		if rng.randf()<.045: floors+=4
 	var tone=Color(palette[rng.randi()%palette.size()])
+	# Wartime: about a third of buildings stand damaged, a third have lost
+	# their upper floors and a third are flattened to a low shell.
+	var ruin_state=0
+	level=0
+	var tops=[]
+	if wartime:
+		var war_rng=RandomNumberGenerator.new()
+		war_rng.seed=hash(row)+53
+		# UNOSAT, 11 October 2025: 4 destroyed, 3 severe, 2 moderate, 1 possible.
+		level=int(tile_damage.get("b",{}).get(str(building_index),0))
+		tone.a=level/4.0
+		if level==4:
+			ruin_state=2
+			floors=1
+		elif level==3 and floors>1:
+			ruin_state=1
+			floors=maxi(1,floors-war_rng.randi_range(1,floors-1))
+		if ruin_state>0:
+			for i in ring.size():
+				var drop=war_rng.randf_range(.3,2.6) if ruin_state==2 else war_rng.randf_range(-1.4,1.2)
+				tops.append(maxf(.5,floors*3.1-drop))
 	var height=UP*(floors*3.1)
 	var points=PackedVector3Array()
 	for pt in ring:
@@ -79,13 +110,15 @@ func building(row):
 		if outward.dot(a-center)<0: outward=-outward
 		var length=a.distance_to(b)
 		if length<.1: continue
-		quad(wall,a,b,b+height,a+height,tone,maxi(1,roundi(length/3.3)),floors,outward)
+		var ha=height if ruin_state==0 else UP*tops[i-1]
+		var hb=height if ruin_state==0 else UP*tops[i]
+		quad(wall,a,b,b+hb,a+ha,tone,maxi(1,roundi(length/3.3)),floors,outward)
 		if distant: continue
-		collision.append_array(PackedVector3Array([a,b,b+height,a,b+height,a+height]))
+		collision.append_array(PackedVector3Array([a,b,b+hb,a,b+hb,a+ha]))
 		if length<5: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
-		slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
+		if ruin_state==0: slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
 		if floors>1 and length>7:
 			var sunshade=mid+UP*3.13
 			slab(sunshade,dir*(length*.5),UP*.088,outward*.26,Color("968978"))
@@ -138,11 +171,17 @@ func building(row):
 				if rng.randf()<.27:
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
+		wall_life(a,dir,outward,length,floors,i)
+		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28:
 			var drain=a+dir*.43+height*.5+outward*.12
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
 		if rng.randf()<.24:
 			slab(mid+outward*.18+UP*3.76,dir*.44,UP*.31,outward*.27,Color("998e74"))
+	if ruin_state>0:
+		collapsed(ring,centroid,floors,ruin_state,tone)
+		return
+	minaret(ring,centroid,height)
 	var triangles=Geometry2D.triangulate_polygon(ring)
 	props.set_color(CONCRETE)
 	props.set_normal(UP)
@@ -150,14 +189,227 @@ func building(row):
 		vertex(props,points[j]+height,0,0)
 	if not distant and rng.randf()<.58:
 		slab(Vector3(centroid.x,.62,centroid.y)+height,Vector3.RIGHT*.66,UP*.66,Vector3.BACK*.69,METAL)
+	if not distant: rooftop(ring,points,centroid,height,floors,tone)
+
+func ring_band(center,radius,y0,y1,tint,sides=8,r1=-1.0):
+	if r1<0: r1=radius
+	for k in sides:
+		var a=Vector3(cos(k*TAU/sides),0,sin(k*TAU/sides))
+		var b=Vector3(cos((k+1)*TAU/sides),0,sin((k+1)*TAU/sides))
+		quad(props,center+a*radius+UP*y0,center+b*radius+UP*y0,center+b*r1+UP*y1,center+a*r1+UP*y1,tint*(.84+.16*a.x),1,1,(a+b).normalized())
+
+func minaret(ring,centroid,height):
+	# The map has no mosque data, so a few low, broad buildings become
+	# neighbourhood mosques. Their minarets mark the skyline from far away
+	# and carry the green lights seen across Gaza at night.
+	var roll=hash(ring)%1000
+	if roll>=32 or height.y>10: return
+	var radius=INF
+	for pt in ring:
+		radius=minf(radius,pt.distance_to(centroid))
+	if radius<4: return
+	var stone=Color("e3dccb")
+	var top=height.y-.08
+	var corner=ring[0].move_toward(centroid,2.2)
+	var base=Vector3(corner.x,top,corner.y)
+	var tall=18.0+float(roll%7)*1.6
+	ring_band(base,1.05,0,1.2,stone)
+	ring_band(base,.82,1.2,tall,stone)
+	ring_band(base,1.25,tall,tall+.25,Color("bfb6a2"))
+	ring_band(base,1.25,tall+.25,tall+1.0,stone*.9,8,1.25)
+	ring_band(base,.66,tall+1.0,tall+3.4,stone)
+	ring_band(base,.8,tall+3.4,tall+3.6,Color("bfb6a2"))
+	ring_band(base,.8,tall+3.6,tall+5.6,Color("4c7a5d"),8,.02)
+	slab(base+UP*(tall+6.1),Vector3.RIGHT*.02,UP*.5,Vector3.BACK*.02,Color("c9a74a"))
+	# Green light rings on the balconies.
+	for y in [tall+.95,tall+3.55]:
+		var r=1.27 if y<tall+2 else .82
+		lamps.set_color(Color(.4,1.,.5,1.))
+		for k in 8:
+			var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*r
+			var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*r
+			var n=(a+b).normalized()
+			lamps.set_normal(n)
+			for v in [base+a+UP*y,base+b+UP*y,base+b+UP*(y+.15),base+a+UP*y,base+b+UP*(y+.15),base+a+UP*(y+.15)]:
+				lamps.add_vertex(v)
+	# A low dome over the prayer hall.
+	var dome=Vector3(centroid.x,top,centroid.y)
+	var dr=minf(radius*.7,6.0)
+	ring_band(dome,dr,0,.6,stone)
+	var prev=dr
+	for k in range(1,5):
+		var r=dr*cos(k*PI/9)
+		ring_band(dome,prev,.6+dr*sin((k-1)*PI/9)*.9,.6+dr*sin(k*PI/9)*.9,Color("8fa3a8") if roll%2 else Color("c8b27a"),12,r)
+		prev=r
+	ring_band(dome,prev,.6+dr*sin(4*PI/9)*.9,.6+dr*.9,Color("8fa3a8") if roll%2 else Color("c8b27a"),12,0.0)
+	slab(dome+UP*(.6+dr*.9+.5),Vector3.RIGHT*.02,UP*.5,Vector3.BACK*.02,Color("c9a74a"))
+
+func wall_life(a,dir,outward,length,floors,face):
+	# Split air conditioners and laundry racks under the windows. Their own
+	# seed keeps the rest of the facade unchanged.
+	if floors<2 or length<4: return
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+face
+	var columns=maxi(1,roundi(length/3.3))
+	var cell=length/columns
+	for f in range(1,mini(floors,7)):
+		for c in columns:
+			var roll=local_rng.randf()
+			if roll>.24: continue
+			var u=a+dir*cell*(c+.5)+UP*3.1*f
+			if roll<.11:
+				var unit=u+dir*cell*.36+UP*.72+outward*.2
+				slab(unit,dir*.4,UP*.27,outward*.17,Color("dedbd2"))
+				var fan=unit+outward*.175
+				quad(props,fan-dir*.15-UP*.15,fan+dir*.15-UP*.15,fan+dir*.15+UP*.15,fan-dir*.15+UP*.15,Color("5d605e"),1,1,outward)
+			elif roll<.17:
+				var rack=u+UP*.78+outward*.32
+				slab(rack,dir*cell*.28,UP*.015,outward*.3,METAL)
+				for k in 3:
+					var hang=rack+dir*cell*.28*(k-1)*.8+outward*local_rng.randf_range(-.15,.15)
+					var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("40403e")][local_rng.randi()%5]
+					quad(props,hang-dir*.16,hang+dir*.16,hang+dir*.16-UP*local_rng.randf_range(.4,.75),hang-dir*.16-UP*.55,cloth,1,1,outward)
+			else:
+				# Metal window grille.
+				var g=u+UP*1.6+outward*.06
+				for k in 5:
+					var bar=g+dir*(k-2)*cell*.09
+					quad(props,bar-dir*.014-UP*.72,bar+dir*.014-UP*.72,bar+dir*.014+UP*.72,bar-dir*.014+UP*.72,METAL,1,1,outward)
+				quad(props,g-dir*cell*.2-UP*.014,g+dir*cell*.2-UP*.014,g+dir*cell*.2+UP*.014,g-dir*cell*.2+UP*.014,METAL,1,1,outward)
+
+func drum(base,radius,tall,tint,sides=6):
+	# An upright tank. Black plastic and white steel tanks crowd Gaza roofs.
+	for k in sides:
+		var a=Vector3(cos(k*TAU/sides),0,sin(k*TAU/sides))
+		var b=Vector3(cos((k+1)*TAU/sides),0,sin((k+1)*TAU/sides))
+		var shade=tint*(.82+.18*a.x)
+		quad(props,base+a*radius,base+b*radius,base+b*radius+UP*tall,base+a*radius+UP*tall,shade,1,1,(a+b).normalized())
+		props.set_color(tint*1.08)
+		props.set_normal(UP)
+		vertex(props,base+UP*(tall+.1),0,0)
+		vertex(props,base+b*radius+UP*tall,0,0)
+		vertex(props,base+a*radius+UP*tall,0,0)
+
+func roof_spot(ring,centroid,local_rng,margin):
+	for attempt in 6:
+		var p=centroid+Vector2(local_rng.randf_range(-1,1),local_rng.randf_range(-1,1))*margin
+		if Geometry2D.is_point_in_polygon(p,ring):
+			var ok=true
+			for pt in ring:
+				if pt.distance_to(p)<1.2: ok=false
+			if ok: return p
+	return null
+
+func rooftop(ring,points,centroid,height,floors,tone):
+	# Rooftop life: water tanks, solar heaters, dishes, a stair hut and,
+	# on many homes, columns with exposed rebar left for the next floor.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(ring)+17
+	var radius=0.0
+	for pt in ring:
+		radius=maxf(radius,pt.distance_to(centroid))
+	var top=height.y-.08
+	var margin=minf(radius*.55,9.0)
+	if radius<2.5: return
+	for t in local_rng.randi_range(1,2+mini(4,int(radius/4))):
+		var spot=roof_spot(ring,centroid,local_rng,margin)
+		if spot==null: continue
+		var base=Vector3(spot.x,top,spot.y)
+		var kind=local_rng.randf()
+		if kind<.5:
+			# Plastic tanks on a little steel stand.
+			# Each flat keeps its own tank, so they stand in rows.
+			var count=local_rng.randi_range(1,4)
+			var row=Vector3.RIGHT if local_rng.randf()<.5 else Vector3.BACK
+			slab(base+row*(count-1)*.6+UP*.3,row*(count*.6+.05)+Vector3.ZERO,UP*.3,row.cross(UP)*.62,METAL)
+			for k in count:
+				var colour=[Color("1d1f22"),Color("2a2d33"),Color("d9d6cc"),Color("4f6f8f")][local_rng.randi()%4]
+				drum(base+row*k*1.2+UP*.6,.55,1.05,colour)
+		elif kind<.78:
+			# Solar water heater: tilted panel towards the south and a white tank.
+			var panel=base+UP*.5
+			var back=panel-Vector3.BACK*.9+UP*.45
+			var front=panel+Vector3.BACK*.9-UP*.35
+			quad(props,back-Vector3.RIGHT*.95,back+Vector3.RIGHT*.95,front+Vector3.RIGHT*.95,front-Vector3.RIGHT*.95,Color("1f2c3d"),1,1,(UP+Vector3.BACK*.5).normalized())
+			slab(back+UP*.28,Vector3.RIGHT*.98,UP*.24,Vector3.BACK*.24,Color("e2ded3"))
+			for side in [-1,1]:
+				slab(panel+Vector3.RIGHT*.9*side,Vector3.RIGHT*.03,UP*.5,Vector3.BACK*.03,METAL)
+		elif kind<.9:
+			# Satellite dish on a short mast.
+			slab(base+UP*.45,Vector3.RIGHT*.03,UP*.45,Vector3.BACK*.03,METAL)
+			var yaw=local_rng.randf()*TAU
+			var face=Vector3(sin(yaw),.55,cos(yaw)).normalized()
+			var r=face.cross(UP).normalized()*.42
+			var u=r.cross(face).normalized()*.42
+			var c=base+UP*.95
+			for k in 8:
+				var a=r*cos(k*TAU/8)+u*sin(k*TAU/8)
+				var b=r*cos((k+1)*TAU/8)+u*sin((k+1)*TAU/8)
+				quad(props,c,c,c+b-face*.08,c+a-face*.08,Color("cfccc4"),1,1,face)
+		else:
+			# Clothes line strung across the roof.
+			var dir=Vector3(local_rng.randf_range(-1,1),0,local_rng.randf_range(-1,1)).normalized()
+			for e in [-1,1]:
+				slab(base+dir*1.4*e+UP*.8,dir*.025,UP*.8,dir.cross(UP)*.025,METAL)
+			for k in 6:
+				var hang=base+dir*(-1.1+k*.44)+UP*1.55
+				var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("6b8f5a")][local_rng.randi()%5]
+				quad(props,hang-dir*.17,hang+dir*.17,hang+dir*.17-UP*local_rng.randf_range(.35,.7),hang-dir*.17-UP*.5,cloth,1,1,dir.cross(UP))
+	if floors>1 and local_rng.randf()<.55:
+		# Stairwell hut with a door.
+		var spot=roof_spot(ring,centroid,local_rng,margin*.5)
+		if spot!=null:
+			var hut=Vector3(spot.x,top,spot.y)
+			slab(hut+UP*1.2,Vector3.RIGHT*1.25,UP*1.2,Vector3.BACK*1.1,tone*.92)
+			slab(hut+UP*2.44,Vector3.RIGHT*1.35,UP*.06,Vector3.BACK*1.2,CONCRETE)
+			slab(hut+Vector3.BACK*1.11+UP*1.0,Vector3.RIGHT*.45,UP*1.0,Vector3.BACK*.02,Color("4a4a45"))
+	if local_rng.randf()<.38:
+		# Unfinished next floor: column stubs at the corners with rusty rebar.
+		var stub=local_rng.randf_range(.4,1.3)
+		for i in points.size():
+			var a=points[i-1]
+			var b=points[i]
+			var corner=Vector3(b.x,top,b.z)
+			var inward=(Vector3(centroid.x,top,centroid.y)-corner).normalized()*.25
+			if a.distance_to(b)<2.5: continue
+			slab(corner+inward+UP*stub*.5,Vector3.RIGHT*.17,UP*stub*.5,Vector3.BACK*.17,Color("8a8478"))
+			for k in 4:
+				var off=Vector3([-.1,.1][k%2],0,[-.1,.1][k/2])
+				var tip=corner+inward+off+UP*(stub+local_rng.randf_range(.5,1.1))
+				var bend=Vector3(local_rng.randf_range(-.15,.15),0,local_rng.randf_range(-.15,.15))
+				slab((corner+inward+off+UP*stub+tip+bend)*.5,Vector3.RIGHT*.012,(tip-corner-inward-off-UP*stub)*.5,Vector3.BACK*.012,Color("6b3a24"))
+
+static var burnt_material
 
 func add_tree(p,palm,angle,size):
+	var fate=3
+	if wartime:
+		var war_rng=RandomNumberGenerator.new()
+		war_rng.seed=hash(p)+61
+		fate=int(war_rng.randf()*4.0)
+		if fate==0:
+			# A stump left after shelling or cutting for firewood.
+			slab(p+UP*.35*size,Vector3.RIGHT*.2*size,UP*.35*size,Vector3.BACK*.2*size,Color("4a3a2c"))
+			return
 	var tree=MeshInstance3D.new()
 	tree.mesh=trees[1 if palm else 0]
 	tree.position=p
 	tree.rotation.y=angle
 	tree.scale=Vector3.ONE*size
 	tree.visibility_range_end=156
+	if fate<3:
+		if burnt_material==null:
+			burnt_material=StandardMaterial3D.new()
+			burnt_material.vertex_color_use_as_albedo=true
+			burnt_material.albedo_color=Color(.28,.24,.2)
+			burnt_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+		tree.material_override=burnt_material
+	if fate==2:
+		# Snapped and lying across the pavement.
+		tree.rotation=Vector3(1.45,angle,0)
+		tree.position=p+UP*.25*size
+		add_child(tree)
+		return
 	add_child(tree)
 	var trunk=CollisionShape3D.new()
 	trunk.shape=CylinderShape3D.new()
@@ -173,6 +425,7 @@ func prop_collider(p,d,w,h,depth):
 	col.position=p+UP*h*.5
 	col.rotation.y=atan2(d.x,d.z)
 	add_child(col)
+	return col
 
 func garden(center,d,side,kind):
 	# A separate RNG keeps street placements stable when small details change.
@@ -231,6 +484,189 @@ func garden(center,d,side,kind):
 		quad(props,root-side*.1,root+side*.1,leaf+side*.04+d*.13,leaf+d*.13,tint*.87)
 		if j%8==0: slab(leaf,d*.052,UP*.054,side*.05,Color("cb7862"))
 
+func pavement_life(start,end,dir,out,width):
+	# Painted kerbs on main roads and everyday pavement clutter: shop
+	# generators for the power cuts, plastic chairs, gas bottles and bins.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(start)
+	var span=start.distance_to(end)
+	var kerb=-out*.88
+	if width>=8:
+		var paint=Color("d8c24a") if local_rng.randf()<.5 else Color("e8e4da")
+		var c=start+kerb+UP*.197
+		quad(props,c-out*.12,c+out*.12,c+out*.12+dir*span,c-out*.12+dir*span,Color("26282a"))
+		var t=.0
+		while t+1<span:
+			c=start+dir*t+kerb+UP*.199
+			quad(props,c-out*.121,c+out*.121,c+out*.121+dir,c-out*.121+dir,paint)
+			t+=2
+	if span<6: return
+	for n in mini(3,int(span/14)+1):
+		if local_rng.randf()>.75: continue
+		var p=start+dir*local_rng.randf_range(1.5,span-1.5)+out*.55+UP*.096
+		var kind=local_rng.randi()%5
+		if kind==0:
+			# Diesel generator with an exhaust stub.
+			var shell=[Color("4f6a3c"),Color("c9a531"),Color("8c3a2c")][local_rng.randi()%3]
+			slab(p+UP*.38,dir*.55,UP*.38,out*.36,shell)
+			slab(p+UP*.78,dir*.5,UP*.03,out*.32,shell*.8)
+			slab(p+UP*.95+dir*.38,dir*.04,UP*.2,out*.04,METAL)
+			slab(p+UP*.42+out*.365,dir*.3,UP*.16,out*.005,Color("2b2d2c"))
+			prop_collider(p,dir,.75,.8,1.12)
+		elif kind==1:
+			# Plastic table and chairs outside a shop.
+			var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
+			slab(p+UP*.7,dir*.38,UP*.02,out*.38,plastic)
+			slab(p+UP*.35,dir*.03,UP*.35,out*.03,plastic*.9)
+			for k in [-1,1]:
+				var c=p+dir*k*.75
+				slab(c+UP*.22,dir*.2,UP*.22,out*.2,plastic*.92)
+				slab(c+UP*.45,dir*.21,UP*.02,out*.21,plastic)
+				slab(c+UP*.72-dir*k*.2,dir*.02,UP*.27,out*.2,plastic)
+			prop_collider(p,dir,.8,.75,2.0)
+		elif kind==2:
+			# Cooking gas bottles waiting for a refill.
+			for k in local_rng.randi_range(2,5):
+				drum(p+dir*(k*.42-.8)+out*local_rng.randf_range(-.1,.1),.16,.6,[Color("3e6c9a"),Color("8a8f93"),Color("a64532")][local_rng.randi()%3],6)
+			prop_collider(p,dir,.4,.7,2.2)
+		elif kind==3:
+			# Municipal bin.
+			slab(p+UP*.55,dir*.75,UP*.5,out*.5,Color("3f5a43"))
+			slab(p+UP*1.08,dir*.78,UP*.04,out*.53,Color("344a37"))
+			for k in 3:
+				var bag=p+dir*local_rng.randf_range(-1.2,1.2)+out*local_rng.randf_range(-.1,.3)+UP*.18
+				slab(bag,dir*.2,UP*.18,out*.2,Color("1c1d1f"))
+			prop_collider(p,dir,1.05,1.1,1.6)
+		else:
+			# Crates of produce stacked outside a grocer.
+			for k in 3:
+				var crate=p+dir*(k-1)*.62
+				slab(crate+UP*.17,dir*.28,UP*.17,out*.22,Color("a77a45"))
+				var fruit=[Color("b45631"),Color("c89e4a"),Color("809045"),Color("8c2f3a")][local_rng.randi()%4]
+				slab(crate+UP*.36,dir*.25,UP*.03,out*.19,fruit)
+			prop_collider(p,dir,.5,.4,1.9)
+
+func bunting(a,b,dir,side,width):
+	# Strings of pennants across narrow streets, in the flag's four colours.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+3
+	if local_rng.randf()>.3: return
+	var colours=[Color("b3262e"),Color("1f7a43"),Color("ece8dc"),Color("1b1b1b")]
+	var reach=width*.5+1.9
+	for line in local_rng.randi_range(1,2):
+		var mid=a.lerp(b,local_rng.randf_range(.3,.7))
+		var h=5.2+line*.6
+		var count=int(reach*2/.55)
+		for k in count:
+			var t=float(k)/count
+			var p=mid+side*(t*2-1)*reach+UP*(h-sin(t*PI)*.7)
+			var q=mid+side*((t+.6/count)*2-1)*reach+UP*(h-sin((t+.6/count)*PI)*.7)
+			var tip=(p+q)*.5-UP*.36
+			var tint=colours[k%4]
+			props.set_color(tint)
+			props.set_normal(dir)
+			for v in [p,q,tip]:
+				vertex(props,v,0,0)
+		var s0=mid-side*reach+UP*h
+		var s1=mid+side*reach+UP*h
+		for k in 6:
+			var e0=s0.lerp(s1,k/6.0)-UP*sin(k/6.0*PI)*.7
+			var e1=s0.lerp(s1,(k+1)/6.0)-UP*sin((k+1)/6.0*PI)*.7
+			quad(props,e0,e1,e1+UP*.02,e0+UP*.02,Color("2a2a2a"),1,1,dir)
+
+func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
+	# A heap of broken concrete pushed aside, with bent rebar.
+	if st==null: st=props
+	var heap=local_rng.randf_range(1.2,2.4)*size
+	if size>1.2:
+		# A low mound under the loose pieces so big heaps read as one pile.
+		for k in int(6*size):
+			var t=local_rng.randf_range(-1,1)
+			var w=local_rng.randf_range(.5,1.1)*sqrt(size)
+			var piece=dir.rotated(UP,local_rng.randf()*TAU)
+			var tilt=(UP+piece*local_rng.randf_range(-.9,.9)+side*local_rng.randf_range(-.5,.5)).normalized()
+			var across=tilt.cross(piece).normalized()
+			var at=p+dir*t*heap*.8+side*local_rng.randf_range(-.5,.5)*size+UP*(1.-absf(t))*.45*size
+			slab(at,(piece-tilt*piece.dot(tilt)).normalized()*w,tilt*.09,across*w*.6,Color("8f897d")*local_rng.randf_range(.8,1.08),st)
+	for k in int(chunks*sqrt(size)):
+		var r=local_rng.randf_range(.07,.36)
+		var off=dir*local_rng.randf_range(-heap,heap)+side*local_rng.randf_range(-.7,.7)*size
+		var lift=maxf(0,(1-off.length()/heap))*.6*size
+		var chunk_dir=dir.rotated(UP,local_rng.randf()*TAU)
+		var flat=local_rng.randf_range(.25,.7)
+		var tone=[Color("8a8478"),Color("a39d90"),Color("6f6a61"),Color("b3a58c")][local_rng.randi()%4]
+		slab(p+off+UP*(r*flat+lift),chunk_dir*r,(UP+chunk_dir*local_rng.randf_range(-.4,.4)).normalized()*r*flat,chunk_dir.cross(UP)*r*local_rng.randf_range(.5,1.1),tone*local_rng.randf_range(.8,1.1),st)
+	for k in 4:
+		var base=p+dir*local_rng.randf_range(-heap*.6,heap*.6)+UP*.4*size
+		var tip=base+Vector3(local_rng.randf_range(-.6,.6),local_rng.randf_range(.3,.9),local_rng.randf_range(-.6,.6))
+		slab((base+tip)*.5,dir*.014,(tip-base)*.5,side*.014,Color("6b3a24"),st)
+	var col=prop_collider(p,dir,.9*size,.6*size,heap*1.3)
+	if st==ruin:
+		col.add_to_group("war_collider")
+		col.disabled=not wartime
+
+func collapsed(ring,centroid,floors,state,tone):
+	# Debris inside the broken shell, a pancaked floor slab and a spill outside.
+	if distant: return
+	var war_rng=RandomNumberGenerator.new()
+	war_rng.seed=hash(ring)+71
+	var radius=INF
+	for pt in ring:
+		radius=minf(radius,pt.distance_to(centroid))
+	var c=Vector3(centroid.x,0,centroid.y)
+	var dir=Vector3.RIGHT.rotated(UP,war_rng.randf()*TAU)
+	var size=clampf(radius*.45+(1.2 if state==2 else 0.0),1.2,3.6)
+	rubble(c,dir,dir.cross(UP),war_rng,ruin,size,18)
+	if state==1 and radius>2.5:
+		var top=floors*3.1
+		var tilt=(UP*top*.8+dir*radius*1.6).normalized()
+		var across=dir.cross(UP)
+		slab(c+UP*top*.45,tilt*minf(radius*1.1,top*.55),tilt.cross(across).normalized()*.13,across*minf(radius*.8,4.0),Color("7d776c"),ruin)
+		for k in 6:
+			var tip=c+UP*top*.9+dir*war_rng.randf_range(-radius,radius)*.6+across*war_rng.randf_range(-1,1)
+			slab(tip-UP*.3,dir*.012,UP*.5,across*.012,Color("6b3a24"),ruin)
+
+func war_wall(a,b,dir,outward,length,floors):
+	# Collapsed frontage: a slope of concrete and slabs against the wall.
+	if length<5: return
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(b)+41
+	if local_rng.randf()>.4: return
+	var p=a.lerp(b,local_rng.randf_range(.3,.7))+outward*1.2
+	p.y=0
+	var size=clampf(floors*.6,1.2,3.4)
+	rubble(p,dir,outward,local_rng,ruin,size,16)
+	# A fallen floor slab leaning on the heap.
+	var slab_dir=dir.rotated(UP,local_rng.randf_range(-.3,.3))
+	var tilt=(UP*1.4*size+outward*1.6).normalized()
+	slab(p+UP*.7*size+outward*.3,slab_dir*minf(2.6,length*.3),tilt*.12,tilt.cross(slab_dir).normalized()*1.4,Color("7d776c"),ruin)
+
+func burnt_car(p,d,s,local_rng):
+	var shell=Color("2b2724")
+	var rust=Color("6a3a22")
+	slab(p+UP*.55,d*2.0,UP*.25,s*.82,rust.lerp(shell,local_rng.randf()),ruin)
+	slab(p+UP*1.05,d*.9,UP*.26,s*.7,shell,ruin)
+	slab(p+UP*.16,d*1.9,UP*.16,s*.7,Color("1a1a1a"),ruin)
+	var col=prop_collider(p,d,1.7,1.3,4.0)
+	col.add_to_group("war_collider")
+	col.disabled=not wartime
+
+func war_street(a,b,dir,side,width,length,road_level):
+	# Wartime layer, hidden in January 2023: debris across the carriageway,
+	# collapsed frontage spilling into the road and burnt-out cars.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+29
+	for n in mini(5,int(length/9)+1):
+		if local_rng.randf()>[0,0,.25,.55,.85][road_level]: continue
+		var t=local_rng.randf_range(.1,.9)
+		var p=a.lerp(b,t)+side*(width*.5+local_rng.randf_range(-1.2,2.2))*(1 if local_rng.randf()<.5 else -1)
+		p.y=0
+		rubble(p,dir,side,local_rng,ruin,local_rng.randf_range(1.3,2.8),18)
+	if length>14 and local_rng.randf()<.3:
+		var p=a.lerp(b,local_rng.randf_range(.2,.8))+side*(width*.5-1.2)*(1 if local_rng.randf()<.5 else -1)
+		p.y=0
+		burnt_car(p,dir.rotated(UP,local_rng.randf_range(-.4,.4)),side,local_rng)
+
 func street(row,index,scenery):
 	var width=row[0]
 	var y=.008+width*.001
@@ -240,13 +676,24 @@ func street(row,index,scenery):
 	var side=dir.cross(UP)
 	var crossway=side*(width*.5)
 	var along=dir*minf(width*.44,1.9)
-	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color.WHITE)
+	# Most lanes off the main roads were packed sand in 2023. Damage and
+	# paving come from their own seed so existing street details stay put.
+	var surface_rng=RandomNumberGenerator.new()
+	surface_rng.seed=hash(row)+11
+	var paved=width>=8 or (width>=6 and surface_rng.randf()<.7) or (width>4 and surface_rng.randf()<.5)
+	var damage=surface_rng.randf()*(.7 if width>=8 else 1.0)
+	# UNOSAT and UN-Habitat road assessment, May 2024.
+	var road_level=int(tile_damage.get("r",{}).get(index,0)) if wartime else 0
+	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(1.0 if paved else 0.0,damage,road_level/4.0))
 	if distant: return
 	var length=a.distance_to(b)
+	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
+	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
 		for i in range(1,int(length)-1,6):
 			var c=a+dir*i+UP*.023
 			quad(props,c-side*.07,c+side*.07,c+side*.07+dir*2,c-side*.07+dir*2,Color("bcaa83"))
+	if length>10 and width<=6: bunting(a,b,dir,side,width)
 	# Reserve the first section of the right verge for parked vehicles.
 	if length<7: return
 	var edge=(a+b)*.5+crossway*(1 if rng.randi()%2 else -1)
@@ -260,6 +707,7 @@ func street(row,index,scenery):
 				var end=a+shoulder+dir*span[1]
 				quad(props,start-side,start+side,end+side,end-side,Color("897d69"))
 				slab((start+end)*.5-side*.88*s,dir*((span[1]-span[0])*.5),UP*.096,side*.12,Color("948771"))
+				pavement_life(start,end,dir,side*s,width)
 			if length>18 and rng.randf()<.75:
 				var offset=1.1+rng.randf_range(8.7 if s>0 else 3.0,length-5)
 				var palm=rng.randf()<.44
@@ -278,6 +726,7 @@ func street(row,index,scenery):
 	if width>=6 and rng.randf()<.68:
 		slab(edge+UP*3.3,dir*.068,UP*3.3,side*.07,METAL)
 		slab(edge+UP*6,dir*.1,UP*.065,side*.78,METAL)
+		street_lamp(edge,((a+b)*.5-edge).normalized(),dir)
 		for j in 2:
 			var start=a+crossway+UP*(5.6+j*.4)
 			for k in 6:
@@ -297,13 +746,54 @@ func street(row,index,scenery):
 			var bend=(tip-v)*.68+side*sin(k*2.7)*.23
 			quad(props,v-side*.033,v+side*.033,v+bend+side*.008,v+bend,Color("788044"))
 
+func street_lamp(base,inward,dir):
+	# A curved arm on the utility pole. Not every lamp works during outages,
+	# and the lamp roll comes from its own seed so the street stays stable.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(base)
+	var reach=local_rng.randf_range(1.2,1.9)
+	var head=base+inward*reach+UP*6.55
+	slab(base+inward*reach*.5+UP*6.62,inward*reach*.5,UP*.035,dir*.035,METAL)
+	slab(head+UP*.05,inward*.3,UP*.05,dir*.16,METAL)
+	var working=local_rng.randf()<.62
+	var tone=Color("ffc27a") if local_rng.randf()<.55 else Color("e9f1ff")
+	tone.a=1.0 if working else 0.0
+	var h=head-UP*.02
+	lamps.set_color(tone)
+	lamps.set_normal(-UP)
+	for v in [h-inward*.26-dir*.12,h+inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26+dir*.12]:
+		lamps.add_vertex(v)
+	if not working: return
+	var spot=base+inward*(reach+.6)
+	spot.y=.06
+	var r=6.5
+	pools.set_color(tone)
+	pools.set_normal(UP)
+	var corners=[spot+(-inward-dir)*r,spot+(inward-dir)*r,spot+(inward+dir)*r,spot+(-inward+dir)*r]
+	var uvs=[Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]
+	for i in [0,1,2,0,2,3]:
+		pools.set_uv(uvs[i])
+		pools.add_vertex(corners[i])
+
 func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
 	distant=low_detail
-	for st in [wall,roads,props]:
+	for st in [wall,roads,props,lamps,pools,ruin]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
+	if building_index==0 and street_index==0 and tile_damage.is_empty() and wartime:
+		if damage_db==null:
+			damage_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/damage.json"))
+		# Tiles were keyed by street midpoints when the map was built.
+		var key=""
+		if data[0].size():
+			var r=data[0][0]
+			key="%d_%d"%[floori((r[1]+r[3])*.5/160),floori((r[2]+r[4])*.5/160)]
+		elif data[1].size():
+			var r=data[1][0]
+			key="%d_%d"%[floori(r[1]/160),floori(r[2]/160)]
+		tile_damage=damage_db.get(key,{})
 	while building_index<data[1].size():
 		building(data[1][building_index])
 		building_index+=1
@@ -327,9 +817,31 @@ func finish_mesh(materials):
 			mesh.surface_set_material(mesh.get_surface_count()-1,materials[idx])
 		st.clear()
 		idx+=1
+	if lamp_material==null:
+		lamp_material=ShaderMaterial.new()
+		lamp_material.shader=preload("res://lamp.gdshader")
+		pool_material=ShaderMaterial.new()
+		pool_material.shader=preload("res://pool.gdshader")
+	for pair in [[lamps,lamp_material],[pools,pool_material]]:
+		var arrays=pair[0].commit_to_arrays()
+		if arrays[Mesh.ARRAY_VERTEX]!=null:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,pair[1])
+		pair[0].clear()
 	var view=MeshInstance3D.new()
 	view.mesh=mesh
 	add_child(view)
+	var ruin_arrays=ruin.commit_to_arrays()
+	ruin.clear()
+	if ruin_arrays[Mesh.ARRAY_VERTEX]!=null:
+		var ruin_mesh=ArrayMesh.new()
+		ruin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ruin_arrays)
+		ruin_mesh.surface_set_material(0,materials[2])
+		var ruin_view=MeshInstance3D.new()
+		ruin_view.mesh=ruin_mesh
+		ruin_view.visible=wartime
+		ruin_view.add_to_group("war_detail")
+		add_child(ruin_view)
 	if collision.size():
 		var shape=ConcavePolygonShape3D.new()
 		shape.backface_collision=true

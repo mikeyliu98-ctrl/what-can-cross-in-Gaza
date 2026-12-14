@@ -33,7 +33,8 @@ Select **Choose character** to cycle between Mariam (woman), Yousef (man) and No
 | E | Read a journal entry or talk to a nearby resident. Press E again to continue or Esc to leave |
 | F | Call the truck on a wide street, get in, or exit when stopped |
 | W/S, A/D, Space | Drive or reverse, steer and brake |
-| L | Switch between morning, midday and sunset |
+| L | Switch between morning, midday, sunset and night |
+| Y | Switch between January 2023 and wartime damage mapped from UN satellite assessments (2024 to 2025) |
 | H | Hide or restore the display for a clear view |
 | Q on the atlas | Return to the title |
 

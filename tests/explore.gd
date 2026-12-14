@@ -157,7 +157,14 @@ func run():
 	check(city.restored and city.point(city.player.position).distance_to(here) < .02, "Restore last walk")
 	check(city.destination == 6 and city.daylight == 2 and city.seen.size() == city.pins.size(), "Restore pin, light and memories")
 	press(KEY_L)
+	check(city.daylight == 3, "Sunset turns to night")
+	press(KEY_L)
 	check(city.daylight == 0, "Light wraps back to morning")
+	city.world.set_wartime(true)
+	check(city.live.has(city.cell) and city.get_tree().get_nodes_in_group("war_detail").size() > 0, "Wartime streets rebuild with damage")
+	city.world.set_wartime(false)
+	await process_frame
+	check(city.live.has(city.cell) and city.get_tree().get_nodes_in_group("war_detail").is_empty(), "January 2023 streets restore")
 	city.wind.stop()
 	city.queue_free()
 	await process_frame
