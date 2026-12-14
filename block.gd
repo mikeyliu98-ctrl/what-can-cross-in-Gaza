@@ -772,6 +772,7 @@ func street(row,index,scenery):
 	var length=a.distance_to(b)
 	if historic and length>8: cable_bundle(a,b,dir,side,width,length)
 	if historic and length>8: lane_life(a,b,dir,side,width,length)
+	if old_city((a+b)*.5) and length>12: old_city_traffic(a,dir,side,width,length)
 	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
 	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
@@ -1709,3 +1710,52 @@ func lane_life(a,b,dir,side,width,length):
 			var w=local_rng.randf_range(.25,.42)
 			var drop=local_rng.randf_range(.45,.85)
 			quad(props,hang-across*w,hang+across*w,hang+across*w-UP*drop,hang-across*w-UP*drop,cloth,1,1,dir)
+
+func old_city_traffic(a,dir,side,width,length):
+	# Handcarts and three-wheeled tuk-tuks parked along Old City streets.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+41
+	if length<12 or local_rng.randf()>.4: return
+	var s=1 if local_rng.randf()<.5 else -1
+	var p=a+dir*local_rng.randf_range(3,length-3)+side*s*(width*.5-.8)
+	var d=dir if local_rng.randf()<.5 else -dir
+	var x=d.cross(UP)
+	if local_rng.randf()<.6:
+		# Flatbed cart behind a donkey.
+		var wood=Color("7d5a3c")
+		slab(p+UP*.72,d*1.0,UP*.05,x*.65,wood)
+		for k in [-1,1]:
+			slab(p+x*.66*k+UP*.85,d*1.0,UP*.12,x*.03,wood*.8)
+			var hub=p+x*.72*k+UP*.38
+			quad(props,hub-d*.36-UP*.36,hub+d*.36-UP*.36,hub+d*.36+UP*.36,hub-d*.36+UP*.36,Color("2d2a27"),1,1,x*k)
+		var load_kind=local_rng.randi()%3
+		if load_kind==0:
+			for k in 4:
+				slab(p+d*(k*.45-.7)+UP*.95,d*.2,UP*.18,x*.5,Color("c9b48a"))
+		elif load_kind==1:
+			for k in 3:
+				drum(p+d*(k*.6-.6)+UP*.77,.22,.5,[Color("3e6c9a"),Color("8a8f93"),Color("a64532")][local_rng.randi()%3],6)
+		# Unhitched for the day: the shafts rest on the ground.
+		for k in [-1,1]:
+			var shaft=p+d*1.0+x*.32*k+UP*.74
+			quad(props,shaft,shaft+d*1.4-UP*.72,shaft+d*1.4-UP*.66,shaft+UP*.06,wood*.7)
+		prop_collider(p+d*.4,d,1.0,1.2,2.6)
+	else:
+		# Tuk-tuk: cab, cargo bed and canopy.
+		var paint=[Color("b8322a"),Color("2f5f8a"),Color("d9a72e"),Color("3d7a4f")][local_rng.randi()%4]
+		slab(p+d*.9+UP*.62,d*.5,UP*.32,x*.5,paint)
+		# Sloped windscreen, open sides and a roof on thin posts.
+		var sill=p+d*1.4+UP*.94
+		quad(props,sill-x*.48,sill+x*.48,sill+x*.44-d*.22+UP*.55,sill-x*.44-d*.22+UP*.55,Color("37474d"),1,1,d)
+		slab(p+d*.95+UP*1.55,d*.6,UP*.04,x*.56,paint*.8)
+		for k in [-1,1]:
+			slab(p+d*.42+x*.5*k+UP*1.25,d*.025,UP*.3,x*.025,METAL)
+		slab(p+d*.7+UP*1.0,d*.15,UP*.06,x*.42,Color("2b2b2b"))
+		slab(p-d*.35+UP*.75,d*.8,UP*.05,x*.65,Color("4a4c4a"))
+		for k in [-1,1]:
+			slab(p-d*.35+x*.64*k+UP*.95,d*.8,UP*.2,x*.02,paint*.85)
+			var hub=p-d*.5+x*.62*k+UP*.3
+			quad(props,hub-d*.28-UP*.28,hub+d*.28-UP*.28,hub+d*.28+UP*.28,hub-d*.28+UP*.28,Color("1f1f1f"),1,1,x*k)
+		var front=p+d*1.55+UP*.3
+		quad(props,front-x*.02-d*.28-UP*.28,front-x*.02+d*.28-UP*.28,front-x*.02+d*.28+UP*.28,front-x*.02-d*.28+UP*.28,Color("1f1f1f"),1,1,x)
+		prop_collider(p+d*.3,d,1.0,1.4,2.6)

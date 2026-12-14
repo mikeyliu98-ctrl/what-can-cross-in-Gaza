@@ -76,8 +76,8 @@ void fragment() {
 		laidcol = mix(laidcol, dirt * .8, gone);
 		float stain = smoothstep(.62, .82, texture(asphalt, ground * .045).r) * .35;
 		laidcol *= 1. - stain;
-		float drift = smoothstep(.62, .9, grit + .25 * fine);
-		laidcol = mix(laidcol, dirt, drift * .55);
+		float drift = smoothstep(.72, .95, grit + .2 * fine);
+		laidcol = mix(laidcol, dirt, drift * .4);
 		col = laidcol;
 	}
 	// Old strike craters: a scorched pit with a ring of thrown debris.
