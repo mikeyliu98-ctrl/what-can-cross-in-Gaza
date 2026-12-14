@@ -168,28 +168,29 @@ func wall_life(a,dir,outward,length,floors,face):
 	for f in range(1,mini(floors,7)):
 		for c in columns:
 			var roll=local_rng.randf()
-			if roll>.32: continue
+			if roll>.24: continue
 			var u=a+dir*cell*(c+.5)+UP*3.1*f
-			if roll<.14:
+			if roll<.11:
 				var unit=u+dir*cell*.36+UP*.72+outward*.2
 				slab(unit,dir*.4,UP*.27,outward*.17,Color("dedbd2"))
-				slab(unit+outward*.172,dir*.14,UP*.14,outward*.005,Color("5d605e"))
-				slab(unit-UP*.32,dir*.36,UP*.02,outward*.18,METAL)
-			elif roll<.24:
+				var fan=unit+outward*.175
+				quad(props,fan-dir*.15-UP*.15,fan+dir*.15-UP*.15,fan+dir*.15+UP*.15,fan-dir*.15+UP*.15,Color("5d605e"),1,1,outward)
+			elif roll<.17:
 				var rack=u+UP*.78+outward*.32
 				slab(rack,dir*cell*.28,UP*.015,outward*.3,METAL)
-				for k in 4:
-					var hang=rack+dir*cell*.28*(k/1.5-1)+outward*local_rng.randf_range(-.15,.15)
+				for k in 3:
+					var hang=rack+dir*cell*.28*(k-1)*.8+outward*local_rng.randf_range(-.15,.15)
 					var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("40403e")][local_rng.randi()%5]
 					quad(props,hang-dir*.16,hang+dir*.16,hang+dir*.16-UP*local_rng.randf_range(.4,.75),hang-dir*.16-UP*.55,cloth,1,1,outward)
 			else:
 				# Metal window grille.
 				var g=u+UP*1.6+outward*.06
 				for k in 5:
-					slab(g+dir*(k-2)*cell*.09,dir*.012,UP*.72,outward*.012,METAL)
-				slab(g,dir*cell*.2,UP*.012,outward*.012,METAL)
+					var bar=g+dir*(k-2)*cell*.09
+					quad(props,bar-dir*.014-UP*.72,bar+dir*.014-UP*.72,bar+dir*.014+UP*.72,bar-dir*.014+UP*.72,METAL,1,1,outward)
+				quad(props,g-dir*cell*.2-UP*.014,g+dir*cell*.2-UP*.014,g+dir*cell*.2+UP*.014,g-dir*cell*.2+UP*.014,METAL,1,1,outward)
 
-func drum(base,radius,tall,tint,sides=8):
+func drum(base,radius,tall,tint,sides=6):
 	# An upright tank. Black plastic and white steel tanks crowd Gaza roofs.
 	for k in sides:
 		var a=Vector3(cos(k*TAU/sides),0,sin(k*TAU/sides))
@@ -198,10 +199,9 @@ func drum(base,radius,tall,tint,sides=8):
 		quad(props,base+a*radius,base+b*radius,base+b*radius+UP*tall,base+a*radius+UP*tall,shade,1,1,(a+b).normalized())
 		props.set_color(tint*1.08)
 		props.set_normal(UP)
-		for v in [base+UP*tall,base+b*radius*.92+UP*(tall+.06),base+a*radius*.92+UP*(tall+.06)]:
-			vertex(props,v,0,0)
-		for v in [base+UP*(tall+.12),base+b*radius*.92+UP*(tall+.06),base+a*radius*.92+UP*(tall+.06)]:
-			vertex(props,v,0,0)
+		vertex(props,base+UP*(tall+.1),0,0)
+		vertex(props,base+b*radius+UP*tall,0,0)
+		vertex(props,base+a*radius+UP*tall,0,0)
 
 func roof_spot(ring,centroid,local_rng,margin):
 	for attempt in 6:
@@ -224,7 +224,7 @@ func rooftop(ring,points,centroid,height,floors,tone):
 	var top=height.y-.08
 	var margin=minf(radius*.55,9.0)
 	if radius<2.5: return
-	for t in local_rng.randi_range(2,3+mini(5,int(radius/3))):
+	for t in local_rng.randi_range(1,2+mini(4,int(radius/4))):
 		var spot=roof_spot(ring,centroid,local_rng,margin)
 		if spot==null: continue
 		var base=Vector3(spot.x,top,spot.y)
