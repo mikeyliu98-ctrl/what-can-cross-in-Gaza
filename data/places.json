@@ -1,0 +1,378 @@
+[
+ {
+  "name": "Katib al-Wilaya Mosque",
+  "ar": "مسجد كاتب الولاية",
+  "kind": "mosque",
+  "about": "Old City mosque whose minaret stands beside the church of Saint Porphyrius",
+  "x": 218.7,
+  "z": 692.1,
+  "tile": "1_4",
+  "building": 5,
+  "area": 348,
+  "door": 1,
+  "entrance": [
+   230.4,
+   697.7
+  ]
+ },
+ {
+  "name": "Ibn Uthman Mosque",
+  "ar": "جامع ابن عثمان",
+  "kind": "mosque",
+  "about": "Mamluk mosque in Shuja'iyya",
+  "x": 937.1,
+  "z": 1154.3,
+  "tile": "5_7",
+  "building": 23,
+  "area": 435,
+  "door": 5,
+  "entrance": [
+   928.6,
+   1133.5
+  ]
+ },
+ {
+  "name": "Ibn Marwan Mosque",
+  "ar": "مسجد علي بن مروان",
+  "kind": "mosque",
+  "about": "Mosque and shrine of Ali ibn Marwan",
+  "x": 856.9,
+  "z": 650.2,
+  "tile": "5_4",
+  "building": 11,
+  "area": 331,
+  "door": 7,
+  "entrance": [
+   870.7,
+   653.6
+  ]
+ },
+ {
+  "name": "Aybaki Mosque",
+  "ar": "مسجد الأيبكي",
+  "kind": "mosque",
+  "about": "Mamluk mosque in the Tuffah quarter",
+  "x": 809.9,
+  "z": 190.3,
+  "tile": "5_1",
+  "building": 28,
+  "area": 325,
+  "door": 3,
+  "entrance": [
+   818.5,
+   200.8
+  ]
+ },
+ {
+  "name": "Mahkamah Mosque",
+  "ar": "مسجد المحكمة",
+  "kind": "mosque",
+  "about": "Mamluk mosque in Shuja'iyya, later used as a courthouse",
+  "x": 907.1,
+  "z": 896.2,
+  "tile": "5_5",
+  "building": 31,
+  "area": 211,
+  "door": 2,
+  "entrance": [
+   895.4,
+   899.6
+  ]
+ },
+ {
+  "name": "Zafar Dimri Mosque",
+  "ar": "مسجد الظفر دمري",
+  "kind": "mosque",
+  "about": "Mamluk mosque in Shuja'iyya",
+  "x": 669.0,
+  "z": 1008.4,
+  "tile": "4_6",
+  "building": 1,
+  "area": 602,
+  "door": 1,
+  "entrance": [
+   659.8,
+   996.7
+  ]
+ },
+ {
+  "name": "Al-Saqqa House",
+  "ar": "بيت السقا",
+  "kind": "house",
+  "about": "Ottoman merchant house in Shuja'iyya",
+  "x": 764.1,
+  "z": 1023.0,
+  "tile": "4_6",
+  "building": 55,
+  "area": 377,
+  "door": 1,
+  "entrance": [
+   752.6,
+   1032.8
+  ]
+ },
+ {
+  "name": "Al-Ghussein House",
+  "ar": "بيت الغصين",
+  "kind": "house",
+  "about": "Ottoman family house in the Old City",
+  "x": 535.5,
+  "z": 469.2,
+  "tile": "3_2",
+  "building": 1,
+  "area": 720,
+  "door": 3,
+  "entrance": [
+   553.9,
+   458.5
+  ]
+ },
+ {
+  "name": "Central Archives",
+  "ar": "أرشيف غزة المركزي",
+  "kind": "civic",
+  "about": "The municipality's archive of the city's records",
+  "x": 1.4,
+  "z": 344.8,
+  "tile": "0_2",
+  "building": 12,
+  "area": 585,
+  "door": 5,
+  "entrance": [
+   11.1,
+   357.8
+  ]
+ },
+ {
+  "name": "Palestine Square",
+  "ar": "ميدان فلسطين",
+  "kind": "square",
+  "about": "Busy square beside the Old City, with shared taxis and market stalls",
+  "x": 158.3,
+  "z": 431.3,
+  "entrance": [
+   158.3,
+   437.3
+  ]
+ },
+ {
+  "name": "Unknown Soldier's Square",
+  "ar": "ساحة الجندي المجهول",
+  "kind": "square",
+  "about": "Garden square on Omar al-Mukhtar Street with a memorial",
+  "x": -1458.8,
+  "z": -1039.7,
+  "entrance": [
+   -1458.8,
+   -1033.7
+  ]
+ },
+ {
+  "name": "Al-Shifa Hospital",
+  "ar": "مجمع الشفاء الطبي",
+  "kind": "hospital",
+  "about": "Gaza's largest hospital complex",
+  "x": -1504.5,
+  "z": -1566.2,
+  "tile": "-10_-10",
+  "building": 4,
+  "area": 2083,
+  "door": 5,
+  "entrance": [
+   -1518.6,
+   -1551.7
+  ]
+ },
+ {
+  "name": "Al-Ahli Arab Hospital",
+  "ar": "المستشفى الأهلي العربي",
+  "kind": "hospital",
+  "about": "Anglican hospital founded in 1882",
+  "x": 110.1,
+  "z": 501.4,
+  "tile": "0_3",
+  "building": 5,
+  "area": 650,
+  "door": 2,
+  "entrance": [
+   123.4,
+   518.1
+  ]
+ },
+ {
+  "name": "Al-Quds Hospital",
+  "ar": "مستشفى القدس",
+  "kind": "hospital",
+  "about": "Palestine Red Crescent Society hospital in Tel al-Hawa",
+  "x": -2778.5,
+  "z": 438.8,
+  "tile": "-18_2",
+  "building": 19,
+  "area": 1383,
+  "door": 0,
+  "entrance": [
+   -2753.6,
+   439.6
+  ]
+ },
+ {
+  "name": "Al-Rantisi Children's Hospital",
+  "ar": "مستشفى الرنتيسي",
+  "kind": "hospital",
+  "about": "Specialist paediatric hospital",
+  "x": 33.9,
+  "z": -2558.8,
+  "tile": "0_-16",
+  "building": 17,
+  "area": 2049,
+  "door": 22,
+  "entrance": [
+   61.8,
+   -2537.0
+  ]
+ },
+ {
+  "name": "Al-Nasr Children's Hospital",
+  "ar": "مستشفى النصر للأطفال",
+  "kind": "hospital",
+  "about": "Children's hospital beside Al-Rantisi",
+  "x": -39.5,
+  "z": -2633.6,
+  "tile": "-1_-17",
+  "building": 12,
+  "area": 1810,
+  "door": 19,
+  "entrance": [
+   -63.1,
+   -2655.3
+  ]
+ },
+ {
+  "name": "Islamic University of Gaza",
+  "ar": "الجامعة الإسلامية",
+  "kind": "university",
+  "about": "Gaza's largest university, founded in 1978",
+  "x": -1804.9,
+  "z": -333.2,
+  "tile": "-12_-3",
+  "building": 5,
+  "area": 1763,
+  "door": 5,
+  "entrance": [
+   -1829.5,
+   -348.6
+  ]
+ },
+ {
+  "name": "Al-Azhar University",
+  "ar": "جامعة الأزهر",
+  "kind": "university",
+  "about": "University founded in 1991",
+  "x": -2190.7,
+  "z": -572.3,
+  "tile": "-14_-4",
+  "building": 4,
+  "area": 2292,
+  "door": 9,
+  "entrance": [
+   -2202.7,
+   -521.2
+  ]
+ },
+ {
+  "name": "Rashad Shawa Cultural Center",
+  "ar": "مركز رشاد الشوا الثقافي",
+  "kind": "cultural",
+  "about": "Cultural centre with a library and theatre",
+  "x": -1618.4,
+  "z": -1183.3,
+  "tile": "-11_-8",
+  "building": 1,
+  "area": 2504,
+  "door": 1,
+  "entrance": [
+   -1597.4,
+   -1163.4
+  ]
+ },
+ {
+  "name": "Holy Family Church",
+  "ar": "كنيسة العائلة المقدسة",
+  "kind": "church",
+  "about": "Gaza's Catholic parish church",
+  "x": -719.4,
+  "z": -1565.7,
+  "tile": "-5_-10",
+  "building": 22,
+  "area": 1436,
+  "door": 4,
+  "entrance": [
+   -692.7,
+   -1557.6
+  ]
+ },
+ {
+  "name": "Palestine Stadium",
+  "ar": "ملعب فلسطين",
+  "kind": "stadium",
+  "about": "The city's main football stadium",
+  "x": -815.4,
+  "z": -1337.0,
+  "entrance": [
+   -815.4,
+   -1331.0
+  ]
+ },
+ {
+  "name": "Yarmouk Stadium",
+  "ar": "ملعب اليرموك",
+  "kind": "stadium",
+  "about": "Football ground in the city centre",
+  "x": -403.7,
+  "z": -588.4,
+  "entrance": [
+   -403.7,
+   -582.4
+  ]
+ },
+ {
+  "name": "Port of Gaza",
+  "ar": "ميناء غزة",
+  "kind": "port",
+  "about": "Fishing harbour",
+  "x": -2748.7,
+  "z": -1687.2,
+  "entrance": [
+   -2748.7,
+   -1681.2
+  ]
+ },
+ {
+  "name": "Al Mathaf",
+  "ar": "المتحف",
+  "kind": "cultural",
+  "about": "Seafront hotel with a museum of Gaza's archaeology",
+  "x": -283.1,
+  "z": -4193.0,
+  "tile": "-2_-27",
+  "building": 0,
+  "area": 3148,
+  "door": 10,
+  "entrance": [
+   -305.4,
+   -4216.9
+  ]
+ },
+ {
+  "name": "Gaza War Cemetery",
+  "ar": "مقبرة غزة الحربية",
+  "kind": "cemetery",
+  "about": "Commonwealth cemetery from the First World War",
+  "x": 2109.0,
+  "z": -199.6,
+  "entrance": [
+   2109.0,
+   -193.6
+  ]
+ }
+]

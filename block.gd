@@ -43,7 +43,7 @@ var building_index=0
 var street_index=0
 
 func vertex(st,p,u,v):
-	st.set_uv(Vector2(u,v))
+	if st!=props and st!=ruin: st.set_uv(Vector2(u,v))
 	st.add_vertex(p)
 
 func quad(st,a,b,c,d,tint,w=1.0,h=1.0,normal=Vector3.UP):
@@ -130,6 +130,11 @@ func building(row):
 			for i in ring.size():
 				var drop=war_rng.randf_range(.3,2.6) if ruin_state==2 else war_rng.randf_range(-1.4,1.2)
 				tops.append(maxf(.5,floors*3.1-drop))
+	if landmark_buildings==null: load_places()
+	var mark=landmark_buildings.get("%s:%d"%[tile_key,building_index])
+	if mark!=null and ruin_state==0:
+		landmark_building(ring,centroid,mark,floors)
+		return
 	var height=UP*(floors*3.1)
 	var points=PackedVector3Array()
 	for pt in ring:
@@ -286,7 +291,7 @@ func minaret(ring,centroid,height):
 	# Green light rings on the balconies.
 	for y in [tall+.95,tall+3.55]:
 		var r=1.27 if y<tall+2 else .82
-		lamps.set_color(Color(.4,1.,.5,1.))
+		lamps.set_color(Color(.4,1.,.5,.6))
 		for k in 8:
 			var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*r
 			var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*r
@@ -819,7 +824,7 @@ func street_lamp(base,inward,dir):
 	slab(head+UP*.05,inward*.3,UP*.05,dir*.16,METAL)
 	var working=local_rng.randf()<.62
 	var tone=Color("ffc27a") if local_rng.randf()<.55 else Color("e9f1ff")
-	tone.a=1.0 if working else 0.0
+	tone.a=0.6 if working else 0.0
 	var h=head-UP*.02
 	lamps.set_color(tone)
 	lamps.set_normal(-UP)
@@ -857,7 +862,7 @@ func prepare(tree_meshes,low_detail):
 					add_door(other,-model.basis.z,site.id,1)
 					lamps_near.append([other-model.basis.z*1.65+UP*3.48,Color("ffdaa2")])
 				lamps_near.append([door_pos+model.basis.z*1.65+UP*3.48,Color("ffd6a2")])
-	for st in [wall,roads,props,lamps,pools,ruin,contact]:
+	for st in [wall,roads,props,lamps,pools,ruin,contact,stone_st]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
@@ -875,6 +880,9 @@ func build_slice(data,materials,scenery,deadline):
 		street(row,str(street_index),scenery)
 		street_index+=1
 		if deadline and Time.get_ticks_usec()>=deadline: return false
+	if landmark_grounds==null: load_places()
+	for mark in landmark_grounds.get(tile_key,[]):
+		landmark_ground(mark,data[0])
 	finish_mesh(materials)
 	return true
 
@@ -888,6 +896,15 @@ func finish_mesh(materials):
 			mesh.surface_set_material(mesh.get_surface_count()-1,materials[idx])
 		st.clear()
 		idx+=1
+	if stone_material==null:
+		stone_material=ShaderMaterial.new()
+		stone_material.shader=preload("res://stone.gdshader")
+		stone_material.set_shader_parameter("grain",preload("res://textures/worn_cracked_plaster.jpg"))
+	var stone_arrays=stone_st.commit_to_arrays()
+	if stone_arrays[Mesh.ARRAY_VERTEX]!=null:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,stone_arrays)
+		mesh.surface_set_material(mesh.get_surface_count()-1,stone_material)
+	stone_st.clear()
 	if lamp_material==null:
 		lamp_material=ShaderMaterial.new()
 		lamp_material.shader=preload("res://lamp.gdshader")
@@ -976,3 +993,468 @@ func car(p,d,s,place):
 	col.position=p+UP*.7
 	col.rotation.y=atan2(d.x,d.z)
 	add_child(col)
+
+# --- Landmarks -------------------------------------------------------------
+# data/places.json places named buildings, squares and grounds (see
+# tools/places.py). Their buildings get distinct stone or civic models
+# with a real doorway, a floor, furnishings and lamps so they can be entered.
+
+static var landmark_buildings
+static var landmark_grounds
+static var stone_material
+var stone_st=SurfaceTool.new()
+const QIBLA=Vector3(.41,0,.91)
+const LANDMARK_STYLE={
+	"great_mosque":{"height":9.5,"tone":"e2d6bc","ablaq":true,"floor":"8c2f2f","stone":true},
+	"mosque":{"height":6.8,"tone":"e6dcc6","ablaq":true,"floor":"2f6b4f","stone":true},
+	"church":{"height":8.4,"tone":"d9cdb4","ablaq":false,"floor":"9c8c74","stone":true},
+	"palace":{"height":8.8,"tone":"d8c7a4","ablaq":true,"floor":"b9a684","stone":true},
+	"hammam":{"height":4.6,"tone":"d3c6ab","ablaq":false,"floor":"d9d4c8","stone":true},
+	"house":{"height":6.6,"tone":"dacdaf","ablaq":false,"floor":"a8443a","stone":true},
+	"civic":{"height":9.0,"tone":"ddd3c0","ablaq":false,"floor":"9a958a","stone":true},
+	"hospital":{"tone":"e9e7e1","floor":"c9ccc8","stone":false},
+	"university":{"tone":"d9d2c2","floor":"a9a39a","stone":false},
+	"cultural":{"tone":"cfc6b4","floor":"8f7b62","stone":false},
+}
+
+static func load_places():
+	landmark_buildings={}
+	landmark_grounds={}
+	var rows=JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	if rows==null: return
+	for row in rows:
+		if row.has("tile"):
+			landmark_buildings["%s:%d"%[row.tile,int(row.building)]]=row
+		else:
+			var key="%d_%d"%[floori(row.x/160.0),floori(row.z/160.0)]
+			if not landmark_grounds.has(key): landmark_grounds[key]=[]
+			landmark_grounds[key].append(row)
+
+func sign_label(p,facing,mark,height):
+	for line in 2:
+		var label=Label3D.new()
+		label.font=preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf") if line==0 else preload("res://fonts/NotoSansArabic-Regular.ttf")
+		label.text=mark.name.to_upper() if line==0 else mark.ar
+		label.font_size=64 if line==0 else 58
+		label.pixel_size=.0062
+		label.outline_size=8
+		label.outline_modulate=Color(.06,.07,.06,.85)
+		label.modulate=Color("f3ead2")
+		label.double_sided=false
+		label.position=p+UP*(height+.42-line*.46)+facing*.12
+		label.rotation.y=atan2(facing.x,facing.z)
+		label.visibility_range_end=70
+		add_child(label)
+
+func arch_panel(st,center,dir,out,w,h,tint):
+	# A recessed opening with a pointed arch: two posts and a fan on top.
+	var base=center+out*.03
+	quad(st,base-dir*w*.5,base+dir*w*.5,base+dir*w*.5+UP*h,base-dir*w*.5+UP*h,tint,1,1,out)
+	var top=base+UP*h
+	var apex=top+UP*w*.6
+	for k in 6:
+		var t0=k/6.0
+		var t1=(k+1)/6.0
+		var p0=top-dir*w*.5*cos(t0*PI*.5)*1.0+UP*w*.6*sin(t0*PI*.5)-UP*0
+		var p1=top-dir*w*.5*cos(t1*PI*.5)+UP*w*.6*sin(t1*PI*.5)
+		var q0=top+dir*w*.5*cos(t0*PI*.5)+UP*w*.6*sin(t0*PI*.5)
+		var q1=top+dir*w*.5*cos(t1*PI*.5)+UP*w*.6*sin(t1*PI*.5)
+		quad(st,p0,q0,q1,p1,tint,1,1,out)
+	var _unused=apex
+
+func dome(center,radius,tint,rise=1.0,sides=14):
+	var prev=radius
+	for k in range(1,6):
+		var r=radius*cos(k*PI/12)
+		ring_band(center,prev,radius*sin((k-1)*PI/12)*rise,radius*sin(k*PI/12)*rise,tint,sides,r)
+		prev=r
+	ring_band(center,prev,radius*sin(5*PI/12)*rise,radius*rise,tint,sides,0.0)
+
+func stone_minaret(base,tall,tint):
+	# Mamluk form: a square shaft, an octagonal stage, a balcony and a lantern.
+	var shaft=tall*.45
+	slab(base+UP*shaft*.5,Vector3.RIGHT*1.6,UP*shaft*.5,Vector3.BACK*1.6,tint)
+	slab(base+UP*(shaft+.15),Vector3.RIGHT*1.8,UP*.15,Vector3.BACK*1.8,tint*.9)
+	ring_band(base,1.45,shaft+.3,tall*.82,tint)
+	ring_band(base,1.75,tall*.82,tall*.82+.3,tint*.88)
+	ring_band(base,1.75,tall*.82+.3,tall*.82+1.1,tint*.95,8,1.75)
+	ring_band(base,1.0,tall*.82+1.1,tall*.95,tint)
+	ring_band(base,1.1,tall*.95,tall*.95+.2,tint*.88)
+	ring_band(base,1.1,tall*.95+.2,tall+1.6,Color("4c7a5d"),8,.02)
+	slab(base+UP*(tall+2.0),Vector3.RIGHT*.03,UP*.4,Vector3.BACK*.03,Color("c9a74a"))
+	lamps.set_color(Color(.4,1.,.5,.6))
+	for y in [tall*.82+1.05,tall*.95+.15]:
+		var r=1.78 if y<tall*.9 else 1.13
+		for k in 8:
+			var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*r
+			var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*r
+			lamps.set_normal((a+b).normalized())
+			for v in [base+a+UP*y,base+b+UP*y,base+b+UP*(y+.15),base+a+UP*y,base+b+UP*(y+.15),base+a+UP*(y+.15)]:
+				lamps.add_vertex(v)
+	prop_collider(base,Vector3.FORWARD,3.2,shaft,3.2)
+
+func indoor_lamp(p,tint=Color("ffd9a0")):
+	tint.a=1.0
+	lamps.set_color(tint)
+	lamps.set_normal(-UP)
+	for v in [p-Vector3.RIGHT*.3-Vector3.BACK*.3,p+Vector3.RIGHT*.3-Vector3.BACK*.3,p+Vector3.RIGHT*.3+Vector3.BACK*.3,p-Vector3.RIGHT*.3-Vector3.BACK*.3,p+Vector3.RIGHT*.3+Vector3.BACK*.3,p-Vector3.RIGHT*.3+Vector3.BACK*.3]:
+		lamps.add_vertex(v)
+	slab(p+UP*.5,Vector3.RIGHT*.01,UP*.5,Vector3.BACK*.01,METAL)
+
+func landmark_building(ring,centroid,mark,generic_floors):
+	var style=LANDMARK_STYLE.get(mark.kind,LANDMARK_STYLE.civic)
+	var is_stone=style.stone
+	var height=style.get("height",clampf(generic_floors,2,5)*3.4)
+	var tone=Color(style.tone)
+	tone.a=.5 if style.get("ablaq",false) else 1.0
+	var st=stone_st if is_stone else wall
+	var door_edge=int(mark.get("door",0))
+	var points=PackedVector3Array()
+	for pt in ring:
+		var v=pt.move_toward(centroid,.22)
+		points.append(Vector3(v.x,-.08,v.y))
+	var center=Vector3(centroid.x,0,centroid.y)
+	var door_mid=Vector3.ZERO
+	var door_out=Vector3.FORWARD
+	var door_dir=Vector3.RIGHT
+	var qibla_edge=-1
+	var qibla_best=-2.0
+	var door_w=2.4 if is_stone else 3.2
+	var door_h=3.0
+	for i in ring.size():
+		var a=points[i-1]
+		var b=points[i]
+		var length=a.distance_to(b)
+		if length<.1: continue
+		var dir=(b-a).normalized()
+		var outward=dir.cross(UP)
+		if outward.dot(a-center)<0: outward=-outward
+		var cols=maxi(1,roundi(length/3.3))
+		var h=UP*height
+		if i==door_edge and length>door_w+1.0:
+			# Split the wall around a walk-through doorway.
+			var mid=(a+b)*.5
+			door_mid=mid
+			door_out=outward
+			door_dir=dir
+			var l=mid-dir*door_w*.5
+			var r=mid+dir*door_w*.5
+			var top=UP*door_h
+			quad(st,a,l,l+h,a+h,tone,cols*.5,generic_floors,outward)
+			quad(st,r,b,b+h,r+h,tone,cols*.5,generic_floors,outward)
+			quad(st,l+top,r+top,r+h,l+h,tone,1,generic_floors,outward)
+			collision.append_array(PackedVector3Array([a,l,l+h,a,l+h,a+h, r,b,b+h,r,b+h,r+h, l+top,r+top,r+h,l+top,r+h,l+h]))
+			# Door reveal and frame.
+			for s in [-1,1]:
+				var post=mid+dir*s*door_w*.5
+				quad(props,post,post-outward*.5,post-outward*.5+top,post+top,tone*.8,1,1,-dir*s)
+			quad(props,mid-dir*door_w*.5+top,mid+dir*door_w*.5+top,mid+dir*door_w*.5+top-outward*.5,mid-dir*door_w*.5+top-outward*.5,tone*.75,1,1,-UP)
+			if is_stone:
+				slab(mid+top+UP*.35+outward*.08,dir*(door_w*.5+.35),UP*.35,outward*.1,tone*.92)
+			else:
+				slab(mid+top+UP*.15+outward*1.2,dir*(door_w*.5+1.2),UP*.12,outward*1.3,Color("8d9290"))
+		else:
+			quad(st,a,b,b+h,a+h,tone,cols,generic_floors,outward)
+			collision.append_array(PackedVector3Array([a,b,b+h,a,b+h,a+h]))
+		if is_stone and length>4:
+			# Arched windows and a moulded cornice.
+			var n=maxi(1,int(length/3.6))
+			for k in n:
+				var c=a+dir*length*(k+.5)/n+UP*2.1
+				if i==door_edge and c.distance_to(door_mid+UP*2.1)<door_w: continue
+				arch_panel(props,c,dir,outward,.9,1.5,Color("22211e"))
+				if height>8: arch_panel(props,c+UP*3.6,dir,outward,.8,1.2,Color("22211e"))
+			slab((a+b)*.5+h-UP*.2+outward*.1,dir*length*.5,UP*.18,outward*.14,tone*.9)
+			if mark.kind in ["palace","great_mosque"]:
+				# Crenellations along the parapet.
+				for k in int(length/1.2):
+					slab(a+dir*(k*1.2+.6)+h+UP*.35+outward*.05,dir*.3,UP*.35,outward*.18,tone)
+		var facing=outward.dot(QIBLA)
+		if facing>qibla_best:
+			qibla_best=facing
+			qibla_edge=i
+	# Floor and roof.
+	var triangles=Geometry2D.triangulate_polygon(ring)
+	props.set_color(Color(style.floor))
+	props.set_normal(UP)
+	for j in triangles:
+		vertex(props,points[j]+UP*.11,0,0)
+	var roof=stone_st if is_stone else props
+	roof.set_color(tone*.95 if is_stone else CONCRETE)
+	roof.set_normal(UP)
+	for j in triangles:
+		vertex(roof,points[j]+UP*height,0,0)
+	# Sign over the door, in English and Arabic.
+	if door_mid!=Vector3.ZERO: sign_label(door_mid,door_out,mark,door_h)
+	if distant:
+		if mark.kind in ["great_mosque","mosque"]: stone_minaret(points[0].move_toward(center,2.6)+UP*height,clampf(height*2.4,16,26),tone)
+		return
+	interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge)
+	var radius=INF
+	for pt in ring:
+		radius=minf(radius,pt.distance_to(centroid))
+	# Roof features by kind.
+	match mark.kind:
+		"great_mosque","mosque":
+			var dr=clampf(radius*.45,2.0,7.0 if mark.kind=="great_mosque" else 4.0)
+			ring_band(center+UP*height,dr,0,.8,tone)
+			dome(center+UP*(height+.8),dr,Color("b9c2bf") if mark.kind=="great_mosque" else tone)
+			var corner=points[(door_edge+1)%points.size()].move_toward(center,2.4)
+			stone_minaret(corner+UP*0.0,height+clampf(height*2.2,14,24),tone)
+		"church":
+			var corner=points[door_edge].move_toward(center,2.2)
+			var tower=height+7.5
+			slab(corner+UP*tower*.5,Vector3.RIGHT*1.5,UP*tower*.5,Vector3.BACK*1.5,tone)
+			for s in [Vector3.RIGHT,Vector3.BACK,-Vector3.RIGHT,-Vector3.BACK]:
+				arch_panel(props,corner+s*1.52+UP*(tower-2.6),s.cross(UP),s,.7,1.2,Color("201f1c"))
+			ring_band(corner+UP*tower,1.6,0,2.2,tone*.85,4,.05)
+			slab(corner+UP*(tower+2.9),Vector3.RIGHT*.06,UP*.7,Vector3.BACK*.06,Color("c9a74a"))
+			slab(corner+UP*(tower+3.1),Vector3.RIGHT*.38,UP*.06,Vector3.BACK*.06,Color("c9a74a"))
+			dome(center+UP*height,clampf(radius*.35,1.8,4.0),tone*.95)
+			prop_collider(corner,Vector3.FORWARD,3,tower,3)
+		"hammam":
+			# Small domes pierced with glass oculi that light the steam rooms.
+			for k in 5:
+				var p=center+Vector3(cos(k*1.7),0,sin(k*1.7))*minf(radius*.5,4.0)*(0.0 if k==0 else 1.0)+UP*height
+				var r=1.9 if k==0 else 1.2
+				dome(p,r,tone*.97,.8,10)
+				for o in 5:
+					indoor_lamp(p+Vector3(cos(o*1.26),0,sin(o*1.26))*r*.55+UP*r*.68,Color("dfe9ff"))
+		"palace":
+			slab(center+UP*(height+.1),Vector3.RIGHT*.05,UP*.1,Vector3.BACK*.05,tone)
+		"hospital":
+			var ambulance=door_mid+door_out*4.5-door_dir*3.5
+			ambulance.y=0
+			slab(ambulance+UP*1.05,door_dir*2.4,UP*.95,door_out*1.0,Color("f3f1ea"))
+			slab(ambulance+UP*1.25,door_dir*2.42,UP*.12,door_out*1.02,Color("c8352b"))
+			slab(ambulance+UP*.3,door_dir*2.2,UP*.3,door_out*.9,Color("1d1e1f"))
+			prop_collider(ambulance,door_dir,2.0,2.0,4.8)
+			var red=door_mid+UP*(height-1.2)+door_out*.06
+			for k in 7:
+				var a0=PI*.35+k*PI*1.3/7
+				var a1=PI*.35+(k+1)*PI*1.3/7
+				var c0=red+door_dir*cos(a0)*1.1+UP*sin(a0)*1.1
+				var c1=red+door_dir*cos(a1)*1.1+UP*sin(a1)*1.1
+				var i0=red+door_dir*(cos(a0)*.75+.32)+UP*sin(a0)*.75
+				var i1=red+door_dir*(cos(a1)*.75+.32)+UP*sin(a1)*.75
+				quad(props,c0,c1,i1,i0,Color("c8352b"),1,1,door_out)
+
+func interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge):
+	# Furnish the ground floor and light it.
+	var inside=func(p):
+		var q=Vector2(p.x,p.z)
+		if not Geometry2D.is_point_in_polygon(q,ring): return false
+		for i in ring.size():
+			if Geometry2D.get_closest_point_to_segment(q,ring[i-1],ring[i]).distance_to(q)<1.3: return false
+		return door_mid==Vector3.ZERO or Vector2(door_mid.x,door_mid.z).distance_to(q)>2.6
+	var columns=0
+	if mark.kind in ["great_mosque","mosque","church","palace","civic"]:
+		var step=4.2
+		for gx in range(-12,13):
+			for gz in range(-12,13):
+				var p=center+Vector3(gx*step,0,gz*step)
+				if columns>=36 or not inside.call(p): continue
+				slab(p+UP*height*.5,Vector3.RIGHT*.24,UP*height*.5,Vector3.BACK*.24,Color(LANDMARK_STYLE[mark.kind].tone)*.93)
+				var col=CollisionShape3D.new()
+				col.shape=BoxShape3D.new()
+				col.shape.size=Vector3(.5,height,.5)
+				col.position=p+UP*height*.5
+				add_child(col)
+				columns+=1
+	if qibla_edge>=0 and mark.kind in ["great_mosque","mosque"]:
+		var a=points[qibla_edge-1]
+		var b=points[qibla_edge]
+		var dir=(b-a).normalized()
+		var inward=-dir.cross(UP)
+		if inward.dot(center-a)<0: inward=-inward
+		var m=(a+b)*.5+inward*.06
+		arch_panel(props,m+UP*.1,dir,inward,1.3,2.1,Color("b8954b"))
+		arch_panel(props,m+UP*.4+inward*.01,dir,inward,.9,1.6,Color("2d4a3e"))
+		for s in 5:
+			slab(m+dir*1.8+inward*(.35+s*.32)+UP*(.15+s*.3)*.5,dir*.45,UP*(.15+s*.3)*.5,inward*.16,Color("6e4a2c"))
+		# Rows of prayer carpet facing the qibla wall.
+		for row in 10:
+			var line_mid=m+inward*(2.0+row*1.4)
+			if not inside.call(line_mid): continue
+			slab(line_mid+UP*.12,dir*minf(a.distance_to(b)*.45,12.0),UP*.006,inward*.05,Color("d8b45a"))
+	if mark.kind=="church":
+		var east=Vector3.RIGHT
+		for row in 8:
+			for s in [-1,1]:
+				var p=center-east*(row*1.3-3.0)+Vector3.BACK*s*1.6
+				if not inside.call(p): continue
+				slab(p+UP*.45,east*.25,UP*.05,Vector3.BACK*1.0,Color("6b4a2e"))
+				slab(p+UP*.75-east*.24,east*.03,UP*.3,Vector3.BACK*1.0,Color("6b4a2e"))
+				prop_collider(p,east,2.0,.8,.6)
+		var altar=center+east*4.5
+		if inside.call(altar):
+			slab(altar+UP*.55,east*.5,UP*.55,Vector3.BACK*1.1,Color("efe6d1"))
+			slab(altar+east*1.2+UP*1.8,east*.05,UP*1.8,Vector3.BACK*2.6,Color("b8954b"))
+	if mark.kind in ["palace","civic"]:
+		for k in 8:
+			var p=center+Vector3(cos(k*.8),0,sin(k*.8))*(2.0+k*.4)
+			if not inside.call(p): continue
+			slab(p+UP*.5,Vector3.RIGHT*.5,UP*.5,Vector3.BACK*.35,Color("5a4630"))
+			slab(p+UP*1.25,Vector3.RIGHT*.48,UP*.25,Vector3.BACK*.33,Color("9fc0c4"))
+			prop_collider(p,Vector3.FORWARD,1.0,1.5,.7)
+	if mark.kind=="hammam":
+		drum(center,2.2,.55,Color("e4ded2"),8)
+		drum(center+UP*.55,.5,.6,Color("c8bfae"),8)
+		var c=CollisionShape3D.new()
+		c.shape=CylinderShape3D.new()
+		c.shape.radius=2.2
+		c.shape.height=.6
+		c.position=center+UP*.3
+		add_child(c)
+	if mark.kind=="house":
+		drum(center,.9,.5,Color("c9bfae"),8)
+		add_tree(center+Vector3(2.4,0,1.2),false,.3,.7) if inside.call(center+Vector3(2.4,0,1.2)) else null
+	if mark.kind in ["hospital","university","cultural"]:
+		if door_mid!=Vector3.ZERO:
+			var desk=door_mid-door_out*5.0
+			if inside.call(desk):
+				slab(desk+UP*.55,door_dir*1.8,UP*.55,door_out*.4,Color("7a6a55"))
+				prop_collider(desk,door_dir,3.6,1.1,.8)
+			for row in 3:
+				var bench=door_mid-door_out*(7.5+row*1.6)
+				if inside.call(bench):
+					slab(bench+UP*.42,door_dir*1.5,UP*.05,door_out*.25,Color("3f5f78"))
+	# Lamps: an always-on glow and one point light per landmark.
+	for k in 6:
+		var p=center+Vector3(cos(k*1.05),0,sin(k*1.05))*3.2*(0.0 if k==0 else 1.0)+UP*(height-1.2)
+		if inside.call(Vector3(p.x,0,p.z)): indoor_lamp(p)
+	var light=OmniLight3D.new()
+	light.position=center+UP*minf(height-1.0,4.5)
+	light.omni_range=clampf(sqrt(float(mark.get("area",200))),8,22)
+	light.light_energy=1.1
+	light.light_color=Color("ffe2b8")
+	light.shadow_enabled=false
+	light.distance_fade_enabled=true
+	light.distance_fade_begin=40
+	light.distance_fade_length=20
+	add_child(light)
+
+func landmark_ground(mark,streets):
+	# Open landmarks: squares, stadiums, the harbour and a cemetery.
+	var at=Vector3(mark.x,0,mark.z)
+	var along=Vector3.RIGHT
+	var best=INF
+	for row in streets:
+		var a=Vector2(row[1],row[2])
+		var b=Vector2(row[3],row[4])
+		var d=Geometry2D.get_closest_point_to_segment(Vector2(at.x,at.z),a,b).distance_to(Vector2(at.x,at.z))
+		if d<best and a.distance_to(b)>4:
+			best=d
+			along=Vector3(b.x-a.x,0,b.y-a.y).normalized()
+	var across=along.cross(UP)
+	var sign_at=at+across*3
+	match mark.kind:
+		"square":
+			var r=13.0
+			for k in 24:
+				var a0=Vector3(cos(k*TAU/24),0,sin(k*TAU/24))*r
+				var a1=Vector3(cos((k+1)*TAU/24),0,sin((k+1)*TAU/24))*r
+				props.set_color(Color("b9ad96") if k%2 else Color("a99d86"))
+				props.set_normal(UP)
+				for v in [at+UP*.06,at+a1+UP*.06,at+a0+UP*.06]:
+					vertex(props,v,0,0)
+			if mark.name.begins_with("Unknown"):
+				# Lawn, palms and the memorial.
+				quad(props,at-along*18-across*6+UP*.07,at+along*18-across*6+UP*.07,at+along*18+across*6+UP*.07,at-along*18+across*6+UP*.07,Color("6f8a48"))
+				for k in 6:
+					add_tree(at+along*(k*6.0-15)+across*(4.5 if k%2 else -4.5),true,k*1.1,1.0)
+			ring_band(at,2.2,0,.5,Color("d8d0bd"),8)
+			ring_band(at,1.6,.5,1.0,Color("cfc6b2"),8)
+			ring_band(at,.7,1.0,8.5,Color("e5dccb"),4,.25)
+			prop_collider(at,along,4.4,1.0,4.4)
+			for k in 8:
+				var p=at+Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*8.5
+				slab(p+UP*.42,Vector3(cos(k*TAU/8+PI*.5),0,sin(k*TAU/8+PI*.5))*.9,UP*.05,Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*.22,Color("6b4a2e"))
+			sign_at=at+across*9.5
+		"stadium":
+			var half_l=52.0
+			var half_w=34.0
+			quad(props,at-along*half_l-across*half_w+UP*.08,at+along*half_l-across*half_w+UP*.08,at+along*half_l+across*half_w+UP*.08,at-along*half_l+across*half_w+UP*.08,Color("5d7d3c") if not wartime else Color("8b8166"))
+			for line in [-1.0,0.0,1.0]:
+				var c=at+along*half_l*line*.98+UP*.09
+				quad(props,c-across*half_w-along*.06,c-across*half_w+along*.06,c+across*half_w+along*.06,c+across*half_w-along*.06,Color("e8e6dc"))
+			for s in [-1,1]:
+				for step in 6:
+					var row=at+across*s*(half_w+3+step*.9)+UP*(.3+step*.45)
+					slab(row,along*half_l*.8,UP*(.3+step*.45),across*.45,Color("8a8478") if step%2 else Color("9d978b"))
+				var stand=CollisionShape3D.new()
+				stand.shape=BoxShape3D.new()
+				stand.shape.size=Vector3(half_l*1.6,3.0,6.0)
+				stand.position=at+across*s*(half_w+5.3)+UP*1.5
+				stand.rotation.y=atan2(along.x,along.z)+PI*.5
+				add_child(stand)
+				for e in [-1,1]:
+					var mast=at+across*s*(half_w+9)+along*e*half_l*.85
+					slab(mast+UP*11,along*.15,UP*11,across*.15,METAL)
+					slab(mast+UP*22,along*1.4,UP*.8,across*.2,Color("d8dbd8"))
+					var glow=Color("f4f6ff")
+					glow.a=.6
+					lamps.set_color(glow)
+					lamps.set_normal(-across*s)
+					var face=mast+UP*22-across*s*.22
+					for v in [face-along*1.3-UP*.7,face+along*1.3-UP*.7,face+along*1.3+UP*.7,face-along*1.3-UP*.7,face+along*1.3+UP*.7,face-along*1.3+UP*.7]:
+						lamps.add_vertex(v)
+			if wartime:
+				# Tents of displaced families on the pitch, as reported in 2024.
+				var tent_rng=RandomNumberGenerator.new()
+				tent_rng.seed=hash(mark.name)
+				for gx in range(-8,9):
+					for gz in range(-5,6):
+						if tent_rng.randf()<.25: continue
+						var p=at+along*gx*5.6+across*gz*5.4+Vector3(tent_rng.randf_range(-.6,.6),0,tent_rng.randf_range(-.6,.6))
+						var cloth=[Color("e9e6dc"),Color("4f7fa8"),Color("c9c2b0"),Color("7c8f9a")][tent_rng.randi()%4]
+						var ridge=p+UP*1.7
+						quad(ruin,p-along*1.6-across*1.4,p+along*1.6-across*1.4,ridge+along*1.6,ridge-along*1.6,cloth,1,1,(UP-across).normalized())
+						quad(ruin,p-along*1.6+across*1.4,p+along*1.6+across*1.4,ridge+along*1.6,ridge-along*1.6,cloth*.9,1,1,(UP+across).normalized())
+			sign_at=at+across*(half_w+1.5)
+		"cemetery":
+			var hl=30.0
+			var hw=20.0
+			quad(props,at-along*hl-across*hw+UP*.07,at+along*hl-across*hw+UP*.07,at+along*hl+across*hw+UP*.07,at-along*hl+across*hw+UP*.07,Color("6f8a48"))
+			for s in [-1,1]:
+				slab(at+across*s*hw+UP*.6,along*hl,UP*.6,across*.2,Color("d6cdb9"))
+				for e in [-1,1]:
+					var seg=at+along*s*hl+across*e*(hw*.5+1.5)
+					slab(seg+UP*.6,across*(hw*.5-1.5),UP*.6,along*.2,Color("d6cdb9"))
+			for gx in range(-12,13):
+				for gz in range(-6,7):
+					if gz==0: continue
+					var p=at+along*gx*2.2+across*gz*2.6
+					slab(p+UP*.4,along*.3,UP*.4,across*.08,Color("efebe2"))
+			var cross=at+along*(hl-6)
+			slab(cross+UP*.4,along*1.4,UP*.4,across*1.4,Color("e3ddd0"))
+			slab(cross+UP*4.0,along*.2,UP*3.2,across*.2,Color("efebe2"))
+			slab(cross+UP*5.6,along*.2,UP*.2,across*1.2,Color("efebe2"))
+			prop_collider(cross,along,2.8,7.2,2.8)
+			sign_at=at-along*hl+across*(hw*.5)
+		"port":
+			var quay=at
+			slab(quay+UP*.5,along*20,UP*.5,across*4,Color("8a8478"))
+			var light_at=quay+along*18
+			ring_band(light_at+UP*1.0,1.0,0,9,Color("e9e4d8"),8,.7)
+			ring_band(light_at+UP*10,.9,0,1.4,Color("b53a2e"),8,.9)
+			var beam=Color("fff2c8")
+			beam.a=.6
+			lamps.set_color(beam)
+			for k in 8:
+				var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*.92
+				var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*.92
+				lamps.set_normal((a+b).normalized())
+				var y=light_at+UP*10.5
+				for v in [y+a,y+b,y+b+UP*.5,y+a,y+b+UP*.5,y+a+UP*.5]:
+					lamps.add_vertex(v)
+			for k in 5:
+				var hull=quay+along*(k*7.0-14)+across*6.5
+				var paint=[Color("2f6f9a"),Color("e8e4da"),Color("b5452f"),Color("3e8a6c"),Color("d6a84a")][k]
+				slab(hull+UP*.45,along*2.6,UP*.45,across*.95,paint)
+				slab(hull+UP*.95,along*.9,UP*.5,across*.7,Color("eeeae0"))
+			prop_collider(quay,along,8,1,40)
+			sign_at=quay-across*4.6
+	var facing=-across
+	sign_label(sign_at,facing,mark,1.6)
+	slab(sign_at+UP*.85,Vector3(facing.z,0,-facing.x)*1.3,UP*.85,facing*.05,Color("3a3f3a"))

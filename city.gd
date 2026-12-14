@@ -171,6 +171,7 @@ func _ready():
 	wind.play()
 	ui.city=self
 	add_child(ui)
+	ui.add_child(preload("res://places_ui.gd").new())
 	select(0)
 	var saved_place=progress.get_value("exploration","position",Vector2.INF)
 	var saved_heading=progress.get_value("exploration","heading",0.0)
