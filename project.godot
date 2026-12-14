@@ -30,3 +30,7 @@ dusk={
 "type": "float",
 "value": 0.0
 }
+war={
+"type": "float",
+"value": 0.0
+}

@@ -4,6 +4,7 @@ uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_an
 uniform sampler2D damp : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform float night;
 global uniform float dusk;
+global uniform float war;
 float random(vec2 p) { return fract(sin(dot(p,vec2(23.53,7.17))) * 4321.22); }
 
 void fragment() {
@@ -42,13 +43,28 @@ void fragment() {
 			wall*=.56+.44*smoothstep(.0,.13,extent.y-local.y);
 			// After dark a share of homes has power or a battery LED lamp.
 			float lit=random(id+vec2(3.7,1.3));
-			float on=step(lit,mix(.06,.22,night)*dusk*1.8);
+			float on=step(lit,mix(.06,.22,night)*dusk*1.8*(1.-war*.85));
 			vec3 lamp=lit<.1*dusk ? vec3(.78,.9,1.) : vec3(1.,.72,.42);
 			float curtain=.55+.45*smoothstep(.1,.0,abs(fract(local.x*7.+age*3.)-.5)-.3);
 			glow=lamp*on*(1.-.65*shutter)*curtain*(.6+.4*smoothstep(0.,.2,extent.y-local.y));
 			if (ground>.5 && extent.x>.3) glow*=1.15;
 		}
 	}
+	// Wartime: blown-out panes, scorch marks above openings and grey dust.
+	float blown=war*step(.45,random(id+vec2(9.1,2.3)));
+	glass*=1.-blown;
+	if (frame<-.016 && blown>.5) wall=vec3(.03,.03,.03);
+	float scorch=war*step(.8,random(floor(UV*vec2(.5,.34))+5.))*smoothstep(.6,.0,length((fract(UV*vec2(.5,.34))-vec2(.5,.35))*vec2(1.,1.6)))*(.7+.3*weather);
+	wall=mix(wall,vec3(.05,.045,.04),scorch*.8);
+	wall=mix(wall,vec3(.56,.55,.52)*(.8+.3*weather),war*.32);
+	// Shell holes: jagged dark openings through the plaster and block.
+	vec2 hole_cell=floor(UV*vec2(.5,1.));
+	float holed=war*step(.72,random(hole_cell+11.));
+	vec2 hc=vec2(random(hole_cell+2.),random(hole_cell+4.))*.6+.2;
+	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.12*(texture(damp,UV*1.7).r-.5);
+	float hole_r=.08+.14*random(hole_cell+6.);
+	wall=mix(wall,vec3(.02),holed*smoothstep(hole_r,hole_r-.02,hd));
+	wall=mix(wall,vec3(.3,.29,.27),holed*smoothstep(hole_r+.06,hole_r,hd)*smoothstep(hole_r-.02,hole_r,hd)*.8);
 	ALBEDO=mix(wall,wall*.35,glass*(1.-night*.5));
 	ROUGHNESS=mix(.9,.06,glass);
 	SPECULAR=mix(.5,.9,glass);

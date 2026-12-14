@@ -189,6 +189,41 @@ func belts(b):
 	g.visible=false
 	return g
 
+var wartime=false
+
+func set_wartime(on):
+	# Y in free roam swaps the January 2023 streets for wartime damage
+	# reported in 2024 and 2025: craters, rubble, dust and no grid power.
+	wartime=on
+	preload("res://block.gd").wartime=on
+	RenderingServer.global_shader_parameter_set("war",1.0 if on else 0.0)
+	get_tree().call_group("war_detail","set","visible",on)
+	get_tree().call_group("war_collider","set","disabled",not on)
+	if sky_environment:
+		sky_environment.adjustment_saturation=.74 if on else .92
+	# The wartime layer is only built while it is shown, so rebuild the
+	# streamed blocks around the player.
+	var city=get_parent()
+	if city.get("live") is Dictionary and not city.live.is_empty():
+		city.discard_pending()
+		for k in city.live:
+			city.live[k].queue_free()
+		city.live.clear()
+		city.nearby_roads.clear()
+		city.queue.clear()
+		var here=city.truck.position if city.mounted else city.player.position
+		city.cell=Vector2i.MAX
+		city.stream(city.point(here),true)
+
+func _unhandled_input(e):
+	if sky_environment==null or not e is InputEventKey or not e.pressed or e.echo: return
+	var city=get_parent()
+	if e.physical_keycode!=KEY_Y or not city.get("mode") in ["","map"]: return
+	set_wartime(not wartime)
+	city.progress.set_value("exploration","wartime",wartime)
+	city.caution("Wartime damage, 2024 to 2025   /   Y  January 2023" if wartime else "January 2023   /   Y  Wartime damage")
+	city.ui.queue_redraw()
+
 func set_daylight(index):
 	# Morning, midday, sunset and night. Gaza had eight to twelve hours of grid
 	# power a day in early 2023, so after dark only some windows are lit.
@@ -228,6 +263,8 @@ func lighting(coastal=false):
 		e.sky.sky_material=sky_shader
 		sky_sun=sun
 		sky_environment=e
+		var saved=get_parent().get("progress")
+		if saved: set_wartime(saved.get_value("exploration","wartime",false)==true)
 		# Low-roughness glass and the sea pick up the sky. The sky shader is
 		# static, so its radiance map only refreshes when the lighting changes.
 		e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY

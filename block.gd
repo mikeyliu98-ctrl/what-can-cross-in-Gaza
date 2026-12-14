@@ -6,6 +6,8 @@ var roads=SurfaceTool.new()
 var props=SurfaceTool.new()
 var lamps=SurfaceTool.new()
 var pools=SurfaceTool.new()
+var ruin=SurfaceTool.new()
+static var wartime=false
 static var lamp_material
 static var pool_material
 var collision=PackedVector3Array()
@@ -43,16 +45,17 @@ func quad(st,a,b,c,d,tint,w=1.0,h=1.0,normal=Vector3.UP):
 		vertex(st,c,w,h)
 		vertex(st,d,0,h)
 
-func slab(center,x,y,z,tint):
+func slab(center,x,y,z,tint,st=null):
+	if st==null: st=props
 	var n=z.normalized()
 	var r=x.normalized()
 	var top=center+y
 	var base=center-y
-	quad(props,top-x-z,top+x-z,top+x+z,top-x+z,tint)
-	quad(props,base-x+z,base+x+z,top+x+z,top-x+z,tint,.8,.8,n)
-	quad(props,base+x-z,base-x-z,top-x-z,top+x-z,tint,.8,.8,-n)
-	quad(props,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
-	quad(props,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
+	quad(st,top-x-z,top+x-z,top+x+z,top-x+z,tint)
+	quad(st,base-x+z,base+x+z,top+x+z,top-x+z,tint,.8,.8,n)
+	quad(st,base+x-z,base-x-z,top-x-z,top+x-z,tint,.8,.8,-n)
+	quad(st,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
+	quad(st,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
 func building(row):
 	# A facade has the same height and colour at both detail levels.
@@ -143,6 +146,7 @@ func building(row):
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
 		wall_life(a,dir,outward,length,floors,i)
+		if wartime: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28:
 			var drain=a+dir*.43+height*.5+outward*.12
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
@@ -368,6 +372,7 @@ func prop_collider(p,d,w,h,depth):
 	col.position=p+UP*h*.5
 	col.rotation.y=atan2(d.x,d.z)
 	add_child(col)
+	return col
 
 func garden(center,d,side,kind):
 	# A separate RNG keeps street placements stable when small details change.
@@ -516,6 +521,74 @@ func bunting(a,b,dir,side,width):
 			var e1=s0.lerp(s1,(k+1)/6.0)-UP*sin((k+1)/6.0*PI)*.7
 			quad(props,e0,e1,e1+UP*.02,e0+UP*.02,Color("2a2a2a"),1,1,dir)
 
+func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
+	# A heap of broken concrete pushed aside, with bent rebar.
+	if st==null: st=props
+	var heap=local_rng.randf_range(1.2,2.4)*size
+	if size>1.2:
+		# A low mound under the loose pieces so big heaps read as one pile.
+		var mound=Color("8f897d")
+		for k in 3:
+			var w=heap*(1.-k*.28)
+			slab(p+UP*(.18+k*.32)*size*.5,dir*w,UP*.18*size*.5,side*w*.45,mound*(1.-k*.06),st)
+	for k in int(chunks*sqrt(size)):
+		var r=local_rng.randf_range(.07,.36)
+		var off=dir*local_rng.randf_range(-heap,heap)+side*local_rng.randf_range(-.7,.7)*size
+		var lift=maxf(0,(1-off.length()/heap))*.6*size
+		var chunk_dir=dir.rotated(UP,local_rng.randf()*TAU)
+		var flat=local_rng.randf_range(.25,.7)
+		var tone=[Color("8a8478"),Color("a39d90"),Color("6f6a61"),Color("b3a58c")][local_rng.randi()%4]
+		slab(p+off+UP*(r*flat+lift),chunk_dir*r,(UP+chunk_dir*local_rng.randf_range(-.4,.4)).normalized()*r*flat,chunk_dir.cross(UP)*r*local_rng.randf_range(.5,1.1),tone*local_rng.randf_range(.8,1.1),st)
+	for k in 4:
+		var base=p+dir*local_rng.randf_range(-heap*.6,heap*.6)+UP*.4*size
+		var tip=base+Vector3(local_rng.randf_range(-.6,.6),local_rng.randf_range(.3,.9),local_rng.randf_range(-.6,.6))
+		slab((base+tip)*.5,dir*.014,(tip-base)*.5,side*.014,Color("6b3a24"),st)
+	var col=prop_collider(p,dir,.9*size,.6*size,heap*1.3)
+	if st==ruin:
+		col.add_to_group("war_collider")
+		col.disabled=not wartime
+
+func war_wall(a,b,dir,outward,length,floors):
+	# Collapsed frontage: a slope of concrete and slabs against the wall.
+	if length<5: return
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(b)+41
+	if local_rng.randf()>.4: return
+	var p=a.lerp(b,local_rng.randf_range(.3,.7))+outward*1.2
+	p.y=0
+	var size=clampf(floors*.6,1.2,3.4)
+	rubble(p,dir,outward,local_rng,ruin,size,16)
+	# A fallen floor slab leaning on the heap.
+	var slab_dir=dir.rotated(UP,local_rng.randf_range(-.3,.3))
+	var tilt=(UP*1.4*size+outward*1.6).normalized()
+	slab(p+UP*.7*size+outward*.3,slab_dir*minf(2.6,length*.3),tilt*.12,tilt.cross(slab_dir).normalized()*1.4,Color("7d776c"),ruin)
+
+func burnt_car(p,d,s,local_rng):
+	var shell=Color("2b2724")
+	var rust=Color("6a3a22")
+	slab(p+UP*.55,d*2.0,UP*.25,s*.82,rust.lerp(shell,local_rng.randf()),ruin)
+	slab(p+UP*1.05,d*.9,UP*.26,s*.7,shell,ruin)
+	slab(p+UP*.16,d*1.9,UP*.16,s*.7,Color("1a1a1a"),ruin)
+	var col=prop_collider(p,d,1.7,1.3,4.0)
+	col.add_to_group("war_collider")
+	col.disabled=not wartime
+
+func war_street(a,b,dir,side,width,length):
+	# Wartime layer, hidden in January 2023: debris across the carriageway,
+	# collapsed frontage spilling into the road and burnt-out cars.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+29
+	for n in mini(5,int(length/9)+1):
+		if local_rng.randf()<.2: continue
+		var t=local_rng.randf_range(.1,.9)
+		var p=a.lerp(b,t)+side*(width*.5+local_rng.randf_range(-1.2,2.2))*(1 if local_rng.randf()<.5 else -1)
+		p.y=0
+		rubble(p,dir,side,local_rng,ruin,local_rng.randf_range(1.3,2.8),18)
+	if length>14 and local_rng.randf()<.3:
+		var p=a.lerp(b,local_rng.randf_range(.2,.8))+side*(width*.5-1.2)*(1 if local_rng.randf()<.5 else -1)
+		p.y=0
+		burnt_car(p,dir.rotated(UP,local_rng.randf_range(-.4,.4)),side,local_rng)
+
 func street(row,index,scenery):
 	var width=row[0]
 	var y=.008+width*.001
@@ -525,9 +598,17 @@ func street(row,index,scenery):
 	var side=dir.cross(UP)
 	var crossway=side*(width*.5)
 	var along=dir*minf(width*.44,1.9)
-	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color.WHITE)
+	# Most lanes off the main roads were packed sand in 2023. Damage and
+	# paving come from their own seed so existing street details stay put.
+	var surface_rng=RandomNumberGenerator.new()
+	surface_rng.seed=hash(row)+11
+	var paved=width>=8 or (width>=6 and surface_rng.randf()<.7) or (width>4 and surface_rng.randf()<.5)
+	var damage=surface_rng.randf()*(.7 if width>=8 else 1.0)
+	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(1.0 if paved else 0.0,damage,0))
 	if distant: return
 	var length=a.distance_to(b)
+	if length>8 and wartime: war_street(a,b,dir,side,width,length)
+	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
 		for i in range(1,int(length)-1,6):
 			var c=a+dir*i+UP*.023
@@ -617,7 +698,7 @@ func street_lamp(base,inward,dir):
 func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
 	distant=low_detail
-	for st in [wall,roads,props,lamps,pools]:
+	for st in [wall,roads,props,lamps,pools,ruin]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
@@ -658,6 +739,17 @@ func finish_mesh(materials):
 	var view=MeshInstance3D.new()
 	view.mesh=mesh
 	add_child(view)
+	var ruin_arrays=ruin.commit_to_arrays()
+	ruin.clear()
+	if ruin_arrays[Mesh.ARRAY_VERTEX]!=null:
+		var ruin_mesh=ArrayMesh.new()
+		ruin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ruin_arrays)
+		ruin_mesh.surface_set_material(0,materials[2])
+		var ruin_view=MeshInstance3D.new()
+		ruin_view.mesh=ruin_mesh
+		ruin_view.visible=wartime
+		ruin_view.add_to_group("war_detail")
+		add_child(ruin_view)
 	if collision.size():
 		var shape=ConcavePolygonShape3D.new()
 		shape.backface_collision=true
