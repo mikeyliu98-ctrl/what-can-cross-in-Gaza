@@ -474,7 +474,10 @@ func add_tree(p,palm,angle,size):
 			slab(p+UP*.35*size,Vector3.RIGHT*.2*size,UP*.35*size,Vector3.BACK*.2*size,Color("4a3a2c"))
 			return
 	var tree=MeshInstance3D.new()
+	var pick=absi(hash(p))
 	tree.mesh=trees[1 if palm else 0]
+	if trees.size()>=5:
+		tree.mesh=trees[[1,4][pick%2]] if palm else trees[[0,2,3][pick%3]]
 	tree.position=p
 	tree.rotation.y=angle
 	tree.scale=Vector3.ONE*size
@@ -772,7 +775,7 @@ func street(row,index,scenery):
 	var length=a.distance_to(b)
 	if historic and length>8: cable_bundle(a,b,dir,side,width,length)
 	if historic and length>8: lane_life(a,b,dir,side,width,length)
-	if old_city((a+b)*.5) and length>12: old_city_traffic(a,dir,side,width,length)
+	if old_city((a+b)*.5) and length>12 and width<6: old_city_traffic(a,dir,side,width,length)
 	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
 	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
@@ -978,6 +981,20 @@ func car(p,d,s,place):
 	var paint=[Color("aa9d82"),Color("535d5f"),Color("734539")][rng.randi()%3]
 	# Consume the paint roll even for a blocked slot so the rest of the block stays stable.
 	if not place: return
+	# Fleet mix: many white and silver cars, yellow shared taxis, vans
+	# and pickups, picked from the position so the street stays stable.
+	var pick=absi(hash(p+Vector3(.3,0,.7)))
+	var tone=pick%20
+	if tone<5: paint=Color("d9d6cc")
+	elif tone<8: paint=Color("d8b23a")
+	elif tone<10: paint=Color("9ea2a2")
+	var model=(pick/20)%10
+	if model<2:
+		van(p,d,s,paint)
+		return
+	if model<4:
+		pickup(p,d,s,paint)
+		return
 	slab(p+UP*.59,d*2.03,UP*.27,s*.84,paint)
 	var trim=Color("2a302f")
 	var glass=Color("34465000")
@@ -1592,7 +1609,11 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 				slab(seat+UP*.22,dir*.2,UP*.22,outward*.2,plastic*.92)
 				slab(seat+UP*.45,dir*.21,UP*.02,outward*.21,plastic)
 				slab(seat+UP*.72-outward*.2,dir*.2,UP*.27,outward*.02,plastic)
+				passerby(seat,outward,true)
 			prop_collider(step_out,dir,.6,.8,cell*.85)
+			if kind!=4 and local_rng.randf()<.18:
+				# The shopkeeper waits in the doorway.
+				passerby(mid+outward*.35+half*.7,outward,false)
 		if roll>=.38 and roll<.82 and local_rng.randf()<.45:
 			# Canvas awning over the open shop, cranked down on its arms.
 			var canvas=[Color("2d6a4f"),Color("9b2226"),Color("1d4e89"),Color("c9a227"),Color("6c757d")][local_rng.randi()%5]
@@ -1693,6 +1714,15 @@ func lane_life(a,b,dir,side,width,length):
 			var tint=canvas if k%2 else canvas.lerp(Color("efe6d0"),.5)
 			quad(props,crown,crown,crown+e1,crown+e0,tint)
 		prop_collider(p,dir,.6,1.0,1.8)
+	if local_rng.randf()<.7:
+		# Neighbours stopped to talk at the side of the lane.
+		var s=1 if local_rng.randf()<.5 else -1
+		var spot=a+dir*local_rng.randf_range(3,length-3)+side*s*(width*.5-.5)
+		if local_rng.randf()<.5:
+			passerby(spot,-side*s,false)
+		else:
+			passerby(spot-dir*.45,dir,false)
+			passerby(spot+dir*.45,-dir,false)
 	if local_rng.randf()<.45:
 		# Washing line from one side of the lane to the other.
 		var t=local_rng.randf_range(.2,.8)*length
@@ -1716,7 +1746,9 @@ func old_city_traffic(a,dir,side,width,length):
 	var local_rng=RandomNumberGenerator.new()
 	local_rng.seed=hash(a)+41
 	if length<12 or local_rng.randf()>.4: return
-	var s=1 if local_rng.randf()<.5 else -1
+	local_rng.randf()
+	# Parked cars take the right-hand verge, so these keep to the left.
+	var s=-1
 	var p=a+dir*local_rng.randf_range(3,length-3)+side*s*(width*.5-.8)
 	var d=dir if local_rng.randf()<.5 else -dir
 	var x=d.cross(UP)
@@ -1759,3 +1791,177 @@ func old_city_traffic(a,dir,side,width,length):
 		var front=p+d*1.55+UP*.3
 		quad(props,front-x*.02-d*.28-UP*.28,front-x*.02+d*.28-UP*.28,front-x*.02+d*.28+UP*.28,front-x*.02-d*.28+UP*.28,Color("1f1f1f"),1,1,x)
 		prop_collider(p+d*.3,d,1.0,1.4,2.6)
+
+
+func wheel(hub,s,j):
+	var tyre=Color("252627")
+	for k in 8:
+		var a=Vector3(0,sin(k*TAU/8),0)+s.cross(UP).normalized()*cos(k*TAU/8)
+		var b=Vector3(0,sin((k+1)*TAU/8),0)+s.cross(UP).normalized()*cos((k+1)*TAU/8)
+		var outer=hub+s*j*.12
+		quad(props,hub+a*.34,hub+b*.34,outer+b*.34,outer+a*.34,tyre,1,1,a)
+		quad(props,outer+a*.34,outer+b*.34,outer+b*.16,outer+a*.16,tyre,1,1,s*j)
+		quad(props,outer+a*.16,outer+b*.16,outer,outer,Color("8a8a84"),1,1,s*j)
+
+func van(p,d,s,paint):
+	# High-roof minibus of the kind used for shared rides and deliveries.
+	var glass=Color("2f3d44")
+	var trim=Color("2a302f")
+	slab(p+UP*1.12,d*2.3,UP*.78,s*.95,paint)
+	slab(p+UP*.42,d*2.32,UP*.1,s*.97,trim)
+	for side in [-1,1]:
+		var face=p+s*.955*side+UP*1.42
+		for k in 3:
+			var c=face+d*(k*1.15-1.0)
+			quad(props,c-d*.5-UP*.28,c+d*.5-UP*.28,c+d*.5+UP*.3,c-d*.5+UP*.3,glass,1,1,s*side)
+		slab(p+d*2.31*side+UP*.75,s*.9,UP*.1,d*.04,trim)
+	var front=p+d*2.31+UP*1.45
+	quad(props,front-s*.88-UP*.3,front+s*.88-UP*.3,front+s*.85+UP*.35-d*.15,front-s*.85+UP*.35-d*.15,glass,1,1,d)
+	for side in [-1,1]:
+		slab(p+d*2.33+s*.68*side+UP*.85,d*.02,UP*.08,s*.14,Color("e2d7b6"))
+		slab(p-d*2.33+s*.75*side+UP*.85,d*.02,UP*.1,s*.08,Color("9b3024"))
+		for j in [-1,1]:
+			wheel(p+d*1.5*side+s*.86*j+UP*.34,s,j)
+	slab(p+UP*1.93,d*1.4,UP*.03,s*.7,METAL)
+	var col=CollisionShape3D.new()
+	col.shape=BoxShape3D.new()
+	col.shape.size=Vector3(1.95,1.95,4.7)
+	col.position=p+UP*.98
+	col.rotation.y=atan2(d.x,d.z)
+	add_child(col)
+
+func pickup(p,d,s,paint):
+	# Small pickup with a load of crates or gas bottles in the bed.
+	var glass=Color("2f3d44")
+	var trim=Color("2a302f")
+	var cab=p+d*1.0
+	slab(cab+UP*.62,d*1.05,UP*.3,s*.85,paint)
+	slab(cab+UP*1.18-d*.1,d*.7,UP*.27,s*.8,paint)
+	for side in [-1,1]:
+		var face=cab+s*.805*side+UP*1.2-d*.1
+		quad(props,face-d*.55-UP*.18,face+d*.5-UP*.18,face+d*.4+UP*.2,face-d*.55+UP*.2,glass,1,1,s*side)
+	var screen=cab+d*.6+UP*1.2
+	quad(props,screen-s*.78-UP*.25,screen+s*.78-UP*.25,screen+s*.76+UP*.22-d*.12,screen-s*.76+UP*.22-d*.12,glass,1,1,d)
+	var bed=p-d*1.05
+	slab(bed+UP*.62,d*1.05,UP*.06,s*.85,trim)
+	for side in [-1,1]:
+		slab(bed+s*.83*side+UP*.85,d*1.05,UP*.2,s*.03,paint)
+	slab(bed-d*1.05+UP*.85,d*.03,UP*.2,s*.85,paint)
+	var load_rng=absi(hash(p))%3
+	if load_rng==0:
+		for k in 4:
+			slab(bed+d*(k*.5-.75)+UP*.86,d*.22,UP*.18,s*.6,Color("a77a45"))
+	elif load_rng==1:
+		for k in 5:
+			drum(bed+d*(k*.4-.8)+s*(.3 if k%2 else -.3)+UP*.68,.16,.6,[Color("3e6c9a"),Color("8a8f93"),Color("a64532")][k%3],6)
+	for side in [-1,1]:
+		slab(p+d*2.08*side+UP*.45,d*.05,UP*.09,s*.86,METAL)
+		slab(p+d*2.1+s*.62*side+UP*.7,d*.02,UP*.07,s*.13,Color("e2d7b6"))
+		for j in [-1,1]:
+			wheel(p+d*1.35*side+s*.8*j+UP*.34,s,j)
+	var col=CollisionShape3D.new()
+	col.shape=BoxShape3D.new()
+	col.shape.size=Vector3(1.8,1.5,4.3)
+	col.position=p+UP*.75
+	col.rotation.y=atan2(d.x,d.z)
+	add_child(col)
+
+# --- Passers-by ------------------------------------------------------------------
+# Residents who are not part of a conversation: shopkeepers on their chairs
+# and neighbours standing in the lanes. Each is the conversation walker baked
+# once into a single static mesh, so a street of them costs a few draw calls.
+static var extras_meshes=[]
+static var extras_material
+var extras_here=0
+
+static func bake_extras():
+	var low=SphereMesh.new()
+	low.radial_segments=8
+	low.rings=4
+	low.radius=.5
+	low.height=1.0
+	var hand=SphereMesh.new()
+	hand.radial_segments=6
+	hand.rings=3
+	hand.radius=.045
+	hand.height=.11
+	# gender (1 man), style (0 cap, 1 headscarf, 2 uncovered), tone, sitting
+	var looks=[[1,2,0,false],[0,1,1,false],[1,0,2,false],[0,1,0,false],[1,2,1,false],[1,2,2,true],[0,1,2,true],[1,0,1,true]]
+	for n in looks.size():
+		var w=preload("res://walker.gd").new()
+		w.npc=true
+		w.crew=false
+		w.variant=n+1
+		w.identity.gender=looks[n][0]
+		w.identity.style=looks[n][1]
+		w.identity.tone=looks[n][2]
+		w.rebuild()
+		var sitting=looks[n][3]
+		if sitting:
+			w.model.position.y=-.43
+			for i in 2:
+				w.hips[i].rotation.x=1.5
+				w.knees[i].rotation.x=-1.5
+				w.arms[i].rotation.x=.35
+				w.elbows[i].rotation.x=.8
+		else:
+			w.arms[0].rotation.x=-.1
+			w.elbows[1].rotation.x=.5
+		var st=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		bake_node(st,w,Transform3D.IDENTITY,low,hand)
+		st.index()
+		st.generate_normals()
+		var mesh=st.commit()
+		extras_meshes.append(mesh)
+		w.free()
+	extras_material=StandardMaterial3D.new()
+	extras_material.vertex_color_use_as_albedo=true
+	extras_material.roughness=.9
+
+static func bake_node(st,node,xf,low,hand):
+	for child in node.get_children():
+		if not child is Node3D: continue
+		var t=xf*child.transform
+		if child is MeshInstance3D and child.mesh:
+			var mesh=child.mesh
+			# Skip the eye parts; they are too small to read at street distance.
+			if child.scale.x<.04 and child.scale.y<.04: continue
+			if mesh is SphereMesh: mesh=low
+			elif mesh is ArrayMesh and mesh.surface_get_array_len(0)>=4000:
+				# The sculpted head: a low sphere reads the same from the street.
+				mesh=low
+				t=t*Transform3D(Basis.from_scale(Vector3(.19,.235,.215)),Vector3(0,.035,0))
+			elif mesh is ArrayMesh and mesh.surface_get_array_len(0)>1500 and mesh.surface_get_array_len(0)<4000: mesh=hand
+			var tint=Color.GRAY
+			var mat=child.material_override
+			if mat is StandardMaterial3D: tint=mat.albedo_color
+			elif mat is ShaderMaterial:
+				var dye=mat.get_shader_parameter("dye")
+				var skin=mat.get_shader_parameter("complexion")
+				tint=dye if dye!=null else (skin if skin!=null else Color.GRAY)
+			var arrays=mesh.surface_get_arrays(0)
+			var verts=arrays[Mesh.ARRAY_VERTEX]
+			var indices=arrays[Mesh.ARRAY_INDEX]
+			st.set_color(tint)
+			if indices!=null and indices.size()>0:
+				for k in indices:
+					st.add_vertex(t*verts[k])
+			else:
+				for v in verts:
+					st.add_vertex(t*v)
+		bake_node(st,child,t,low,hand)
+
+func passerby(p,facing,sitting):
+	if distant or extras_here>=16: return
+	if extras_meshes.is_empty(): bake_extras()
+	extras_here+=1
+	var pick=absi(hash(p))
+	var person=MeshInstance3D.new()
+	person.mesh=extras_meshes[5+pick%3] if sitting else extras_meshes[pick%5]
+	person.material_override=extras_material
+	person.position=p
+	person.rotation.y=atan2(facing.x,facing.z)+PI
+	person.scale=Vector3.ONE*(.94+.08*((pick/7)%5)/4.0)
+	person.visibility_range_end=60
+	add_child(person)

@@ -122,6 +122,8 @@ func _ready():
 	world.set_daylight(daylight)
 	for palm in [false,true]:
 		trees.append(preload("res://grove.gd").new().build(palm))
+	for variant in [[false,1],[false,2],[true,1]]:
+		trees.append(preload("res://grove.gd").new().build(variant[0],variant[1]))
 	var floor_body=StaticBody3D.new()
 	world.add_child(floor_body)
 	world.terrain(world.box(floor_body,0,-.52,0,18000,1,16000,"988b73",true),preload("res://textures/sandy_gravel.jpg"),5)

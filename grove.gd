@@ -21,13 +21,18 @@ func pole(a,b,r,tip,tint=Color("645039")):
 		face(a+u*r,b+u*tip,b+v*tip,shade,u)
 		face(a+u*r,b+v*tip,a+v*r,shade,u)
 
+# Leaf tints per variant: street ficus, olive and a dusty eucalyptus.
+var leaf_dark=Color("536036")
+var leaf_light=Color("879052")
+var sprays=32
+
 # A twig carries small, bent sprays with a darker underside.
 func crown(center):
-	for i in 32:
+	for i in sprays:
 		var dir=Vector3(rng.randf_range(-1,1),rng.randf_range(-.7,.98),rng.randf_range(-1,1)).normalized()
 		var v=center+dir*rng.randf_range(.12,.87)
 		var lateral=dir.cross(UP).normalized()
-		var tint=Color("536036").lerp(Color("879052"),rng.randf())*(.78+.22*dir.y)
+		var tint=leaf_dark.lerp(leaf_light,rng.randf())*(.78+.22*dir.y)
 		for j in [-1,0,1]:
 			var stem=dir*.37+lateral*j*.25
 			var tip=v+stem+UP*rng.randf_range(-.15,.18)
@@ -56,25 +61,57 @@ func palm_frond(apex,i):
 			face(last,point,leaf,tint*rng.randf_range(.75,1.25),(n+side*s*.64).normalized())
 		last=point
 
-func build(palm):
-	rng.seed=739
+func build(palm,variant=0):
+	rng.seed=739+variant*101
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var trunk=Vector3(.32,6.6 if palm else 2.5,-.05)
 	if palm:
+		# Variant 1 is a taller date palm leaning with the sea wind.
+		var lean=Vector3(.9,0,.2)*variant
+		trunk=Vector3(.32,6.6+1.6*variant,-.05)+lean
+		var last=Vector3.ZERO
 		for i in 24:
-			var a=trunk*i/24
-			var b=trunk*(i+1)/24
-			pole(a,b,.207+.08*exp(-i*.5),.18,Color("897050"))
+			var t=(i+1)/24.0
+			var b=Vector3(trunk.x*t+lean.x*(t*t-t),trunk.y*t,trunk.z*t+lean.z*(t*t-t))
+			pole(last,b,.207+.08*exp(-i*.5),.18,Color("897050").lerp(Color("6f5a40"),.5*variant))
+			last=b
+		trunk=last
 		for i in 20:
 			palm_frond(trunk,i)
+		# Dead fronds hanging under the crown.
+		for i in 5:
+			var dir=Vector3.RIGHT.rotated(UP,i*1.3)
+			var hang=trunk-UP*.3+dir*.25
+			var tip=hang+dir*.5-UP*1.6
+			var side=dir.cross(UP)*.12
+			face(hang-side,hang+side,tip,Color("8a7650"),dir)
 	else:
-		pole(Vector3.ZERO,trunk,.235,.127)
-		for i in 11:
+		if variant==1:
+			# Olive: short, twisted grey trunk and a low silvery crown.
+			leaf_dark=Color("5d6a4c")
+			leaf_light=Color("98a383")
+			sprays=26
+			trunk=Vector3(.45,1.7,.2)
+			pole(Vector3.ZERO,trunk*.5+Vector3(-.15,0,.1),.3,.22,Color("6e675c"))
+			pole(trunk*.5+Vector3(-.15,0,.1),trunk,.22,.15,Color("6e675c"))
+		elif variant==2:
+			# Eucalyptus: tall pale trunk with a high, open crown.
+			leaf_dark=Color("4d5a40")
+			leaf_light=Color("7f8a62")
+			sprays=24
+			trunk=Vector3(.2,4.6,-.1)
+			pole(Vector3.ZERO,trunk,.26,.12,Color("b3a58f"))
+		else:
+			pole(Vector3.ZERO,trunk,.235,.127)
+		var branches=11 if variant!=2 else 8
+		for i in branches:
 			var dir=Vector3.RIGHT.rotated(UP,2.4*i)
-			var end=trunk+dir*rng.randf_range(.65,2.16)+UP*rng.randf_range(.28,2.1)
-			pole(trunk-UP*.52,end,.11,.025)
+			var reach=rng.randf_range(.65,2.16)*(1.25 if variant==1 else 1.0)
+			var rise=rng.randf_range(.28,2.1)*(.6 if variant==1 else 1.0)
+			var end=trunk+dir*reach+UP*rise
+			pole(trunk-UP*.52,end,.11,.025,Color("6e675c") if variant==1 else Color("645039"))
 			crown(end)
-		crown(trunk+UP*2.34)
+		crown(trunk+UP*(1.6 if variant==1 else 2.34))
 	var mat=StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo=true
 	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
