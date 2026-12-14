@@ -3,7 +3,15 @@ extends StaticBody3D
 # The street and facade meshes share one batch per tile. Entrances are
 # indexed in eight-metre squares so checking a door costs no scene nodes.
 const Landmark=preload("res://landmark.gd")
-static var mosques=JSON.parse_string(FileAccess.get_file_as_string("res://data/mosques.json"))
+static var mosques=load_mosques()
+
+# JSON numbers load as floats. Array membership in GDScript is typed, so
+# normalize the footprint indices before comparing them to building_index.
+static func load_mosques():
+	var tags=JSON.parse_string(FileAccess.get_file_as_string("res://data/mosques.json"))
+	for key in tags:
+		tags[key]=tags[key].map(func(value): return int(value))
+	return tags
 var tile_key=""
 var replaced=[]
 var doors={}

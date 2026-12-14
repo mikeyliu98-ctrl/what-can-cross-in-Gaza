@@ -75,6 +75,25 @@ func run():
 	city.journal_path=journal
 	root.add_child(city)
 	await settle()
+	var tags=city.Block.mosques
+	var matches=0
+	var halls=0
+	for key in tags:
+		var data=city.read_tile(key)
+		var tile=city.Block.new()
+		tile.tile_key=key
+		tile.prepare(city.trees,false)
+		for index in tags[key]:
+			matches+=1
+			tile.building_index=int(index)
+			tile.building(data[1][int(index)])
+		var visited={}
+		for group in tile.doors.values():
+			for door in group:
+				if door[2]=="hall": visited[door[3]]=true
+		halls+=visited.size()
+		tile.free()
+	check(matches==196 and halls==matches,"All 196 mapped neighbourhood mosques receive prayer hall entrances (%d)"%halls)
 	press(KEY_TAB)
 	check(city.ui.landmarks and city.site_index==0 and city.destination==-1,"Landmark keyboard tab")
 	press(KEY_LEFT)
