@@ -21,3 +21,12 @@ renderer/rendering_method="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.68,0.8,0.8,1)
 textures/vram_compression/import_etc2_astc=true
+[shader_globals]
+night={
+"type": "float",
+"value": 0.0
+}
+dusk={
+"type": "float",
+"value": 0.0
+}

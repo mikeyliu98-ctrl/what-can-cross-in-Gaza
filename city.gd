@@ -47,7 +47,7 @@ var truck
 var intro=true
 var restored=false
 var autosave_in=30.0
-const LIGHTS=["Morning","Midday","Sunset"]
+const LIGHTS=["Morning","Midday","Sunset","Night"]
 var daylight=0
 var drive_yaw=0.0
 var nearest=0

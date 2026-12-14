@@ -1,5 +1,6 @@
 shader_type sky;
 uniform float evening=0.;
+uniform float night=0.;
 
 float hash_grid(vec2 p) {
 	vec3 u = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -22,5 +23,14 @@ void sky() {
 	vec2 p=EYEDIR.xz*vec2(1.8,3.)/(height+.13);
 	float cloud=noise_grid(p)*.57+noise_grid(p*2.83)*.28+noise_grid(p*6.86)*.15;
 	cloud=smoothstep(.43,.73,cloud)*smoothstep(.012,.28,height);
-	COLOR=mix(blue,mix(vec3(.97,.89,.76),vec3(.84,.43,.32),evening),cloud*.62)+vec3(1.,.79,.45)*(pow(glow,32.)*.28+pow(glow,960.)*1.25);
+	vec3 day=mix(blue,mix(vec3(.97,.89,.76),vec3(.84,.43,.32),evening),cloud*.62)+vec3(1.,.79,.45)*(pow(glow,32.)*.28+pow(glow,960.)*1.25);
+	// Night: a deep blue dome, city haze along the horizon, stars and the moon.
+	vec3 dark=mix(vec3(.11,.1,.13),vec3(.012,.02,.045),pow(height,.42));
+	vec2 grid=EYEDIR.xz/(EYEDIR.y+1.)*260.;
+	float star=step(.9965,hash_grid(floor(grid)))*smoothstep(.06,.3,height);
+	star*=smoothstep(.5,.0,length(fract(grid)-.5))*(.5+.5*hash_grid(floor(grid)+7.));
+	vec3 moon=vec3(.86,.88,.95)*(smoothstep(.9994,.9997,glow)*1.6+pow(glow,90.)*.06);
+	dark+=vec3(.75,.8,.95)*star*(1.-cloud)+moon;
+	dark=mix(dark,vec3(.05,.055,.07),cloud*.5);
+	COLOR=mix(day,dark,night);
 }

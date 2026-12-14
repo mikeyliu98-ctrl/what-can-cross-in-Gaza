@@ -4,6 +4,10 @@ extends StaticBody3D
 var wall=SurfaceTool.new()
 var roads=SurfaceTool.new()
 var props=SurfaceTool.new()
+var lamps=SurfaceTool.new()
+var pools=SurfaceTool.new()
+static var lamp_material
+static var pool_material
 var collision=PackedVector3Array()
 var rng=RandomNumberGenerator.new()
 const UP=Vector3.UP
@@ -278,6 +282,7 @@ func street(row,index,scenery):
 	if width>=6 and rng.randf()<.68:
 		slab(edge+UP*3.3,dir*.068,UP*3.3,side*.07,METAL)
 		slab(edge+UP*6,dir*.1,UP*.065,side*.78,METAL)
+		street_lamp(edge,((a+b)*.5-edge).normalized(),dir)
 		for j in 2:
 			var start=a+crossway+UP*(5.6+j*.4)
 			for k in 6:
@@ -297,10 +302,39 @@ func street(row,index,scenery):
 			var bend=(tip-v)*.68+side*sin(k*2.7)*.23
 			quad(props,v-side*.033,v+side*.033,v+bend+side*.008,v+bend,Color("788044"))
 
+func street_lamp(base,inward,dir):
+	# A curved arm on the utility pole. Not every lamp works during outages,
+	# and the lamp roll comes from its own seed so the street stays stable.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(base)
+	var reach=local_rng.randf_range(1.2,1.9)
+	var head=base+inward*reach+UP*6.55
+	slab(base+inward*reach*.5+UP*6.62,inward*reach*.5,UP*.035,dir*.035,METAL)
+	slab(head+UP*.05,inward*.3,UP*.05,dir*.16,METAL)
+	var working=local_rng.randf()<.62
+	var tone=Color("ffc27a") if local_rng.randf()<.55 else Color("e9f1ff")
+	tone.a=1.0 if working else 0.0
+	var h=head-UP*.02
+	lamps.set_color(tone)
+	lamps.set_normal(-UP)
+	for v in [h-inward*.26-dir*.12,h+inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26+dir*.12]:
+		lamps.add_vertex(v)
+	if not working: return
+	var spot=base+inward*(reach+.6)
+	spot.y=.06
+	var r=6.5
+	pools.set_color(tone)
+	pools.set_normal(UP)
+	var corners=[spot+(-inward-dir)*r,spot+(inward-dir)*r,spot+(inward+dir)*r,spot+(-inward+dir)*r]
+	var uvs=[Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]
+	for i in [0,1,2,0,2,3]:
+		pools.set_uv(uvs[i])
+		pools.add_vertex(corners[i])
+
 func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
 	distant=low_detail
-	for st in [wall,roads,props]:
+	for st in [wall,roads,props,lamps,pools]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
@@ -327,6 +361,17 @@ func finish_mesh(materials):
 			mesh.surface_set_material(mesh.get_surface_count()-1,materials[idx])
 		st.clear()
 		idx+=1
+	if lamp_material==null:
+		lamp_material=ShaderMaterial.new()
+		lamp_material.shader=preload("res://lamp.gdshader")
+		pool_material=ShaderMaterial.new()
+		pool_material.shader=preload("res://pool.gdshader")
+	for pair in [[lamps,lamp_material],[pools,pool_material]]:
+		var arrays=pair[0].commit_to_arrays()
+		if arrays[Mesh.ARRAY_VERTEX]!=null:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,pair[1])
+		pair[0].clear()
 	var view=MeshInstance3D.new()
 	view.mesh=mesh
 	add_child(view)
