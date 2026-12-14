@@ -1,0 +1,452 @@
+extends Node3D
+
+const DISPLAY = preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf")
+var mats = {}
+var rng = RandomNumberGenerator.new()
+var tires = []
+var gate_arms = []
+var pots = []
+var smoke = []
+var legs = []
+var sand = "c1a17f"
+var dark = "253a3c"
+var teal = "237b79"
+var white = "fff4db"
+var gold = "ffa43b"
+
+func group(parent, pos = Vector3.ZERO):
+	var node = Node3D.new()
+	parent.add_child(node)
+	node.position = pos
+	return node
+
+func material(tint):
+	if not mats.has(tint):
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(tint)
+		m.roughness = 0.87
+		mats[tint] = m
+	return mats[tint]
+
+func mesh(parent, geo, pos, tint):
+	var n = MeshInstance3D.new()
+	n.mesh = geo
+	n.material_override = material(tint)
+	parent.add_child(n)
+	n.position = pos
+	return n
+
+func collider(parent, pos, size):
+	var c = CollisionShape3D.new()
+	var shape = BoxShape3D.new()
+	shape.size = size
+	c.shape = shape
+	parent.add_child(c)
+	c.position = pos
+
+func box(parent,x,y,z,w,h,d,tint,solid=false):
+	var b = BoxMesh.new()
+	b.size = Vector3(w,h,d)
+	var p = Vector3(x,y,z)
+	if solid:
+		collider(parent,p,b.size)
+	return mesh(parent,b,p,tint)
+
+func cylinder(parent,x,y,z,r,h,tint,sides=12,top=1.0):
+	var c = CylinderMesh.new()
+	c.radial_segments = sides
+	c.bottom_radius = r
+	c.top_radius = r*top
+	c.height = h
+	return mesh(parent,c,Vector3(x,y,z),tint)
+
+func sign_text(parent, txt, pos, pixels, tint=white, yaw=0.0):
+	var l = Label3D.new()
+	l.font = DISPLAY
+	l.font_size = 84
+	l.pixel_size = pixels/84.0
+	l.modulate = Color(tint)
+	l.outline_size = 0
+	l.text = txt
+	l.rotation.y = yaw
+	l.position = pos
+	parent.add_child(l)
+	return l
+
+func crate(parent, id, type):
+	var b = RigidBody3D.new()
+	parent.add_child(b)
+	b.name = id
+	b.mass = type.mass
+	b.physics_material_override = PhysicsMaterial.new()
+	b.physics_material_override.friction = 0.74
+	b.continuous_cd = true
+	b.collision_layer = 2
+	b.collision_mask = 3
+	box(b,0,0,0,0.84,0.64,0.84,"d69b58",true)
+	box(b,0,0.305,0,0.85,0.055,0.85,"ecc485")
+	box(b,0,0,0,0.855,0.27,0.855,type.color)
+	for x in [-0.31,0.31]:
+		box(b,x,0,0,0.058,0.68,0.866,"ffe0ab")
+	for i in 4:
+		var g = group(b)
+		g.rotation.y = i*PI/2
+		sign_text(g,type.label,Vector3(0,0,0.43),0.17)
+	box(b,0,0.34,0,0.48,0.02,0.48,type.color)
+	sign_text(b,id,Vector3(0,0.36,0),0.28).rotation.x = -PI/2
+	return b
+
+func truck():
+	var b = AnimatableBody3D.new()
+	b.sync_to_physics = false
+	add_child(b)
+	box(b,0,0.81,0.6,2.52,0.22,4.52,"54605c",true)
+	box(b,0,0.6,-0.5,1.8,0.28,5.6,dark)
+	box(b,0,1.24,-2.62,2.52,1.5,1.88,"f1e7cb",true)
+	box(b,0,2.38,-2.62,2.47,0.98,1.84,"274554",true)
+	box(b,0,2.93,-2.59,2.63,0.18,2,white)
+	box(b,0,1.53,-2.62,2.54,0.24,1.9,teal)
+	box(b,0,0.7,-3.62,2.67,0.28,0.26,dark)
+	box(b,0,1.1,-3.59,1.32,0.54,0.1,dark)
+	box(b,0,0.74,-3.76,0.62,0.17,0.03,gold)
+	for i in 4:
+		box(b,0,0.93+i*0.12,-3.65,1.21,0.044,0.02,"90a39b")
+	box(b,0,2.76,-3.56,2.29,0.14,0.02,"456371")
+	box(b,0,2.4,-3.56,0.055,1,0.04,dark)
+	for side in [-1,1]:
+		box(b,side*0.56,1.99,-3.58,0.75,0.035,0.025,dark).rotation.z=0.12
+		box(b,side*1.27,1.38,-3.26,0.04,0.08,0.21,gold)
+		for j in 6:
+			var a=j*PI/3
+			for z in [-2.57,1.75]:
+				cylinder(b,side*1.41,0.55+0.22*sin(a),z+0.22*cos(a),0.033,0.04,dark,6).rotation.z=PI/2
+	for side in [-1,1]:
+		box(b,side*0.99,1.08,-3.587,0.4,0.27,0.08,"ffda8a")
+		box(b,side*1.21,2.42,-3.49,0.12,1,0.12,white)
+		box(b,side*1.21,2.42,-1.96,0.13,1,0.5,white)
+		box(b,side*1.41,2.48,-3.22,0.38,0.055,0.06,dark)
+		box(b,side*1.57,2.25,-3.22,0.17,0.44,0.18,dark)
+		box(b,side*1.283,1.765,-2.32,0.055,0.06,0.27,dark)
+		box(b,side*1.24,1.19,0.6,0.09,0.55,4.48,teal,true)
+		box(b,side*1.24,1.48,0.6,0.1,0.06,4.48,"9ccac0")
+		for j in 5:
+			box(b,side*1.301,1.17,-1.54+j*1.07,0.044,0.62,0.08,dark)
+		for z in [-2.57,1.75]:
+			var wheel = group(b,Vector3(side*1.13,0.55,z))
+			tires.append(wheel)
+			cylinder(wheel,0,0,0,0.56,0.46,"222c33",16).rotation.z = PI/2
+			cylinder(wheel,0.24*side,0,0,0.32,0.06,"9aa39e").rotation.z = PI/2
+			cylinder(wheel,0.29*side,0,0,0.15,0.09,dark,6).rotation.z = PI/2
+		box(b,side,0.74,2.89,0.38,0.15,0.065,"bc4634")
+	box(b,0,1.16,2.82,2.54,0.53,0.12,teal,true)
+	sign_text(b,"FIELD   /   01",Vector3(0,1.16,2.89),0.31)
+	return b
+
+func person(p, coat, player=false):
+	var b = CharacterBody3D.new()
+	add_child(b)
+	b.position = p
+	if player:
+		collider(b,Vector3(0,0.84,0),Vector3(0.54,1.66,0.54))
+		b.collision_layer = 4
+		b.collision_mask = 1
+	var skin = "ad6846"
+	for s in [-1,1]:
+		var leg = group(b,Vector3(s*0.15,0.8,0))
+		if player:
+			legs.append(leg)
+		box(leg,0,-0.4,0,0.235,0.73,0.26,"364857")
+		box(leg,0,-0.7,-0.055,0.245,0.18,0.36,dark)
+		box(b,s*0.365,1.1,0,0.18,0.55,0.31,"f7d8a1")
+		box(b,s*0.365,0.78,0,0.17,0.21,0.2,skin)
+	box(b,0,1.08,0,0.57,0.76,0.4,coat)
+	box(b,0,0.96,0,0.59,0.095,0.41,white)
+	box(b,0,1.63,-0.025,0.42,0.43,0.42,skin)
+	box(b,0,1.8,0.01,0.47,0.19,0.465,dark)
+	box(b,0,1.54,0.16,0.47,0.52,0.19,dark)
+	if player:
+		box(b,0,1.42,0.06,0.6,0.14,0.46,teal)
+		for x in [-0.18,0.18]:
+			box(b,x,1.18,0.21,0.054,0.38,0.026,white)
+	return b
+func cart(player):
+	var g = group(player,Vector3(0,0,-1.02))
+	g.visible=false
+	box(g,0,0.22,0,1.04,0.12,1,gold)
+	for s in [-1,1]:
+		box(g,s*0.39,0.65,0.5,0.065,1.1,0.06,dark)
+		for z in [-0.32,0.32]:
+			cylinder(g,s*0.4,0.11,z,0.12,0.12,dark).rotation.z=PI/2
+	box(g,0,1.17,0.5,0.89,0.09,0.08,gold)
+	return g
+
+func belts(b):
+	var g=group(b)
+	for i in 4:
+		var z=-1.03+1.06*i
+		box(g,0,1.67,z+0.29,2.7,0.05,0.13,gold)
+		for s in [-1,1]:
+			box(g,s*1.35,1.28,z+0.29,0.05,0.8,0.13,gold)
+	g.visible=false
+	return g
+
+func lighting():
+	var sun=DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation_degrees=Vector3(-42,132,0)
+	sun.light_color=Color("ffe8ca")
+	sun.light_energy=0.61
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=70
+	sun.shadow_bias=0.045
+	var e=Environment.new()
+	e.background_mode=Environment.BG_SKY
+	e.sky=Sky.new()
+	var sk=ProceduralSkyMaterial.new()
+	sk.sky_top_color=Color("4989ac")
+	sk.sky_horizon_color=Color("ffecd0")
+	sk.sky_curve=0.26
+	sk.ground_horizon_color=Color("ffe7ba")
+	e.sky.sky_material=sk
+	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color=Color("d1e5ff")
+	e.ambient_light_energy=0.55
+	e.fog_enabled=true
+	e.fog_light_color=Color("f4ddc1")
+	e.fog_density=0.0045
+	e.fog_sky_affect=0.09
+	var env=WorldEnvironment.new()
+	env.environment=e
+	add_child(env)
+
+func build(sites):
+	rng.seed=1234
+	lighting()
+	var base=StaticBody3D.new()
+	add_child(base)
+	box(base,0,-0.23,-201,240,0.42,630,sand,true)
+	box(base,0,-0.01,-207,12,0.02,432,"797b70")
+	for i in 109:
+		box(self,0,0.012,8-4*i,0.14,0.02,2,white)
+	for s in [-1,1]:
+		box(self,5.63*s,0.012,-207,0.13,0.02,430,white)
+		for i in 37:
+			var z=14-i*13
+			var x=s*rng.randf_range(24,44)
+			building(x,z,rng.randi_range(1,4))
+			if i%2==0:
+				palm(s*15,z,rng.randf_range(0.65,1.3))
+		for i in 120:
+			var x=s*rng.randf_range(7,22)
+			var z=rng.randf_range(-448,14)
+			box(self,x,0.04,z,0.45,0.11,0.27,"bd9d78").rotation.y=x
+	for i in 13:
+		building(i*9-55,32+rng.randf_range(-3,4),rng.randi_range(2,5))
+		building(i*9-55,-464,rng.randi_range(1,5))
+	for i in 3:
+		station(sites[i],i)
+	gate(90,"01    /    CARGO ENTRY")
+	gate(335,"02    /    INLAND")
+	yard()
+	for i in [107,319]:
+		board(-6.8,-i,"HOLDING   /   YARD",teal)
+		for s in [-1,1]:
+			box(self,8*s,0.008,-i,4,0.02,10,"b49a7b")
+
+func board(x,z,label,color):
+	var g=group(self,Vector3(x,0,z))
+	box(g,0,2.7,0,5.7,1.15,0.16,color)
+	for s in [-1,1]:
+		box(g,s*2.35,1.1,0,0.12,2.2,0.14,dark)
+	sign_text(g,label,Vector3(0,2.7,0.09),0.56)
+	sign_text(g,label,Vector3(0,2.7,-0.09),0.56,white,PI)
+	return g
+
+func marking(x,z,w,d,tone):
+	for s in [-1,1]:
+		box(self,x+s*w/2,0.045,z,0.113,0.018,d,tone)
+		box(self,x,0.045,z+s*d/2,w,0.018,0.113,tone)
+
+func yard():
+	box(self,0,0.015,0,25,0.026,18,"a79882")
+	marking(0,-0.4,4.2,8.5,white)
+	for side in [-1,1]:
+		var color=teal if side<0 else "ba5228"
+		marking(6*side,0,3.8,6,color)
+		box(self,6*side,0.042,-2.36,3.8,0.014,1.22,color)
+		sign_text(self,"READY   /   R" if side<0 else "DRY   /   D",Vector3(6*side,0.06,-2.36),0.72).rotation.x=-PI/2
+		for i in 4:
+			cone(side*3,-5-i*2.2)
+		for i in 5:
+			box(self,side*10,0.12,-6+i*3,0.17,0.22,2.7,white)
+	warehouse(1,15,0)
+	warehouse(-16,1,PI/2)
+	palm(-10,9,1.32)
+	palm(8,10,1.12)
+	tower(13,13)
+	for j in 3:
+		container_box(13,1.33,4-j*6.5,[teal,"b65436","c9934e"][j])
+	container_box(13,4.0,4,"ce724a")
+	for i in 7:
+		var g=group(self,Vector3(-8.8+i*2.7,0,8))
+		box(g,0,0.11,0,2.3,0.19,1.3,"915e38")
+		for row in (2 if i%2 else 1):
+			for side in [-1,1]:
+				box(g,side*0.55,0.73+row*1.04,0,1.05,1.01,1.17,"d39a61")
+				box(g,side*0.55,0.73+row*1.04,0,0.15,1.03,1.2,"f1c896")
+
+func warehouse(x,z,yaw):
+	var g=group(self,Vector3(x,0,z))
+	g.rotation.y=yaw
+	box(g,0,3,0,20,6,8,"dbb077")
+	for s in [-1,1]:
+		box(g,s*5.2,6.65,0,10.8,0.26,9,"526260").rotation.z=-s*0.12
+		box(g,s*5.2,6.42,-4.47,10.8,0.32,0.16,"ac5030").rotation.z=-s*0.12
+	box(g,0,5.83,0,12,1.29,8,"ca9a6a")
+	for i in [-1,0,1]:
+		box(g,i*6,2,-4.1,4.7,4.1,0.15,"40504a")
+		for j in 7:
+			box(g,i*6,3.98-j*0.38,-4.2,4.67,0.36,0.12,"7e887b")
+		box(g,i*6,4.9,-4.1,4.7,1,0.2,teal)
+		sign_text(g,["SUPPLIES","DISPATCH","STORAGE"][i+1],Vector3(i*6,4.9,-4.22),0.62,white,PI)
+	for i in 4:
+		box(g,-9+i*6,2.9,-4.12,0.35,5.8,0.32,"f6d69d")
+
+func tower(x,z):
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			box(self,x+sx*1.4,4,z+sz*1.4,0.31,8,0.31,"967a60")
+		box(self,x,5,z+sx*1.4,0.16,4.9,0.19,"967a60").rotation.z=sx*0.6
+	cylinder(self,x,8,z,2.6,0.46,"ab7759")
+	cylinder(self,x,10,z,2.42,3.68,"e6d5aa")
+	cylinder(self,x,9.43,z,2.44,0.75,teal)
+	cylinder(self,x,12,z,2.55,0.75,"795c4c",12,0.2)
+
+func container_box(x,y,z,c):
+	box(self,x,y,z,2.55,2.65,6,c)
+	for i in 14:
+		box(self,x,y,z-2.85+i*0.43,2.65,2.55,0.13,c)
+	for s in [-1,1]:
+		box(self,x+s*0.67,y,z-3.05,0.066,2.5,0.09,"959282")
+
+func building(x,z,n):
+	var h=n*3.2
+	var c=["e8bd92","b99076","cca68c","e4cdab"][rng.randi()%4]
+	box(self,x,h/2,z,8,h,8,c)
+	box(self,x,h,z,8.4,0.43,8.4,"dfc5a6")
+	cylinder(self,x+1,h+1,z,0.89,1.7,"676968",8)
+	for j in n:
+		for i in [-1,0,1]:
+			var y=j*3.2+1.76
+			box(self,x+i*2.5,y,z,1.24,1.66,8.05,"666358")
+			box(self,x,y,z+i*2.5,8.05,1.66,1.25,"72695b")
+
+func palm(x,z,scale_factor):
+	var g=group(self,Vector3(x,0,z))
+	g.scale=Vector3.ONE*scale_factor
+	cylinder(g,0,3.1,0,0.33,6.2,"885536",7,0.53).rotation.z=0.06
+	for i in 11:
+		var leaf=group(g,Vector3(-0.2,6.1,0))
+		leaf.rotation.y=i*2.4
+		leaf.rotation.z=rng.randf_range(-0.34,0.6)
+		var c=["58663b","808744","445638"][i%3]
+		box(leaf,0.99,0.18,0,2.15,0.17,0.62,c).rotation.z=0.17
+		box(leaf,2.47,0.05,0,1.43,0.16,0.49,c).rotation.z=-0.52
+
+func cone(x,z):
+	box(self,x,0.08,z,0.53,0.15,0.53,dark)
+	cylinder(self,x,0.46,z,0.23,0.8,"e86d2d",8,0.18)
+	cylinder(self,x,0.52,z,0.14,0.14,white,8,0.73)
+
+func gate(d,nameplate):
+	var z=-d-5
+	box(self,0,5.55,z,14,1.47,0.5,teal)
+	sign_text(self,nameplate,Vector3(0,5.55,z+0.27),0.86)
+	for s in [-1,1]:
+		box(self,6.1*s,2.5,z,0.55,5,0.55,white)
+		box(self,13*s,1.72,z,13,3.44,1,"b0a58e")
+		for i in 8:
+			cone(5*s,z+1+2*i)
+	var arm=group(self,Vector3(-5.4,1.3,z))
+	gate_arms.append(arm)
+	box(arm,5.4,0,0,10.8,0.21,0.22,white)
+	for i in 11:
+		box(arm,i+0.4,0,0,0.49,0.23,0.23,"b6482b")
+	marking(0,-d,9.5,9,gold)
+
+func station(s,i):
+	var z=-s.km
+	var c=[teal,"bb5227","3f6777"][i]
+	board(8,z-3.3,s.name.to_upper(),c)
+	box(self,7,0.014,z,5,0.02,5,c)
+	marking(7,z,5,5,white)
+	marking(0,z,9,10,gold)
+	sign_text(self,"RECEIVE",Vector3(7,0.056,z+1.6),0.77).rotation.x=-PI/2
+	person(Vector3(9.4,0,z-1.6),c).rotation.y=PI/2
+	for j in 3:
+		var g=group(self,Vector3(14,0,z+8*j-8))
+		for side in [-1,1]:
+			box(g,side*1.6,3.4,0,3.9,0.15,7,white).rotation.z=-side*0.44
+			box(g,0,1.35,side*3.25,6.2,2.7,0.13,"eacd98")
+			box(g,side*3.08,1.3,0,0.08,2.6,6.5,white)
+		box(g,-3.15,1.1,0,0.1,2.2,2.3,c)
+	if i==1:
+		for j in 2:
+			var pot=group(self,Vector3(9.7,0,z+1.4*j))
+			cylinder(pot,0,0.45,0,0.54,0.9,dark)
+			cylinder(pot,0,1.12,0,0.64,0.6,"a9b5b0")
+			cylinder(pot,0,1.43,0,0.53,0.03,"a26841")
+			var steam=group(pot)
+			pots.append(steam)
+			for k in 4:
+				cylinder(steam,sin(k*4)*0.27,1.73+k*0.25,0,0.18,0.33,white,7)
+
+func tick(t,book):
+	gate_arms[0].visible=book.entry!="Cleared"
+	gate_arms[1].visible=book.sites[2].access!="Open"
+	for pot in pots:
+		pot.visible=book.meals and book.minutes<720 and book.sites[1].access=="Open"
+		pot.position.y=sin(t*3)*0.12
+
+func impact(pos):
+	var g=group(self,pos)
+	var shadow=group(g)
+	cylinder(shadow,0,0,0,0.15,2.7,"282b32",7).rotation.z=-0.58
+	var flash=box(g,0,1,0,7,6,6,"fff2aa")
+	flash.visible=false
+	for i in 27:
+		var shape=SphereMesh.new()
+		shape.radial_segments=7
+		shape.rings=4
+		shape.radius=rng.randf_range(1.25,2.4)
+		shape.height=shape.radius*1.72
+		var cloud=mesh(g,shape,Vector3.ZERO,["454548","686664","8a7e6c"][i%3])
+		cloud.rotation=Vector3(i,2*i,3*i)
+		cloud.visible=false
+		smoke.append(cloud)
+	return g
+
+func animate_impact(g,t,flashes):
+	g.get_child(0).position=Vector3(10,15,0)*(0.88-t)
+	g.get_child(0).visible=t<0.88
+	g.get_child(1).visible=flashes and t>=0.88 and t<1.03
+	for i in smoke.size():
+		var age=t-0.88-i*0.044
+		var puff=smoke[i]
+		puff.visible=age>=0
+		puff.scale=Vector3.ONE*clampf(age*3,0.01,1.3)
+		puff.position=Vector3(cos(i*7)*(1.2+i*0.08)+i*0.13,0.8+minf(age*4,0.5+i*0.52),sin(i*7)*1.8)
+
+func wreck(p):
+	var g=group(self,p)
+	box(g,0,0.69,0,2.5,0.56,6.8,"433d36")
+	for s in [-1,1]:
+		for z in [-2.57,1.75]:
+			cylinder(g,1.12*s,0.49,z,0.53,0.52,"211f1e").rotation.z=PI/2
+			cylinder(g,1.41*s,0.49,z,0.25,0.04,"4e4b46").rotation.z=PI/2
+		box(g,s*1.23,1.16,1.1,0.12,0.6,4.6,"393937").rotation.x=s*0.13
+		box(g,s*1.26,1.98,-2.36,0.11,0.67,1.21,"242729")
+	box(g,0,2.63,-2.2,2.7,0.14,2.25,"352e2a").rotation.z=-0.18
+	box(g,0,1.91,-2.31,2.5,1.3,1.84,"574b3f").rotation.z=-0.18
+	for j in 10:
+		box(g,sin(j)*3,0.2,cos(j)*4,0.73,0.3,0.57,"423b36").rotation.y=j

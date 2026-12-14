@@ -1,0 +1,86 @@
+# What Can Cross?
+
+**One truck, three requests** is an offline, single-player 3D logistics game. Play as Mariam, a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. This schematic route is not real-world guidance.
+
+Independent educational game inspired by public reporting. It is not affiliated with or endorsed by WFP or the United Nations.
+
+The game depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
+
+## Run
+
+Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Compatibility renderer. No addons or package installation are needed.
+
+Open `project.godot` in the project manager, let import finish and press F5. Or, from the checkout, with Godot 4.6 on your path, run
+
+```sh
+godot --headless --import
+godot --path .
+```
+
+For the Mac build, extract `WhatCanCross.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+
+## First trip
+
+1. Read the dispatch board. **Plan load** is a scratchpad for comparing allocations. The truck manifest only changes when you physically move food. Six teal R crates and six orange D crates are available. The eight positions cannot fill every request.
+2. Walk to a crate, press **E**, walk alongside the flatbed and press **E** again. Load several, use **T** beside the bed, then **F**. You can walk around either side to reach individual crates.
+3. Drive forward to the crossing. Brake and park with **F**. Present the manifest and accept the transfer if cleared. The crew moves cargo through storage to the receiving side. A separate inland request is necessary for North gardens. Waits can be skipped, with their full time cost.
+4. Drive toward a confirmed partner. Brake before the yellow parking area, then park within 8 m of the stop. Check that the partner can accept your cargo. Release the straps and carry matching crates to the colored **RECEIVE** square on the right. Stage each with **E** and sign one receipt per **H**. Return loose or unconfirmed cargo to the truck before leaving.
+5. The clock advances with road travel, waiting and receipts. Check the kitchen's noon cutoff. Check updated requests after disruptions. Reverse to revisit earlier stops. Use **M → End shift** to close voluntarily. Read the debrief, sources and epilogue.
+
+| Controls | Action |
+| --- | --- |
+| WASD | Walk, or drive forward and reverse with W/S and steer within the road with A/D |
+| E | Pick up the nearest available crate, load beside the truck or stage in the receiving square |
+| Q / R | Set down or stack / rotate a carried crate |
+| G / B | Toggle dolly with empty hands / take a second nearby crate up to 40 kg total |
+| T / F | Toggle straps near the bed / enter or park the truck |
+| Space | Brake while driving |
+| H | Ask the site lead to record one receipt |
+| Z | Recover loose crates and restore bed positions while on foot, preserving IDs and receipts |
+| M, Tab or Esc | Dispatch board during play |
+| Trackpad click, arrows or Tab, Return or Space | Select menu items and confirm |
+
+## Export for macOS
+
+Install the matching 4.6 stable export templates from **Editor → Manage Export Templates**. The supplied preset uses the official universal release template with arm64 and x86_64 slices. Use **Project → Export → macOS → Export Project** and select a ZIP destination. Alternatively run these from the project directory.
+
+```sh
+mkdir -p ../build
+godot --headless --export-release macOS ../build/WhatCanCross.zip
+```
+
+Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
+
+## Checks
+
+Run after import. A failing assertion gives a nonzero exit status.
+
+```sh
+godot --headless --script tests/branches.gd
+godot --headless --fixed-fps 60 --script tests/cargo.gd
+godot --headless --fixed-fps 10 --script tests/route.gd
+godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
+```
+
+The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
+
+## Reproducible shifts
+
+Select the shift number on the opening screen to cycle through variants. Future events stay off the board. The following table contains spoilers.
+
+| Shift | Trigger and outcome |
+| --- | --- |
+| 01 | An evacuation order suspends the third receipt's site after signing. Verify displacement or check alternatives. |
+| 02 | Strike after the first receipt. The crew survives. Stage two matching crates before signing the first to try the limited handoff. |
+| 03 | Cargo clears, inland movement is denied. Hold or redirect. |
+| 04 | The food cannot enter. |
+| 05 / 06 | Strike after the first receipt. Adel or Mariam dies. Dima closes the shift. |
+| 07 | Uninterrupted route for comparing allocations. |
+| 08 | Strike after the first receipt closes the site entirely. |
+
+## Project and limitations
+
+- `data/shift.json` holds cargo, reports and events. `data/sources.json` contains dated WFP and OCHA cards and links. Keep the two cargo keys, three site order and eight truck slots when editing this mission. New route geometry also needs changes in `yard.gd` and the map in `interface.gd`.
+- `ledger.gd` owns the crate history and access decisions. `mission.gd` coordinates interactions, timing, audio and cameras. `yard.gd` builds the original geometry. `interface.gd` draws menus, HUD and credits. Barlow fonts are bundled under the licenses in `fonts/`.
+- Driving follows a straight, bounded corridor. The truck and dolly use assisted movement. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. There is no mid-shift save.
+- The 15–20 minute target has not been timed with human players. Early closure, short routes and scripted losses can end much sooner. Linux graphical checks use software rendering and dummy audio. Mac hardware, live browser launch and audible playback remain unverified.
