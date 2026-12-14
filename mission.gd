@@ -466,6 +466,7 @@ func camera_pose():
 
 func _physics_process(dt):
 	elapsed+=dt
+	if page=="profile" or page=="title": player.animate(dt,0)
 	fade=maxf(0,fade-dt)
 	if strike>=0:
 		animate_strike(dt)

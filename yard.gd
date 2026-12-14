@@ -8,6 +8,8 @@ var gate_arms = []
 var pots = []
 var smoke = []
 var palm_mesh
+var sky_sun
+var sky_environment
 var sand = "c1a17f"
 var dark = "253a3c"
 var teal = "237b79"
@@ -187,7 +189,17 @@ func belts(b):
 	g.visible=false
 	return g
 
-func lighting():
+func set_daylight(index):
+	sky_sun.rotation_degrees=[Vector3(-26,132,0),Vector3(-62,20,0),Vector3(-12,-63,0)][index]
+	sky_sun.light_color=[Color("ffdcad"),Color("fff0d6"),Color("ffae6f")][index]
+	sky_sun.light_energy=[.93,1.08,.88][index]
+	sky_environment.ambient_light_color=[Color("ccdbdf"),Color("d4e4ee"),Color("bec3df")][index]
+	sky_environment.ambient_light_energy=[.42,.51,.36][index]
+	sky_environment.fog_light_color=[Color("c5cec8"),Color("d4dfe2"),Color("e5ad8b")][index]
+	sky_environment.fog_density=[.0065,.0055,.0074][index]
+	sky_environment.sky.sky_material.set_shader_parameter("evening",1.0 if index==2 else 0.0)
+
+func lighting(coastal=false):
 	var sun=DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-26,132,0)
@@ -203,16 +215,22 @@ func lighting():
 	sk.panorama=preload("res://textures/morning.hdr")
 	sk.energy_multiplier=.59
 	e.sky.sky_material=sk
+	if coastal:
+		var sky_shader=ShaderMaterial.new()
+		sky_shader.shader=preload("res://coastal.gdshader")
+		e.sky.sky_material=sky_shader
+		sky_sun=sun
+		sky_environment=e
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color=Color("ccdbdf")
-	e.ambient_light_energy=0.36
+	e.ambient_light_energy=.42 if coastal else .36
 	e.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
 	e.fog_enabled=true
-	e.fog_light_color=Color("bbbaaa")
-	e.fog_density=0.008
+	e.fog_light_color=Color("c5cec8") if coastal else Color("bbbaaa")
+	e.fog_density=.0065 if coastal else .008
 	e.fog_sky_affect=.22
 	e.adjustment_enabled=true
-	e.adjustment_saturation=.77
+	e.adjustment_saturation=.92 if coastal else .77
 	e.adjustment_contrast=1.1
 	var env=WorldEnvironment.new()
 	env.environment=e

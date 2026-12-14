@@ -6,15 +6,34 @@ var world=preload("res://yard.gd").new()
 var people=[]
 var social_cell=Vector2i.MAX
 var speaking_to=-1
+var voices=JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
+const NAMES=["Samer","Khaled","Hanan","Omar","Salma","Lina"]
+const SMALL_TALK=[
+	["The rest of the crew will meet us here. I’ve got a flask of coffee if you’d like some.", "There are tiny cups in my bag. I always carry one extra."],
+	["I’m waiting for my brother. He always brings the bread.", "I could go and meet him, but then we’d both end up standing on different corners."],
+	["I learned that stitch from my aunt. It took a summer.", "At first she had me sew a single row of crosses. Only then did she let me try a cypress tree."],
+	["We’ve kept a spare chair for you. Come have tea.", "My son insists on pouring it himself. He can just about reach the table now."],
+	["My neighbour grows mint on her balcony. She gave me a cutting.", "Three little leaves in an old tin. This morning I counted seven."],
+	["Do you remember the old bookshop on this street?", "The owner used to put the poetry outside so people could read while they waited for the bus."]
+]
+var conversation=[]
+var line=0
+var speaker=-1
+var strolls={}
+var talk_heading=0.0
 var player=preload("res://walker.gd").new()
 var ui=preload("res://atlas.gd").new()
 var camera=Camera3D.new()
 var db=ZIPReader.new()
+var scenery=JSON.parse_string(FileAccess.get_file_as_string("res://data/streets.json"))
 var materials=[]
 var trees=[]
 var live={}
 var cell=Vector2i.MAX
 var queue=[]
+var pending
+var pending_data=[]
+const EMPTY_SCENERY={"parking":{},"walk":{},"garden":{}}
 var water=PackedVector2Array()
 var boundary=PackedVector2Array()
 var roads=[]
@@ -30,8 +49,17 @@ var velocity=0.0
 var mounted=false
 var truck
 var intro=true
+var restored=false
+var autosave_in=30.0
+const LIGHTS=["Morning","Midday","Sunset"]
+var daylight=0
 var drive_yaw=0.0
 var nearest=0
+var note_index=0
+var note_from_map=false
+var show_hud=true
+var nearby_roads={}
+var engine=AudioStreamPlayer.new()
 var time=0.0
 var last_step=0.0
 var foot=AudioStreamPlayer.new()
@@ -41,6 +69,7 @@ var message=""
 var alert_time=0.0
 var marker=Node3D.new()
 var progress=ConfigFile.new()
+var journal_path="user://journal.cfg"
 
 func point(v):
 	return Vector2(v.x,v.z)
@@ -60,8 +89,11 @@ func _ready():
 		push_error("Missing city database")
 		get_tree().change_scene_to_file.call_deferred("res://mission.tscn")
 		return
-	progress.load("user://journal.cfg")
-	seen=progress.get_value("journal","read",{})
+	progress.load(journal_path)
+	var read=progress.get_value("journal","read",{})
+	if read is Dictionary:
+		for index in walks.size():
+			if read.get(index,false)==true: seen[index]=true
 	var settings=ConfigFile.new()
 	settings.load("user://settings.cfg")
 	shake=settings.get_value("effects","Camera shake",true)
@@ -74,7 +106,11 @@ func _ready():
 	for item in walks:
 		pins.append(Vector2(item[1],item[2]))
 	add_child(world)
-	world.lighting()
+	world.lighting(true)
+	var saved_light=progress.get_value("exploration","lighting",0)
+	if saved_light is int and saved_light>=0 and saved_light<LIGHTS.size():
+		daylight=saved_light
+	world.set_daylight(daylight)
 	for palm in [false,true]:
 		trees.append(preload("res://grove.gd").new().build(palm))
 	var floor_body=StaticBody3D.new()
@@ -85,18 +121,20 @@ func _ready():
 	walls.shader=preload("res://facade.gdshader")
 	walls.set_shader_parameter("plaster",preload("res://textures/worn_cracked_plaster.jpg"))
 	walls.set_shader_parameter("damp",preload("res://textures/worn_mossy_plasterwall.jpg"))
-	var asphalt=StandardMaterial3D.new()
-	asphalt.albedo_texture=preload("res://textures/worn_asphalt.jpg")
-	asphalt.cull_mode=BaseMaterial3D.CULL_DISABLED
-	asphalt.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var asphalt=ShaderMaterial.new()
+	asphalt.shader=preload("res://asphalt.gdshader")
+	asphalt.set_shader_parameter("asphalt",preload("res://textures/worn_asphalt.jpg"))
+	asphalt.set_shader_parameter("sand",preload("res://textures/sandy_gravel.jpg"))
 	var plain=StandardMaterial3D.new()
 	plain.cull_mode=BaseMaterial3D.CULL_DISABLED
 	plain.vertex_color_use_as_albedo=true
 	materials=[walls,asphalt,plain]
 	add_child(player)
+	player.collision_mask=5
 	for n in 6:
 		var resident=world.person(Vector3.ZERO,n,[1,1,0,1,0,0][n],[0,2,1,0,2,1][n],n==0)
 		resident.visible=false
+		resident.collision_layer=0
 		people.append(resident)
 	truck=world.truck()
 	truck.collision_mask=5
@@ -111,6 +149,9 @@ func _ready():
 	world.cylinder(marker,0,2.34,0,.13,.24,"f4c77c",4,0)
 	add_child(foot)
 	add_child(wind)
+	add_child(engine)
+	engine.stream=motor_loop()
+	engine.volume_db=-28
 	foot.stream=noise(.18,false)
 	foot.volume_db=-20
 	wind.stream=noise(5,true)
@@ -119,9 +160,64 @@ func _ready():
 	ui.city=self
 	add_child(ui)
 	select(0)
+	var saved_place=progress.get_value("exploration","position",Vector2.INF)
+	var saved_heading=progress.get_value("exploration","heading",0.0)
+	if saved_place is Vector2 and saved_place.is_finite() and allowed(saved_place):
+		restored=true
+		pin=saved_place
 	travel()
+	if restored:
+		if saved_heading is float and is_finite(saved_heading):
+			heading=saved_heading
+			player.rotation.y=heading
+		var goal=progress.get_value("exploration","destination",nearest)
+		var custom=progress.get_value("exploration","pin",Vector2.INF)
+		if goal is int and goal>=0 and goal<pins.size():
+			select(goal)
+		elif custom is Vector2 and custom.is_finite() and allowed(custom):
+			destination=-1
+			pin=custom
+			marker.position=pos(pin)
+		else:
+			select(nearest)
 	mode="map"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func save_place():
+	if ui.city==null or not player or not truck: return
+	var here=point(truck.position if mounted else player.position)
+	if not allowed(here): return
+	progress.set_value("exploration","position",here)
+	progress.set_value("exploration","heading",heading)
+	progress.set_value("exploration","destination",destination)
+	progress.set_value("exploration","pin",pin)
+	progress.set_value("exploration","lighting",daylight)
+	if progress.save(journal_path)!=OK:
+		caution("Could not save your place on this device.")
+	autosave_in=30.0
+
+func cycle_light():
+	daylight=(daylight+1)%LIGHTS.size()
+	world.set_daylight(daylight)
+	save_place()
+	ui.queue_redraw()
+
+func motor_loop():
+	# Integer frequencies join seamlessly over one second of idling.
+	var pcm=PackedByteArray()
+	pcm.resize(44100)
+	for i in 22050:
+		var t=TAU*i/22050
+		var cycle=t*46+.055*sin(2*t)
+		var pulse=.36*sin(cycle)+.2*sin(cycle*2)+.08*sin(cycle*4)+.04*sin(cycle*7)
+		pcm.encode_s16(i*2,int(32000*pulse*(.83+.14*sin(t*23))))
+	var wave=AudioStreamWAV.new()
+	wave.format=AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate=22050
+	wave.data=pcm
+	wave.loop_end=22050
+	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	return wave
 
 func noise(duration,looping):
 	var pcm=PackedByteArray()
@@ -158,36 +254,68 @@ func ocean():
 func read_tile(key):
 	return JSON.parse_string(db.read_file(key).get_string_from_utf8())
 
+func discard_pending():
+	if pending:
+		pending.free()
+		pending=null
+		pending_data=[]
+
 func stream(p,immediate=false):
 	var current=Vector2i((p/CELL).floor())
 	if current!=cell or immediate:
+		discard_pending()
 		cell=current
 		for k in live.keys():
 			var offset=(k-cell).abs()
 			if maxi(offset.x,offset.y)>2:
 				live[k].queue_free()
+				nearby_roads.erase(k)
 				live.erase(k)
 		queue.clear()
 		for x in range(-2,3):
 			for y in range(-2,3):
 				var key=cell+Vector2i(x,y)
-				if key not in live:
+				var distant=key.distance_squared_to(cell)>2
+				if key not in live or live[key].distant!=distant:
 					queue.append(key)
 		queue.sort_custom(func(a,b): return a.distance_squared_to(cell)>b.distance_squared_to(cell))
-	for n in (9 if immediate else 1):
-		if queue.is_empty(): return
-		var k=queue.pop_back()
+	# Travel needs the surrounding collision geometry immediately. When walking
+	# or driving, build new blocks in short slices and swap in the finished mesh.
+	var deadline=0 if immediate else Time.get_ticks_usec()+3500
+	while not queue.is_empty():
+		var k=queue.back()
+		var distant=k.distance_squared_to(cell)>2
+		if immediate and distant: return
 		var key="%d_%d"%[k.x,k.y]
-		if not db.file_exists(key): continue
-		var block=Block.new()
-		world.add_child(block)
-		block.build(key,read_tile(key),materials,trees)
-		live[k]=block
+		if not pending:
+			if not db.file_exists(key):
+				queue.pop_back()
+				continue
+			pending_data=read_tile(key)
+			pending=Block.new()
+			pending.prepare(trees,distant)
+		if not pending.build_slice(pending_data,materials,scenery.get(key,EMPTY_SCENERY),deadline):
+			return
+		if k in live: live[k].queue_free()
+		nearby_roads[k]=pending_data[0]
+		live[k]=pending
+		world.add_child(pending)
+		pending=null
+		pending_data=[]
+		queue.pop_back()
+		if not immediate: return
 
 func select(index):
 	destination=index
 	pin=pins[index]
 	marker.position=pos(pin)
+
+func next_unread():
+	for step in range(1,pins.size()+1):
+		var index=posmod(destination+step,pins.size())
+		if not seen.has(index):
+			select(index)
+			return
 
 func set_pin(at):
 	var best=INF
@@ -206,6 +334,10 @@ func set_pin(at):
 func allowed(p):
 	return Geometry2D.is_point_in_polygon(p,boundary) and not Geometry2D.is_point_in_polygon(p,water)
 
+func update_nearest(here):
+	for i in pins.size():
+		if here.distance_squared_to(pins[i])<here.distance_squared_to(pins[nearest]): nearest=i
+
 func travel():
 	mounted=false
 	velocity=0
@@ -215,6 +347,9 @@ func travel():
 	truck.position=Vector3(0,-100,0)
 	stream(pin,true)
 	social_cell=Vector2i.MAX
+	speaking_to=-1
+	update_nearest(pin)
+	alert_time=0
 	player.position=pos(pin,.08)
 	player.velocity=Vector3.ZERO
 	heading=0
@@ -233,13 +368,34 @@ func travel():
 	player.rotation.y=heading
 	close_map()
 
+func open_note(index,from_map=false):
+	if index<0 or index>=pins.size(): return
+	if from_map and not seen.has(index): return
+	note_index=index
+	note_from_map=from_map
+	if not from_map and not seen.has(index):
+		seen[index]=true
+		progress.set_value("journal","read",seen)
+		if progress.save(journal_path)!=OK:
+			caution("Journal could not be saved to this device.")
+	mode="note"
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	ui.queue_redraw()
+
+func close_note():
+	if note_from_map: atlas()
+	else: close_map()
+
 func close_map():
+	if mode=="talk": people[speaker].talking=false
 	mode=""
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	ui.queue_redraw()
 
 func atlas():
+	save_place()
 	mode="map"
+	ui.reset_drag()
 	intro=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	ui.queue_redraw()
@@ -259,7 +415,7 @@ func toggle_truck():
 			return
 		for delta in [Vector3.RIGHT*2.2,Vector3.LEFT*2.2,Vector3.BACK*4.3]:
 			var p=truck.to_global(delta)
-			if allowed(point(p)) and clear_at(p,.38,.38):
+			if allowed(point(p)) and clear_at(p,.38,.38,drive_yaw,true):
 				player.position=p+UP*.04
 				player.visible=true
 				player.collision_layer=4
@@ -275,14 +431,12 @@ func toggle_truck():
 		heading=drive_yaw
 		velocity=0
 	else:
-		truck.position=Vector3(0,-100,0)
-		truck.visible=false
-		drive_yaw=heading
 		var p=player.position
 		p.y=0
-		if not clear_at(p,1.52,3.8):
+		if not clear_at(p,1.52,3.8,heading,true):
 			caution("Move to a wider street to call the truck.")
 			return
+		drive_yaw=heading
 		truck.position=p
 		truck.rotation.y=heading
 		player.visible=false
@@ -291,49 +445,82 @@ func toggle_truck():
 		mounted=true
 		velocity=0
 
-func clear_at(p,w,d):
+func clear_at(p,w,d,yaw=drive_yaw,check_people=false):
 	var q=PhysicsShapeQueryParameters3D.new()
 	q.shape=BoxShape3D.new()
 	q.shape.size=Vector3(w*2,2,d*2)
-	q.transform=Transform3D(Basis(UP,drive_yaw),p+UP*1.25)
-	q.collision_mask=1
-	q.exclude=[truck.get_rid()]
+	q.transform=Transform3D(Basis(UP,yaw),p+UP*1.25)
+	q.collision_mask=5 if check_people else 1
+	q.exclude=[truck.get_rid(),player.get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
 
 func axis(a,b):
 	return float(Input.is_physical_key_pressed(a))-float(Input.is_physical_key_pressed(b))
 
+func listen():
+	speaker=speaking_to
+	people[speaker].talking=true
+	people[speaker].walk_speed=0
+	line=0
+	mode="talk"
+	alert_time=0
+	conversation=voices[nearest].slice(1) if speaker==1 else SMALL_TALK[speaker]
+	var toward=people[speaker].position-player.position
+	talk_heading=atan2(-toward.x,-toward.z)
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	ui.queue_redraw()
+
+func advance_talk():
+	line+=1
+	if line>=conversation.size(): close_map()
+
 func _input(e):
-	if mode=="map" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-		ui.click(e.position)
+	if mode=="talk":
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			advance_talk()
+		elif e is InputEventKey and e.pressed and not e.echo:
+			match e.physical_keycode:
+				KEY_ESCAPE: close_map()
+				KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: advance_talk()
+		return
+	if mode=="map" and ui.map_input(e): return
+	if mode=="note" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		close_note()
+		return
 	if e is InputEventMouseMotion and mode=="":
 		heading-=e.relative.x*.0032
 		look=clampf(look-e.relative.y*.0028,-.81,.44)
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	var k=e.physical_keycode
+	if k==KEY_L and mode in ["","map"]:
+		cycle_light()
+		return
 	if mode=="map":
 		match k:
-			KEY_ENTER: travel()
+			KEY_ENTER,KEY_KP_ENTER: travel()
+			KEY_N: next_unread()
+			KEY_J: open_note(destination,true)
+			KEY_EQUAL,KEY_PLUS,KEY_KP_ADD: ui.zoom_at(ui.bounds.get_center(),1.5)
+			KEY_MINUS,KEY_KP_SUBTRACT: ui.zoom_at(ui.bounds.get_center(),1.0/1.5)
+			KEY_0: ui.reset_view()
 			KEY_DOWN,KEY_RIGHT: select((destination+1)%pins.size())
-			KEY_UP,KEY_LEFT: select(posmod(destination-1,pins.size()))
+			KEY_UP,KEY_LEFT: select(posmod(maxi(0,destination)-1,pins.size()))
 			KEY_M,KEY_ESCAPE: close_map()
 			KEY_Q: menu()
+		if k in [KEY_DOWN,KEY_RIGHT,KEY_UP,KEY_LEFT,KEY_N]: ui.reveal(pin)
 		ui.queue_redraw()
 	elif mode=="note":
-		if k in [KEY_E,KEY_ENTER,KEY_ESCAPE]: close_map()
+		if k in [KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_J,KEY_ESCAPE]: close_note()
 	else:
 		match k:
 			KEY_M,KEY_ESCAPE: atlas()
 			KEY_F: toggle_truck()
+			KEY_H: show_hud=not show_hud
 			KEY_E:
 				if not mounted and speaking_to>=0:
-					caution(["The intake crew is here. I’ll stay until everyone has checked in.","I’m waiting for my brother. He always brings the bread.","I learned that stitch from my aunt. It took a summer.","We’ve kept a spare chair for you. Come have tea.","My neighbour grows mint on her balcony. She gave me a cutting.","Do you remember the old bookshop on this street?"][speaking_to])
+					listen()
 				elif not mounted and point(player.position).distance_to(pins[nearest])<=14:
-					mode="note"
-					seen[nearest]=true
-					progress.set_value("journal","read",seen)
-					progress.save("user://journal.cfg")
-					Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+					open_note(nearest)
 
 func _physics_process(dt):
 	if ui.city==null: return
@@ -343,10 +530,28 @@ func _physics_process(dt):
 	marker.rotation.y=time
 	var avatar=truck if mounted else player
 	var previous=avatar.position
+	if mounted and mode=="":
+		if not engine.playing: engine.play()
+		var speed=absf(velocity)
+		var revs=.88+minf(speed,5)*.11+fmod(speed,5)*.07
+		engine.pitch_scale=lerpf(engine.pitch_scale,revs,minf(1,dt*4))
+		engine.volume_db=-28+speed*.45
+	elif engine.playing:
+		engine.stop()
 	stream(point(previous))
 	if social_cell!=cell:
 		place_people()
+	if mode=="talk":
+		var turn=minf(1,dt*6)
+		heading=lerp_angle(heading,talk_heading,turn)
+		player.rotation.y=lerp_angle(player.rotation.y,talk_heading,turn)
+		people[speaker].rotation.y=lerp_angle(people[speaker].rotation.y,talk_heading+PI,turn)
+		look=lerpf(look,-.09,turn)
+		player.animate(dt,0)
 	if mode=="":
+		walk_residents(dt)
+		autosave_in-=dt
+		if autosave_in<=0: save_place()
 		heading+=axis(KEY_LEFT,KEY_RIGHT)*dt*1.95
 		look=clampf(look+axis(KEY_UP,KEY_DOWN)*dt,-.81,.44)
 		if mounted:
@@ -355,7 +560,7 @@ func _physics_process(dt):
 			velocity=move_toward(velocity,0 if brake else gas*(15 if gas>0 else 6),dt*(14 if brake else 4.1))
 			var turn=axis(KEY_A,KEY_D)*minf(1,absf(velocity)/3)*signf(velocity)*dt*1.43
 			drive_yaw+=turn
-			if turn!=0 and not clear_at(truck.position,1.26,3.57): drive_yaw-=turn
+			if turn!=0 and not clear_at(truck.position,1.26,3.57,drive_yaw,true): drive_yaw-=turn
 			truck.rotation.y=drive_yaw
 			if truck.move_and_collide(-truck.basis.z*velocity*dt): velocity=0
 			if abs(velocity)>1: heading=lerp_angle(heading,drive_yaw,dt*3)
@@ -379,19 +584,27 @@ func _physics_process(dt):
 			caution("Edge of the walking map   /   M  Choose another street")
 	var here=point(avatar.position)
 	speaking_to=-1
-	for n in people.size():
-		if people[n].visible and people[n].position.distance_to(player.position)<2.6:
-			speaking_to=n
-			break
-	marker.visible=here.distance_to(pin)>6 and here.distance_to(pin)<110
-	for i in pins.size():
-		if here.distance_squared_to(pins[i])<here.distance_squared_to(pins[nearest]): nearest=i
+	var closest=2.7
+	if not mounted:
+		for n in people.size():
+			var distance=people[n].position.distance_to(player.position)
+			if not people[n].visible or distance>=closest: continue
+			var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.5,people[n].position+UP*1.5,1)
+			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				speaking_to=n
+				closest=distance
+	marker.visible=show_hud and here.distance_to(pin)>6 and here.distance_to(pin)<110
+	update_nearest(here)
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
 	var eye=pivot+basis_view.z*(8.6 if mounted else 2.56)+basis_view.x*(0 if mounted else .62)+UP*(2.1 if mounted else .26)
+	if mode=="talk":
+		eye=pivot+basis_view.z*.93+basis_view.x*.43+UP*.11
 	var query=PhysicsRayQueryParameters3D.create(pivot,eye,1,[truck.get_rid()] if mounted else [])
 	var hit=get_world_3d().direct_space_state.intersect_ray(query)
 	camera.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
+	if mode=="talk":
+		basis_view=Basis.looking_at(people[speaker].position+UP*1.31-camera.position,UP)
 	if shake and not mounted and mode=="":
 		camera.position.y+=sin(player.phase*2)*.019*minf(1,player.velocity.length()/3)
 	camera.basis=basis_view
@@ -399,13 +612,16 @@ func _physics_process(dt):
 
 func place_people():
 	social_cell=cell
+	strolls.clear()
 	for person in people:
 		person.visible=false
+		person.collision_layer=0
+		person.walk_speed=0
 	var center=point(truck.position if mounted else player.position)
 	var street_list=[]
 	for k in live.keys():
 		if k.distance_squared_to(cell)>2: continue
-		var rows=read_tile("%d_%d"%[k.x,k.y])[0]
+		var rows=nearby_roads[k]
 		for row in rows:
 			var a=Vector2(row[1],row[2])
 			var b=Vector2(row[3],row[4])
@@ -419,16 +635,64 @@ func place_people():
 		var path=r[2]
 		var base=r[1]+path.orthogonal()*(r[3]*.5+.45)
 		if not allowed(base) or not clear_at(pos(base),.32,.32): continue
-		for s in [-1,1]:
-			var p=pos(base+s*path*.76)
-			var body=people[n]
-			if clear_at(p,.28,.28):
-				body.position=p
-				body.visible=true
-				body.rotation.y=atan2(path.x*s,path.y*s)
+		# Two conversations and two people walking along the pavement.
+		if n>=4:
+			var start=pos(base-path*3.1)
+			var end=pos(base+path*3.1)
+			var yaw=atan2(path.x,path.y)
+			if not allowed(point(start)) or not allowed(point(end)): continue
+			if not clear_at(pos(base),.39,3.55,yaw,true): continue
+			place_resident(n,start,yaw+PI)
+			strolls[n]=[start,end]
 			n+=1
+		else:
+			var left=pos(base-path*.76)
+			var right=pos(base+path*.76)
+			if not allowed(point(left)) or not allowed(point(right)): continue
+			if not clear_at(left,.34,.34,0,true) or not clear_at(right,.34,.34,0,true): continue
+			var yaw=atan2(path.x,path.y)
+			place_resident(n,left,yaw+PI)
+			place_resident(n+1,right,yaw)
+			n+=2
 		if n>=people.size(): return
 
+func place_resident(n,p,yaw):
+	var body=people[n]
+	body.position=p
+	body.visible=true
+	body.collision_layer=4
+	body.rotation.y=yaw
+	body.base_yaw=yaw
+	body.collision_mask=5
+
+func walk_residents(dt):
+	var avatar=truck if mounted else player
+	for n in people.size():
+		var body=people[n]
+		if not body.visible: continue
+		var distance=body.position.distance_to(avatar.position)
+		var stop=distance<(5.8 if mounted else 2.35)
+		body.walk_speed=0.0
+		var yaw=body.base_yaw
+		if stop:
+			var facing=body.position-avatar.position
+			yaw=atan2(facing.x,facing.z)
+		elif n in strolls:
+			var path=strolls[n]
+			var destination_pos=path[1]
+			var direction=body.position.direction_to(destination_pos)
+			yaw=atan2(-direction.x,-direction.z)
+			if body.position.distance_to(destination_pos)<.08:
+				path.reverse()
+			elif absf(angle_difference(body.rotation.y,yaw))<.32:
+				if body.move_and_collide(direction*dt*1.14):
+					path.reverse()
+				else:
+					body.walk_speed=1.14
+		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*5.2))
+
 func _exit_tree():
+	save_place()
+	discard_pending()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	db.close()

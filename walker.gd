@@ -25,6 +25,10 @@ var model
 var head
 var npc=false
 var base_yaw=0.0
+var walk_speed=0.0
+var talking=false
+var gesture=0.0
+var eyes=[]
 
 func joint(parent,x,y,z):
 	var j=Node3D.new()
@@ -59,6 +63,10 @@ func part(p,x,y,z,w,h,d,color,round_shape=true):
 
 func animate(dt,pace,carrying=false):
 	var moving=clampf(pace/2,0,1)
+	var clock=Time.get_ticks_msec()*.001+variant
+	var blink=absf(fposmod(clock,4.33)-2.17)
+	for eye in eyes:
+		eye.scale.y=lerpf(.1,1,smoothstep(.0,.081,blink))
 	var run=clampf((pace-3)/3,0,1)
 	phase+=dt*(7+run*4)*moving
 	for i in 2:
@@ -68,7 +76,7 @@ func animate(dt,pace,carrying=false):
 		arms[i].rotation.x=.94 if carrying else -.09-sin(t)*(.33+run*.31)*moving
 		elbows[i].rotation.x=.65 if carrying else .22+run*.86
 	trunk.rotation.x=-.045-moving*.08-run*.17
-	trunk.rotation.y=sin(phase)*moving*.11
+	trunk.rotation.y=sin(phase)*moving*.11+sin(clock*1.12)*.024*(1-moving)
 	trunk.position.y=.91-absf(cos(phase))*.048*moving+sin(Time.get_ticks_msec()*.002)*.005
 
 
@@ -85,11 +93,16 @@ func _ready():
 	set_process(npc)
 
 func _process(dt):
-	animate(dt,0)
+	if not visible: return
+	animate(dt,walk_speed)
 	var t=Time.get_ticks_msec()*.001+variant
-	head.rotation.y=.27*sin(t*.71)
-	head.rotation.x=.066*cos(t*.85)
-	elbows[0].rotation.x=.41+.28*sin(t*1.58)
+	gesture=move_toward(gesture,1.0 if talking else 0.0,dt*3)
+	head.rotation.y=(.22-.15*gesture)*sin(t*.71)
+	head.rotation.x=.052*cos(t*.85)+.052*gesture*sin(t*4.9)
+	if walk_speed<.2:
+		arms[0].rotation.x+=gesture*(.34+.14*sin(t*2.7))
+		elbows[0].rotation.x=.4+.2*sin(t*1.58)+gesture*(.65+.25*cos(t*3.1))
+		elbows[1].rotation.x=.3+.1*sin(t*1.47)
 
 func shape(p,asset,material):
 	var m=MeshInstance3D.new()
@@ -111,15 +124,17 @@ func cloth(parent,rings,color):
 				st.set_normal(Vector3(sin(angle),.065,cos(angle)).normalized())
 				st.set_uv(Vector2((i+k%2)/20.0,ring[0]))
 				st.add_vertex(Vector3(sin(angle)*ring[1]*fold,ring[0],cos(angle)*ring[2]*fold))
-	var mat=StandardMaterial3D.new()
-	mat.albedo_color=Color(color)
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mat.roughness=.92
-	return shape(parent,st.commit(),mat)
+	var key="fabric_"+color
+	if not materials.has(key):
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://fabric.gdshader")
+		mat.set_shader_parameter("dye",Color(color))
+		materials[key]=mat
+	return shape(parent,st.commit(),materials[key])
 
 func rebuild():
 	if model: model.queue_free()
-	for chain in [hips,knees,arms,elbows]: chain.clear()
+	for chain in [hips,knees,arms,elbows,eyes]: chain.clear()
 	model=joint(self,0,0,0)
 	var broad=identity.gender==1
 	skin=identity.TONES[identity.tone]
@@ -138,10 +153,12 @@ func rebuild():
 	shape(head,preload("res://people/head.obj"),face)
 	if broad: head.scale=Vector3(1.09,1.02,1.03)
 	for s in [-1,1]:
-		part(head,s*.0339,0,-.082,.031,.031,.031,"d2bda6")
-		part(head,s*.0339,0,-.097,.013,.013,.003,"31231b")
-		part(head,s*.0339,0,-.098,.007,.007,.003,"100f0e")
-		part(head,s*.0339+.002,.002,-.10,.002,.002,.001,"f6ebd9")
+		var eye=joint(head,s*.0339,0,-.082)
+		eyes.append(eye)
+		part(eye,0,0,0,.031,.031,.031,"d2bda6")
+		part(eye,0,0,-.015,.013,.013,.003,"31231b")
+		part(eye,0,0,-.016,.007,.007,.003,"100f0e")
+		part(eye,.002,.002,-.018,.002,.002,.001,"f6ebd9")
 	headwear()
 	if crew:
 		uniform()
@@ -163,12 +180,21 @@ func rebuild():
 		var arm=joint(trunk,(width+.028)*s,.458,0)
 		arms.append(arm)
 		part(arm,0,-.008,0,.158,.165,.177,shirt)
+		if crew:
+			# Reinforced sleeve pocket, button flap and reflective band.
+			part(arm,s*.069,-.143,0,.034,.127,.118,shirt,false)
+			part(arm,s*.081,-.101,0,.021,.04,.125,CANVAS,false)
+			part(arm,s*.092,-.107,0,.009,.012,.012,STRAP)
+			cloth(arm,[[-.215,.074,.081],[-.236,.073,.079]],"d5cfba")
 		cloth(arm,[[0,.079,.089],[-.12,.08,.094],[-.251,.065,.068],[-.293,.068,.071]],shirt)
 		var elbow=joint(arm,0,-.281,0)
 		elbows.append(elbow)
 		part(elbow,0,0,0,.134,.138,.143,shirt)
 		cloth(elbow,[[.01,.068,.07],[-.087,.073,.078],[-.144,.062,.063],[-.218,.049,.05],[-.249,.055,.052]],shirt)
-		part(elbow,0,-.242,0,.103,.048,.103,"51473b")
+		part(elbow,0,-.242,0,.107,.049,.112,"51473b")
+		if crew and s<0:
+			part(elbow,-.053,-.242,0,.023,.052,.054,"24292a")
+			part(elbow,-.061,-.242,0,.019,.04,.04,"8b9994")
 		var hand_mat=StandardMaterial3D.new()
 		hand_mat.albedo_color=Color(skin)
 		var hand=shape(elbow,preload("res://people/right.obj") if s>0 else preload("res://people/left.obj"),hand_mat)
@@ -177,15 +203,41 @@ func rebuild():
 		arm.rotation.z=.086*s
 	animate(0,0)
 
+func scarf(color):
+	# A single continuous drape around the crown, jaw and shoulders. The front
+	# opening narrows at forehead and chin, leaving the face unobstructed.
+	var rows=[
+		[.163,.006,.008,0.0],[.151,.053,.08,0.0],[.112,.089,.117,0.0],
+		[.075,.102,.127,0.0],[.062,.104,.129,.37],[.042,.105,.131,.60],
+		[.007,.106,.133,.69],[-.046,.108,.13,.65],[-.089,.106,.129,.51],
+		[-.11,.107,.128,.31],[-.128,.112,.128,0.0],[-.16,.124,.133,0.0],
+		[-.188,.141,.15,0.0],[-.213,.162,.148,0.0]]
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(1,rows.size()):
+		for i in 42:
+			for k in [0,1,2,1,3,2]:
+				var r=rows[row-1+int(k/2)]
+				var u=(i+k%2)/42.0
+				var a=lerpf(-PI+r[3],PI-r[3],u)
+				var fold=1+(.008+.035*maxf(0,-r[0]*6))*sin(a*9+row*.36)
+				var shift=.12*maxf(0,-r[0]-.09)
+				var slope=clampf((r[0]-.067)*12.,-.06,1.)
+				st.set_normal(Vector3(sin(a),slope,cos(a)).normalized())
+				st.set_uv(Vector2(u,r[0]))
+				st.add_vertex(Vector3(sin(a)*r[1]*fold+shift,r[0],cos(a)*r[2]*fold-.008))
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://fabric.gdshader")
+	mat.set_shader_parameter("dye",Color(color))
+	shape(head,st.commit(),mat)
+	for i in 3:
+		var wrap=joint(trunk,0,.536-i*.028,.0)
+		wrap.rotation.z=.12-i*.105
+		cloth(wrap,[[.048,.13,.135],[.016,.161+i*.015,.16],[-.02,.16+i*.016,.17],[-.04,.132,.155]],color)
+
 func headwear():
 	if identity.style==1:
-		var fabric=["d5c9b2","754635","455468","b09177"][variant%4]
-		part(head,0,.03,.021,.207,.255,.222,fabric)
-		part(head,0,-.072,.063,.22,.282,.187,fabric)
-		for s in [-1,1]:
-			part(head,s*.082,-.049,-.016,.055,.245,.16,fabric).rotation.z=s*.103
-		for i in 3:
-			part(trunk,0,.543-i*.032,-.012,.302+i*.031,.083,.269,fabric).rotation.z=.12-i*.11
+		scarf(["d5c9b2","754635","455468","b09177"][variant%4])
 		return
 	part(head,0,.061,.011,.183,.188,.201,HAIR)
 	part(head,0,.006,.071,.168,.185,.109,HAIR)
@@ -202,7 +254,11 @@ func headwear():
 		if crew: Profile.badge(head,Vector3(0,.089,-.118),.088,PI)
 
 func uniform():
+	if identity.style!=1:
+		cloth(trunk,[[.492,.137,.134],[.545,.112,.111],[.575,.111,.113]],NAVY)
 	for s in [-1,1]:
+		part(trunk,s*.16,.493,0,.061,.137,.308,NAVY).rotation.z=-.22*s
+		part(trunk,s*.179,.361,.095,.047,.32,.107,STRAP).rotation.z=.15*s
 		part(trunk,s*.107,.089,-.117,.149,.139,.087,NAVY,false)
 		part(trunk,s*.116,.15,-.162,.166,.041,.013,BLUE,false)
 		part(trunk,s*.104,.407,-.148,.127,.024,.016,"dedacc",false).rotation.y=-s*.32
@@ -222,6 +278,9 @@ func uniform():
 	Profile.badge(pack,Vector3(0,.038,.143),.29)
 	for s in [-1,1]:
 		part(pack,s*.173,-.072,.012,.08,.207,.14,NAVY)
+		part(pack,s*.155,.003,.138,.016,.28,.013,NAVY,false)
+		part(pack,s*.104,-.158,.183,.034,.089,.017,STRAP,false)
+		part(pack,s*.104,-.143,.194,.044,.032,.011,"838781",false)
 		part(trunk,s*.167,.413,.071,.056,.23,.166,NAVY)
 
 func local_clothes(shirt):
@@ -234,5 +293,6 @@ func local_clothes(shirt):
 		for i in 3:
 			cloth(trunk,[[-.66+i*.027,.291,.247],[-.651+i*.027,.291,.247]],"ce995a")
 	else:
-		part(trunk,0,.234,-.148,.015,.52,.014,"404341",false)
-		for i in 5: part(trunk,0,.09+i*.084,-.163,.015,.015,.012,"ccbe9e")
+		cloth(trunk,[[.499,.137,.131],[.57,.108,.107]],"3a3933")
+		part(trunk,0,.234,-.159,.015,.52,.014,"404341",false)
+		for i in 5: part(trunk,0,.09+i*.084,-.17,.015,.015,.012,"ccbe9e")

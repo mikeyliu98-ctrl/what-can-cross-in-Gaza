@@ -93,6 +93,12 @@ func run():
 			expect(g.page=="debrief" and m.held_count()==8 and m.ids("received").size()+m.ids("inaccessible").size()==2,"debrief accounts for 12")
 			g.action("closing")
 			expect(g.page=="closing","closing reachable")
+			g.audio.stop()
+			g.engine.stop()
 			g.free()
+	# Give the audio mixer time to release the final playback.
+	await process_frame
+	OS.delay_msec(300)
+	await process_frame
 	print("Failures: ",failures)
 	quit(failures)

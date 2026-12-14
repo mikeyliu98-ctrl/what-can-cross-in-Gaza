@@ -12,6 +12,9 @@ const CONCRETE=Color("726b5e")
 const METAL=Color("3b403b")
 var trees=[]
 var signs=0
+var distant=false
+var building_index=0
+var street_index=0
 
 func vertex(st,p,u,v):
 	st.set_uv(Vector2(u,v))
@@ -20,12 +23,21 @@ func vertex(st,p,u,v):
 func quad(st,a,b,c,d,tint,w=1.0,h=1.0,normal=Vector3.UP):
 	st.set_color(tint)
 	st.set_normal(normal)
-	vertex(st,a,0,0)
-	vertex(st,b,w,0)
-	vertex(st,c,w,h)
-	vertex(st,a,0,0)
-	vertex(st,c,w,h)
-	vertex(st,d,0,h)
+	# Godot reads clockwise triangles as front faces. Match both sides of the street.
+	if (b-a).cross(c-a).dot(normal)>0:
+		vertex(st,a,0,0)
+		vertex(st,d,0,h)
+		vertex(st,c,w,h)
+		vertex(st,a,0,0)
+		vertex(st,c,w,h)
+		vertex(st,b,w,0)
+	else:
+		vertex(st,a,0,0)
+		vertex(st,b,w,0)
+		vertex(st,c,w,h)
+		vertex(st,a,0,0)
+		vertex(st,c,w,h)
+		vertex(st,d,0,h)
 
 func slab(center,x,y,z,tint):
 	var n=z.normalized()
@@ -39,6 +51,8 @@ func slab(center,x,y,z,tint):
 	quad(props,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
 func building(row):
+	# A facade has the same height and colour at both detail levels.
+	rng.seed=hash(row)
 	var ring=PackedVector2Array()
 	for i in range(1,row.size(),2):
 		ring.append(Vector2(row[i],row[i+1]))
@@ -66,6 +80,7 @@ func building(row):
 		var length=a.distance_to(b)
 		if length<.1: continue
 		quad(wall,a,b,b+height,a+height,tone,maxi(1,roundi(length/3.3)),floors,outward)
+		if distant: continue
 		collision.append_array(PackedVector3Array([a,b,b+height,a,b+height,a+height]))
 		if length<5: continue
 		var mid=(a+b)*.5
@@ -96,6 +111,10 @@ func building(row):
 			var start=mid+UP*2.88
 			var span=dir*minf(4,length*.42)
 			quad(props,start-span,start+span,start+span+edge,start-span+edge,shade)
+			for stripe in range(0,14,2):
+				var seam=start+span*(stripe/7.0-1)+UP*.009
+				var band=span/7.0
+				quad(props,seam,seam+band,seam+band+edge,seam+edge,shade.lerp(Color("d8c99e"),.42))
 			quad(props,start-span+edge,start+span+edge,start+span+edge-UP*.18,start-span+edge-UP*.18,shade*.76,1,1,outward)
 		if floors>1 and rng.randf()<.61:
 			for f in range(1,mini(5,floors)):
@@ -129,10 +148,90 @@ func building(row):
 	props.set_normal(UP)
 	for j in triangles:
 		vertex(props,points[j]+height,0,0)
-	if rng.randf()<.58:
+	if not distant and rng.randf()<.58:
 		slab(Vector3(centroid.x,.62,centroid.y)+height,Vector3.RIGHT*.66,UP*.66,Vector3.BACK*.69,METAL)
 
-func street(row):
+func add_tree(p,palm,angle,size):
+	var tree=MeshInstance3D.new()
+	tree.mesh=trees[1 if palm else 0]
+	tree.position=p
+	tree.rotation.y=angle
+	tree.scale=Vector3.ONE*size
+	tree.visibility_range_end=156
+	add_child(tree)
+	var trunk=CollisionShape3D.new()
+	trunk.shape=CylinderShape3D.new()
+	trunk.shape.radius=.22*size
+	trunk.shape.height=3.0
+	trunk.position=p+UP*1.5
+	add_child(trunk)
+
+func prop_collider(p,d,w,h,depth):
+	var col=CollisionShape3D.new()
+	col.shape=BoxShape3D.new()
+	col.shape.size=Vector3(w,h,depth)
+	col.position=p+UP*h*.5
+	col.rotation.y=atan2(d.x,d.z)
+	add_child(col)
+
+func garden(center,d,side,kind):
+	# A separate RNG keeps street placements stable when small details change.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(center)
+	var wood=Color("805332")
+	var stone=Color("ac9878")
+	var soil=Color("5b4938")
+	quad(props,center-d*4-side*2.35,center+d*4-side*2.35,center+d*4+side*2.35,center-d*4+side*2.35,Color("a08e70"))
+	if kind==0:
+		# Market stand with folded fabric, timber legs and shallow fruit crates.
+		var cloth=Color("507b71") if local_rng.randf()>.5 else Color("a05638")
+		for i in [-1,1]:
+			for j in [-1,1]:
+				slab(center+d*i*1.75+side*j*.98+UP*1.34,d*.045,UP*1.34,side*.045,wood)
+		for j in 13:
+			var a=center+d*(j-6.5)*.34+side*1.36+UP*2.93
+			var b=a-side*2.85-UP*.46
+			var stripe=cloth if j%2==0 else Color("cfb98e")
+			quad(props,b,b+d*.34,a+d*.34,a,stripe)
+			quad(props,b,b+d*.34,b+d*.34-UP*.24,b-UP*.24,stripe*.81,1,1,-side)
+		slab(center+UP*.66,d*1.85,UP*.66,side*.92,wood)
+		prop_collider(center,d,1.94,1.31,3.8)
+		for j in 4:
+			var tray=center+d*(j-1.5)*.9+UP*1.35-side*.4
+			slab(tray,d*.424,UP*.1,side*.51,Color("bb9052"))
+			var fruit=[Color("b45631"),Color("ba8134"),Color("809045"),Color("c89e4a")][j]
+			for i in 12:
+				var p=tray+d*(i%4-1.5)*.19+side*(floori(i/4.0)-1)*.21
+				slab(p+UP*.135,d*.078,UP*local_rng.randf_range(.064,.113),side*.085,fruit*local_rng.randf_range(.85,1.1))
+		return
+	if kind==1:
+		# A timber bench and stone ends.
+		for i in [-1,1]:
+			slab(center+d*i*1.22+UP*.28,d*.16,UP*.28,side*.39,stone)
+		for j in 4:
+			slab(center+UP*.495+side*(j-1.5)*.16,d*1.21,UP*.044,side*.073,wood)
+		for j in 3:
+			slab(center+UP*(.67+j*.143)+side*.29,d*1.32,UP*.061,side*.049,wood)
+		prop_collider(center,d,.75,1,2.7)
+		add_tree(center+d*2.4+side*.4,false,1.1,.85)
+		return
+	# Low courtyard beds with ground cover and an uneven tree line.
+	var base=center+side*.42
+	slab(base+UP*.16,d*3.53,UP*.16,side*.88,stone)
+	slab(base+UP*.324,d*3.39,UP*.024,side*.76,soil)
+	prop_collider(base,d,1.76,.35,7.06)
+	for j in [-1,1]:
+		var place=base+d*j*2.06
+		add_tree(place,kind==2,local_rng.randf()*TAU,local_rng.randf_range(.72,1.07))
+	for j in 58:
+		var root=base+UP*.32+d*local_rng.randf_range(-3.31,3.31)+side*local_rng.randf_range(-.71,.71)
+		var leaf=root+UP*local_rng.randf_range(.16,.68)+d*local_rng.randf_range(-.18,.18)
+		var tint=Color("61733f")*local_rng.randf_range(.68,1.38)
+		quad(props,root-d*.1,root+d*.1,leaf+d*.025,leaf,tint)
+		quad(props,root-side*.1,root+side*.1,leaf+side*.04+d*.13,leaf+d*.13,tint*.87)
+		if j%8==0: slab(leaf,d*.052,UP*.054,side*.05,Color("cb7862"))
+
+func street(row,index,scenery):
 	var width=row[0]
 	var y=.008+width*.001
 	var a=Vector3(row[1],y,row[2])
@@ -141,7 +240,8 @@ func street(row):
 	var side=dir.cross(UP)
 	var crossway=side*(width*.5)
 	var along=dir*minf(width*.44,1.9)
-	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color.WHITE,width/5,a.distance_to(b)/5)
+	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color.WHITE)
+	if distant: return
 	var length=a.distance_to(b)
 	if width>=8:
 		for i in range(1,int(length)-1,6):
@@ -152,29 +252,29 @@ func street(row):
 	var edge=(a+b)*.5+crossway*(1 if rng.randi()%2 else -1)
 	if width>=6 and length>12:
 		for s in [-1,1]:
+			var key=index+"_"+str(s)
 			var shoulder=side*(width*.5+1)*s
-			var start=a+shoulder+dir*1.1
-			var end=b+shoulder-dir*1.1
-			quad(props,start-side,start+side,end+side,end-side,Color("897d69"))
-			slab((a+b)*.5+(crossway+side*.12)*s,dir*(length*.5-1.1),UP*.096,side*.12,Color("948771"))
+			var spans=scenery.walk.get(key,[[1.1,length-1.1]])
+			for span in spans:
+				var start=a+shoulder+dir*span[0]
+				var end=a+shoulder+dir*span[1]
+				quad(props,start-side,start+side,end+side,end-side,Color("897d69"))
+				slab((start+end)*.5-side*.88*s,dir*((span[1]-span[0])*.5),UP*.096,side*.12,Color("948771"))
 			if length>18 and rng.randf()<.75:
-				var p=start+dir*rng.randf_range(8.7 if s>0 else 3.0,length-5)
-				var tree=MeshInstance3D.new()
-				tree.mesh=trees[1 if rng.randf()<.44 else 0]
-				tree.position=p
-				tree.rotation.y=rng.randf()*TAU
-				tree.scale=Vector3.ONE*rng.randf_range(.72,1.34)
-				tree.visibility_range_end=156
-				add_child(tree)
-				var trunk=CollisionShape3D.new()
-				trunk.shape=CylinderShape3D.new()
-				trunk.shape.radius=.22
-				trunk.shape.height=3.0
-				trunk.position=p+UP*1.5
-				add_child(trunk)
+				var offset=1.1+rng.randf_range(8.7 if s>0 else 3.0,length-5)
+				var palm=rng.randf()<.44
+				var angle=rng.randf()*TAU
+				var size=rng.randf_range(.72,1.34)
+				for span in spans:
+					if offset>span[0]+.28 and offset<span[1]-.28:
+						add_tree(a+shoulder+dir*offset,palm,angle,size)
+						break
+			if scenery.garden.has(key):
+				garden((a+b)*.5+side*s*(width*.5+5.25),dir,side*s,scenery.garden[key])
 		if rng.randf()<.46:
-			var parked=a+dir*5.25+side*(width*.5+1)
-			car(parked,dir,side)
+			var parking_distance=scenery.parking.get(index,5.25)
+			var parked=a+dir*parking_distance+side*(width*.5+1)
+			car(parked,dir,side,parking_distance>0)
 	if width>=6 and rng.randf()<.68:
 		slab(edge+UP*3.3,dir*.068,UP*3.3,side*.07,METAL)
 		slab(edge+UP*6,dir*.1,UP*.065,side*.78,METAL)
@@ -193,23 +293,38 @@ func street(row):
 		for k in 28:
 			var v=edge+dir*rng.randf_range(-2.7,2.7)+side*rng.randf_range(-.82,.82)
 			var tip=v+UP*rng.randf_range(.19,.86)+side*rng.randf_range(-.33,.33)
-			quad(props,v-dir*.066,v+dir*.066,tip+dir*.01,tip,Color("656338"))
+			quad(props,v-dir*.03,v+dir*.03,tip+dir*.01,tip,Color("656338"))
+			var bend=(tip-v)*.68+side*sin(k*2.7)*.23
+			quad(props,v-side*.033,v+side*.033,v+bend+side*.008,v+bend,Color("788044"))
 
-func build(key,data,materials,tree_meshes):
+func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
-	rng.seed=hash(key)
+	distant=low_detail
 	for st in [wall,roads,props]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in data[1]:
-		building(row)
-	for row in data[0]:
-		street(row)
+
+func build_slice(data,materials,scenery,deadline):
+	while building_index<data[1].size():
+		building(data[1][building_index])
+		building_index+=1
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	while street_index<data[0].size():
+		var row=data[0][street_index]
+		rng.seed=hash(row)
+		street(row,str(street_index),scenery)
+		street_index+=1
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	finish_mesh(materials)
+	return true
+
+func finish_mesh(materials):
 	var mesh=ArrayMesh.new()
 	var idx=0
 	for st in [wall,roads,props]:
-		if not st.commit_to_arrays()[Mesh.ARRAY_VERTEX] == null:
-			st.set_material(materials[idx])
-			st.commit(mesh)
+		var arrays=st.commit_to_arrays()
+		if arrays[Mesh.ARRAY_VERTEX]!=null:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,materials[idx])
 		st.clear()
 		idx+=1
 	var view=MeshInstance3D.new()
@@ -225,16 +340,41 @@ func build(key,data,materials,tree_meshes):
 		add_child(c)
 
 
-func car(p,d,s):
+func car(p,d,s,place):
 	var paint=[Color("aa9d82"),Color("535d5f"),Color("734539")][rng.randi()%3]
+	# Consume the paint roll even for a blocked slot so the rest of the block stays stable.
+	if not place: return
 	slab(p+UP*.59,d*2.03,UP*.27,s*.84,paint)
-	slab(p+UP*1.09,d*1.21,UP*.28,s*.76,Color("303637"))
-	slab(p+UP*1.39,d*1.13,UP*.047,s*.8,paint)
+	var trim=Color("2a302f")
+	var glass=Color("344650")
+	var chrome=Color("b1ac99")
+	var roof=p+UP*1.41-d*.14
+	slab(roof,d*.91,UP*.041,s*.69,paint)
+	slab(p+UP*.88,d*1.97,UP*.029,s*.815,paint.lightened(.08))
+	slab(p+UP*.34,d*1.92,UP*.06,s*.86,trim)
+	for sign_side in [-1,1]:
+		var edge=p+UP*.9+d*(1.46*sign_side-.14)
+		var upper=roof+d*.91*sign_side
+		quad(props,edge-s*.79,edge+s*.79,upper+s*.689,upper-s*.689,glass,1,1,(d*sign_side+UP).normalized())
+		var base=p+UP*.9+s*.79*sign_side-d*.14
+		var lip=roof+s*.69*sign_side
+		quad(props,base-d*1.46,base+d*1.46,lip+d*.91,lip-d*.91,glass*.72,1,1,s*sign_side)
+		quad(props,base-d*.1,base+d*.02,lip+d*.02,lip-d*.1,trim,1,1,s*sign_side)
+		for j in [-1,1]:
+			var sill=base+d*1.46*j
+			var pillar=lip+d*.91*j
+			quad(props,sill-d*.16*j,sill+s*.012*sign_side,pillar+s*.012*sign_side,pillar-d*.13*j,paint,1,1,s*sign_side)
+			slab(p+UP*.794+s*.842*sign_side+d*(j*.62-.44),d*.088,UP*.021,s*.023,chrome)
+		slab(base+s*.055*sign_side,d*1.46,UP*.017,s*.014,chrome)
+		slab(base+d*.95+UP*.078+s*.12*sign_side,d*.079,UP*.06,s*.116,trim)
+		slab(p+UP*.566+d*2.035*sign_side,s*.34,UP*.118,d*.018,trim)
+		slab(p+UP*.48+d*2.061*sign_side,s*.225,UP*.059,d*.015,Color("ddc694"))
+		slab(p+UP*.625+s*.841*sign_side,d*1.9,UP*.02,s*.013,trim)
 	for i in [-1,1]:
 		slab(p+d*2.01*i+UP*.39,d*.11,UP*.088,s*.87,METAL)
 		slab(p+s*.76*i+UP*1.11,d*.061,UP*.30,s*.034,paint)
 		for j in [-1,1]:
-			var hub=p+d*i*1.28+s*j*.78+UP*.32
+			var hub=p+d*i*1.28+s*j*.78+UP*.356
 			for k in 10:
 				var a=d*cos(k*TAU/10)+UP*sin(k*TAU/10)
 				var b=d*cos((k+1)*TAU/10)+UP*sin((k+1)*TAU/10)
@@ -242,7 +382,9 @@ func car(p,d,s):
 				quad(props,hub+a*.344,hub+b*.344,center+b*.344,center+a*.344,Color("252627"),1,1,a)
 				quad(props,center+a*.344,center+b*.344,center+b*.18,center+a*.18,Color("252627"),1,1,s*j)
 				quad(props,center+a*.18,center+b*.18,center+b*.038,center+a*.038,Color("706f68"),1,1,s*j)
-			slab(p+d*i*2.04+s*j*.57+UP*.66,d*.027,UP*.087,s*.18,Color("7d392b") if i>0 else Color("c6b284"))
+			slab(hub+s*j*.159,d*.067,UP*.067,s*.018,trim)
+			slab(p+d*i*2.04+s*j*.57+UP*.716,d*.027,UP*.091,s*.205,Color("e2d7b6") if i>0 else Color("9b3024"))
+			slab(p+d*i*2.044+s*j*.765+UP*.716,d*.028,UP*.091,s*.039,Color("d68c40"))
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
 	col.shape.size=Vector3(1.75,1.4,4.14)

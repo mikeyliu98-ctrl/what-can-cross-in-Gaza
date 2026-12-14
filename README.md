@@ -1,5 +1,9 @@
 # What Can Cross?
 
+**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · For Intel and Apple Silicon. Choose the **Download the game for Mac** link at the top of the release.
+
+![Exploring the Old City at sunset in free roam](docs/old-city.png)
+
 **One truck, three requests** is an offline, single-player 3D logistics game. Choose a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. This schematic route is not real-world guidance.
 
 Independent educational game inspired by public reporting. It is not affiliated with or endorsed by WFP or the United Nations.
@@ -10,7 +14,24 @@ Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **E
 
 Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Both modes use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
 
-**Explore Gaza City** opens a separate free-roam mode. Choose a journal stop with the mouse or arrow keys, or click anywhere on the atlas to mark a nearby street. Press Enter to travel there or M to walk from your current position. The amber compass point shows the bearing. WASD moves, Shift runs and the mouse or arrows turn the camera. F calls the truck on a sufficiently wide street, enters a parked truck or exits when stopped. Brake with Space. E reads a nearby journal entry or shows a resident’s words as text. Journal discoveries persist locally. M or Esc opens the atlas. Press Q there to return to the title.
+**Explore Gaza City** opens an atlas. Choose a journal stop with the mouse or arrow keys, or click a street to set a waypoint. Press Enter to travel there. Press M to keep your current position and walk toward the amber marker. Distances are straight-line estimates. The north-up minimap shows nearby streets, your heading and your parked truck.
+
+| Free-roam controls | Action |
+| --- | --- |
+| WASD, Shift, mouse or arrows | Walk, run, look around |
+| M or Esc | Open or close the atlas |
+| Wheel, pinch or + / − | Zoom the atlas, up to 6×. Drag to pan and press 0 to reset |
+| N or J on the atlas | Select the next unread stop or reread a selected discovery |
+| E | Read a journal entry or talk to a nearby resident. Press E again to continue or Esc to leave |
+| F | Call the truck on a wide street, get in, or exit when stopped |
+| W/S, A/D, Space | Drive or reverse, steer and brake |
+| L | Switch between morning, midday and sunset |
+| H | Hide or restore the display for a clear view |
+| Q on the atlas | Return to the title |
+
+The game saves discoveries, your last position, selected waypoint and lighting on this device. It saves when you open the atlas, leave exploration and every 30 seconds during free roam. Returning players resume on foot. Press M from the atlas to continue your last walk, or choose another place and press Enter. Older journals retain discoveries.
+
+![An illustrated memory from the harbour](docs/journal.png)
 
 The free-roam map uses a January 2023 historical street network, building footprints and coastline. It covers the urban area within an approximate play boundary. Buildings are exterior shells. Street details are generated, some passages may be blocked, and fast travel can reposition you. The story is separate and uses a fictional delivery corridor. Press V in story mode to swap between the shoulder and overhead views. See [map source and coverage](data/README.md) and [art credits](textures/CREDITS.md).
 
@@ -25,7 +46,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.2-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -67,10 +88,11 @@ Run after import. A failing assertion gives a nonzero exit status.
 godot --headless --script tests/branches.gd
 godot --headless --fixed-fps 60 --script tests/cargo.gd
 godot --headless --fixed-fps 10 --script tests/route.gd
+godot --headless --fixed-fps 60 --script tests/explore.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
 
-The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
+The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
 
 ## Reproducible shifts
 
