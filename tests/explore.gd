@@ -147,6 +147,20 @@ func run():
 	press(KEY_L)
 	check(city.daylight == 2, "Cycle light to sunset")
 	var here = city.point(city.player.position)
+	var places_layer=null
+	for child in city.ui.get_children():
+		if child.get_script()==preload("res://places_ui.gd"): places_layer=child
+	check(places_layer!=null and places_layer.marks.size()==25, "Atlas lists 25 more places across the city")
+	var reachable=0
+	for i in places_layer.marks.size():
+		if city.allowed(places_layer.entrance(i)): reachable+=1
+	check(reachable>=20, "Most place entrances sit on open ground")
+	var kept_pin=city.pin
+	var kept_destination=city.destination
+	places_layer.choose(11)
+	check(city.pin.distance_to(places_layer.entrance(11))<60, "Choosing a place sets the destination at its door")
+	city.pin=kept_pin
+	city.destination=kept_destination
 	city.wind.stop()
 	city.queue_free()
 	await process_frame

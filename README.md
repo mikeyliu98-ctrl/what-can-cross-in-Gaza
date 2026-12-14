@@ -39,6 +39,7 @@ Select **Choose character** to cycle between Mariam (woman), Yousef (man) and No
 | WASD, Shift, mouse or arrows | Walk, run, look around |
 | M or Esc outside | Open or close the atlas |
 | Tab on the atlas | Switch between the journal and the six landmarks |
+| K on the atlas | Cycle through 25 more real places across the city, or click a gold marker |
 | B on foot | Visit the room at a marked door or leave the room |
 | V on foot | Switch between shoulder view and first person |
 | Mouse wheel on foot | Adjust the shoulder camera distance |
