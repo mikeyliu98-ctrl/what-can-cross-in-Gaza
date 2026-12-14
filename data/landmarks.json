@@ -1,0 +1,8 @@
+[
+  {"id":"omari","name":"Great Omari Mosque","arabic":"الجامع العمري الكبير","detail":"Marble portal, vaulted aisles and octagonal minaret","x":420,"z":649,"yaw":-127,"width":26,"depth":46,"approach":8,"tile":"2_4"},
+  {"id":"church","name":"Church of Saint Porphyrius","arabic":"كنيسة القديس برفيريوس","detail":"Twin arches, a single nave and a half-domed apse","x":176.4,"z":703.4,"yaw":-126,"width":9,"depth":25,"approach":7,"tile":"1_4","replace":19},
+  {"id":"palace","name":"Qasr al-Basha","arabic":"قصر الباشا","detail":"A two-storey palace and a gallery of ceramics","x":595,"z":607,"yaw":-127,"width":14,"depth":12,"approach":9,"tile":"3_3","replace":41},
+  {"id":"bath","name":"Hammam al-Sammara","arabic":"حمام السمرة","detail":"A sunken bath lit through a pierced dome","x":360,"z":712,"yaw":-139,"width":19,"depth":17,"approach":5,"tile":"2_4","replace":32},
+  {"id":"market","name":"Qissariya Gold Market","arabic":"سوق القيسارية","detail":"A vaulted lane lined with jewellers’ counters","x":407,"z":669,"yaw":-127,"width":7.8,"depth":42,"approach":5,"tile":"2_4"},
+  {"id":"hashim","name":"Sayed al-Hashim Mosque","arabic":"مسجد السيد هاشم","detail":"A courtyard framed by domes and stone arcades","x":321,"z":223,"yaw":46,"width":34,"depth":34,"approach":7,"tile":"2_1"}
+]

@@ -24,3 +24,5 @@ Press Y in free roam to show wartime damage. `damage.json` links buildings and s
 - [UNOSAT and UN-Habitat Gaza Strip Road Network Comprehensive Damage Assessment, 29 May 2024](https://data.humdata.org/dataset/unosat-gaza-strip-road-network-comprehensive-damage-assessment). A street segment takes the class of the nearest assessed road within 6 m. That class sets craters, broken paving and rubble.
 
 Debris shapes, craters, tree damage and burnt vehicles are generated. Buildings with no matching damage site stand intact. The assessments come from satellite imagery and do not record every building or interior. `damage.json` is a derived database shared under CC BY-SA 4.0. To rebuild it, run `python3 tools/damage.py SITES.gdb ROADS.gdb` with pyogrio, shapely 2.x and pyproj.
+
+See [Old City architecture](ARCHITECTURE.md) for the landmark sources, the neighbourhood mosque lookup, accessible interiors and the limits of these historical interpretations.

@@ -1,7 +1,17 @@
 extends Node3D
 const Block=preload("res://block.gd")
+const Landmark=preload("res://landmark.gd")
 const CELL=160
+var sites=Landmark.sites
+var site_index=-1
+var doorway=[]
+var room
+var camera_distance=2.56
+var first_person=false
+const Interior=preload("res://interior.gd")
+const DOOR_LABEL={"lobby":"Residential entrance","shop":"Neighbourhood shop","hall":"Prayer hall"}
 const UP=Vector3.UP
+var lighting=preload("res://illumination.gd").new()
 var world=preload("res://yard.gd").new()
 var people=[]
 var social_cell=Vector2i.MAX
@@ -105,6 +115,7 @@ func _ready():
 		pins.append(Vector2(item[1],item[2]))
 	add_child(world)
 	world.lighting(true)
+	world.add_child(lighting)
 	var saved_light=progress.get_value("exploration","lighting",0)
 	if saved_light is int and saved_light>=0 and saved_light<LIGHTS.size():
 		daylight=saved_light
@@ -123,12 +134,14 @@ func _ready():
 	asphalt.shader=preload("res://asphalt.gdshader")
 	asphalt.set_shader_parameter("asphalt",preload("res://textures/worn_asphalt.jpg"))
 	asphalt.set_shader_parameter("sand",preload("res://textures/sandy_gravel.jpg"))
-	var plain=StandardMaterial3D.new()
-	plain.cull_mode=BaseMaterial3D.CULL_DISABLED
-	plain.vertex_color_use_as_albedo=true
+	var plain=ShaderMaterial.new()
+	plain.shader=preload("res://street_detail.gdshader")
+	plain.set_shader_parameter("plaster",preload("res://textures/worn_cracked_plaster.jpg"))
+	plain.set_shader_parameter("patina",preload("res://textures/worn_mossy_plasterwall.jpg"))
 	materials=[walls,asphalt,plain]
 	add_child(player)
 	player.collision_mask=5
+	lighting.contact(player,1.26,.94,.068)
 	for n in 6:
 		var resident=world.person(Vector3.ZERO,n,[1,1,0,1,0,0][n],[0,2,1,0,2,1][n],n==0)
 		resident.visible=false
@@ -136,6 +149,7 @@ func _ready():
 		people.append(resident)
 	truck=world.truck()
 	truck.collision_mask=5
+	lighting.contact(truck,3.8,8.2,.073)
 	truck.position=Vector3(0,-100,0)
 	truck.visible=false
 	camera.fov=58
@@ -176,6 +190,10 @@ func _ready():
 			destination=-1
 			pin=custom
 			marker.position=pos(pin)
+			for i in sites.size():
+				if pin.is_equal_approx(Landmark.approach(sites[i],sites[i].approach)):
+					select_site(i)
+					break
 		else:
 			select(nearest)
 	mode="map"
@@ -248,6 +266,28 @@ func ocean():
 	mesh.material_override=ShaderMaterial.new()
 	mesh.material_override.shader=preload("res://sea.gdshader")
 	world.add_child(mesh)
+	# Follow the measured coast, excluding the added offshore closing point.
+	var shore=SurfaceTool.new()
+	shore.begin(Mesh.PRIMITIVE_TRIANGLES)
+	shore.set_normal(UP)
+	var edge=[]
+	for i in water.size()-1:
+		var tangent=water[mini(i+1,water.size()-2)]-water[maxi(i-1,0)]
+		var inland=Vector2(tangent.y,-tangent.x).normalized()
+		var ends=[pos(water[i]-inland*3.,.073),pos(water[i]+inland*3.8,.073)]
+		if i>0:
+			for corner in [0,1,2,2,1,3]:
+				var side=corner%2
+				shore.set_uv(Vector2(0,-3. if side==0 else 3.8))
+				shore.add_vertex(edge[side] if corner<2 else ends[side])
+		edge=ends
+	var foam=MeshInstance3D.new()
+	foam.mesh=shore.commit()
+	foam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foam.material_override=ShaderMaterial.new()
+	foam.material_override.shader=preload("res://surf.gdshader")
+	foam.material_override.set_shader_parameter("sand",preload("res://textures/sandy_gravel.jpg"))
+	world.add_child(foam)
 
 func read_tile(key):
 	return JSON.parse_string(db.read_file(key).get_string_from_utf8())
@@ -291,6 +331,7 @@ func stream(p,immediate=false):
 				continue
 			pending_data=read_tile(key)
 			pending=Block.new()
+			pending.tile_key=key
 			pending.prepare(trees,distant)
 		if not pending.build_slice(pending_data,materials,scenery.get(key,EMPTY_SCENERY),deadline):
 			return
@@ -303,7 +344,14 @@ func stream(p,immediate=false):
 		queue.pop_back()
 		if not immediate: return
 
+func select_site(index):
+	site_index=index
+	destination=-1
+	pin=Landmark.approach(sites[index],sites[index].approach)
+	marker.position=pos(pin)
+
 func select(index):
+	site_index=-1
 	destination=index
 	pin=pins[index]
 	marker.position=pos(pin)
@@ -316,6 +364,7 @@ func next_unread():
 			return
 
 func set_pin(at):
+	site_index=-1
 	var best=INF
 	for route in roads:
 		if route[0]<3: continue
@@ -337,6 +386,8 @@ func update_nearest(here):
 		if here.distance_squared_to(pins[i])<here.distance_squared_to(pins[nearest]): nearest=i
 
 func travel():
+	doorway=[]
+	camera_distance=2.56
 	mounted=false
 	velocity=0
 	player.visible=true
@@ -363,8 +414,41 @@ func travel():
 		if d<best:
 			best=d
 			heading=atan2(a.x-b.x,a.y-b.y)
+	if site_index>=0:
+		heading=deg_to_rad(sites[site_index].yaw)
+		look=.29 if sites[site_index].id in ["omari","church","hashim"] else .16
+		camera_distance=4.2
 	player.rotation.y=heading
+	clear_landmark_spawn()
 	close_map()
+
+# Old saves and the damage layer may place the visitor in an area occupied
+# by a historical wall. Preserve the journal and goal, and use the porch.
+func clear_landmark_spawn():
+	if world.wartime: return
+	var visitor=truck if mounted else player
+	var margin=Vector2(1.37,3.54) if mounted else Vector2(.31,.31)
+	for tile in live.values():
+		if tile.distant: continue
+		for model in tile.get_children():
+			if not model is Landmark: continue
+			var local=point(model.to_local(visitor.position))
+			for shape in model.get_children():
+				if not shape is CollisionShape3D: continue
+				var distance=(local-point(shape.position)).abs()
+				var half_size=point(shape.shape.size)*.5+margin
+				if distance.x>=half_size.x or distance.y>=half_size.y: continue
+				var site=model.site
+				player.position=pos(Landmark.approach(site,site.approach),.08)
+				player.velocity=Vector3.ZERO
+				if mounted:
+					mounted=false
+					truck.visible=false
+					truck.position=Vector3(0,-100,0)
+					player.collision_layer=4
+					player.visible=true
+					velocity=0.
+				return
 
 func open_note(index,from_map=false):
 	if index<0 or index>=pins.size(): return
@@ -501,7 +585,106 @@ func advance_talk():
 	if line>=conversation.size(): close_map()
 	else: speak_line()
 
+func door_label(key):
+	if DOOR_LABEL.has(key): return DOOR_LABEL[key]
+	for data in sites:
+		if data.id==key: return data.name
+	return ""
+
+func nearby_door():
+	doorway=[]
+	if world.wartime or mounted: return
+	var here=point(player.position)
+	var sector=Vector2i((here/8.).floor())
+	var best=INF
+	for k in live:
+		if live[k].distant: continue
+		var grid=live[k].doors
+		for x in range(sector.x-2,sector.x+3):
+			for z in range(sector.y-2,sector.y+3):
+				var bin_key=Vector2i(x,z)
+				if not grid.has(bin_key): continue
+				for door in grid[bin_key]:
+					var normal=point(door[1])
+					var delta=here-point(door[0])
+					var regular=DOOR_LABEL.has(door[2])
+					var dist=delta.length()
+					if dist>(2.65 if regular else 10.) or delta.dot(normal)<-.12: continue
+					if absf(delta.cross(normal))>(1.64 if regular else 4.7): continue
+					var score=dist+(10. if regular else 0.)
+					if score>=best: continue
+					var target=door[0]+UP*1.35+door[1]*.19
+					var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.35,target,1)
+					if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+					doorway=door
+					best=score
+
+func enter_room():
+	if mounted or world.wartime or mode!="": return
+	nearby_door()
+	if doorway.is_empty():
+		caution("Walk up to a door to enter.")
+		return
+	save_place()
+	room=Interior.new()
+	room.position=Vector3(0,-80,0)
+	room.build(doorway[2],door_label(doorway[2]),doorway[3],daylight,world.sky_environment)
+	add_child(room)
+	world.hide()
+	mode="inside"
+	wind.volume_db=-37.
+	camera.environment=room.env
+	camera.fov=74
+	camera.far=54
+	room.walk(self,0.)
+	ui.queue_redraw()
+
+func across_market():
+	return room and room.kind=="market" and room.eye.z< -room.depth*.5+3.
+
+func leave_room(crossing=false):
+	if not room: return
+	if crossing and across_market():
+		for site in sites:
+			if site.id!="market": continue
+			var n=-doorway[1]
+			var exit_point=Vector3(site.x,0,site.z)+n*(site.depth*.5+1.85)
+			if clear_at(exit_point,.39,.39,0.,true):
+				player.position=exit_point
+				heading=atan2(-n.x,-n.z)
+				player.rotation.y=heading
+				look=-.09
+				doorway=[]
+			break
+	room.queue_free()
+	room=null
+	world.show()
+	lighting.previous=-1
+	camera.environment=null
+	camera.fov=58
+	camera.far=510
+	wind.volume_db=-21.
+	alert_time=0.
+	close_map()
+
 func _input(e):
+	if mode=="inside":
+		if e is InputEventMouseMotion:
+			room.turn(-e.relative.x*.0032,-e.relative.y*.0028)
+		if e is InputEventKey and e.pressed and not e.echo:
+			match e.physical_keycode:
+				KEY_B: leave_room(true)
+				KEY_ESCAPE: leave_room()
+				KEY_H:
+					show_hud=not show_hud
+					ui.queue_redraw()
+				KEY_M:
+					leave_room()
+					atlas()
+		return
+	if mode=="" and e is InputEventMouseButton and e.pressed and not mounted:
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP: camera_distance=maxf(1.82,camera_distance-.52)
+		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN: camera_distance=minf(5.4,camera_distance+.52)
 	if mode=="talk":
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			advance_talk()
@@ -522,16 +705,27 @@ func _input(e):
 		return
 	if e is InputEventMouseMotion and mode=="":
 		heading-=e.relative.x*.0032
-		look=clampf(look-e.relative.y*.0028,-.81,.44)
+		look=clampf(look-e.relative.y*.0028,-.81,1.18)
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	var k=e.physical_keycode
 	if k==KEY_L and mode in ["","map"]:
 		cycle_light()
 		return
 	if mode=="map":
+		if k==KEY_TAB:
+			ui.toggle_sites()
+			return
+		if ui.landmarks and k in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN]:
+			var step=1 if k in [KEY_DOWN,KEY_RIGHT] else -1
+			select_site(posmod(site_index+step,sites.size()))
+			ui.reveal(pin)
+			ui.queue_redraw()
+			return
 		match k:
 			KEY_ENTER,KEY_KP_ENTER: travel()
-			KEY_N: next_unread()
+			KEY_N:
+				if ui.landmarks: ui.toggle_sites()
+				next_unread()
 			KEY_J: open_note(destination,true)
 			KEY_EQUAL,KEY_PLUS,KEY_KP_ADD: ui.zoom_at(ui.bounds.get_center(),1.5)
 			KEY_MINUS,KEY_KP_SUBTRACT: ui.zoom_at(ui.bounds.get_center(),1.0/1.5)
@@ -548,6 +742,9 @@ func _input(e):
 		match k:
 			KEY_M,KEY_ESCAPE: atlas()
 			KEY_F: toggle_truck()
+			KEY_V:
+				if not mounted: first_person=not first_person
+			KEY_B: enter_room()
 			KEY_H: show_hud=not show_hud
 			KEY_E:
 				if not mounted and speaking_to>=0:
@@ -557,6 +754,11 @@ func _input(e):
 
 func _physics_process(dt):
 	if ui.city==null: return
+	if room:
+		var previous_exit=across_market()
+		room.walk(self,dt)
+		if across_market()!=previous_exit: ui.queue_redraw()
+		return
 	time+=dt
 	alert_time-=dt
 	marker.position.y=sin(time*2.3)*.14
@@ -572,6 +774,7 @@ func _physics_process(dt):
 	elif engine.playing:
 		engine.stop()
 	stream(point(previous))
+	lighting.update(self,previous,dt)
 	if social_cell!=cell:
 		place_people()
 	if mode=="talk":
@@ -591,7 +794,7 @@ func _physics_process(dt):
 		autosave_in-=dt
 		if autosave_in<=0: save_place()
 		heading+=axis(KEY_LEFT,KEY_RIGHT)*dt*1.95
-		look=clampf(look+axis(KEY_UP,KEY_DOWN)*dt,-.81,.44)
+		look=clampf(look+axis(KEY_UP,KEY_DOWN)*dt,-.81,1.18)
 		if mounted:
 			var gas=axis(KEY_W,KEY_S)
 			var brake=Input.is_physical_key_pressed(KEY_SPACE)
@@ -631,15 +834,21 @@ func _physics_process(dt):
 			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 				speaking_to=n
 				closest=distance
+	if mode=="": nearby_door()
 	marker.visible=show_hud and here.distance_to(pin)>6 and here.distance_to(pin)<110
 	update_nearest(here)
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
-	var eye=pivot+basis_view.z*(8.6 if mounted else 2.56)+basis_view.x*(0 if mounted else .62)+UP*(2.1 if mounted else .26)
+	var eye=pivot+basis_view.z*(8.6 if mounted else camera_distance)+basis_view.x*(0 if mounted else .62)+UP*(2.1 if mounted else .26)
+	if not mounted: eye.y=maxf(.53,eye.y)
 	if mode=="talk":
 		eye=pivot+basis_view.z*.93+basis_view.x*.43+UP*.11
+	var street_view=first_person and not mounted and mode!="talk"
+	player.visible=not mounted and not street_view
+	if street_view: eye=pivot+UP*.11
+	camera.fov=73 if street_view else 58
 	var query=PhysicsRayQueryParameters3D.create(pivot,eye,1,[truck.get_rid()] if mounted else [])
-	var hit=get_world_3d().direct_space_state.intersect_ray(query)
+	var hit={} if street_view else get_world_3d().direct_space_state.intersect_ray(query)
 	camera.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
 	if mode=="talk":
 		basis_view=Basis.looking_at(people[speaker].position+UP*1.31-camera.position,UP)

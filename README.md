@@ -2,13 +2,23 @@
 
 **[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · For Intel and Apple Silicon. Choose the **Download the game for Mac** link at the top of the release.
 
-![Exploring the Old City at sunset in free roam](docs/old-city.png)
+![Approaching the Great Omari Mosque at sunset in the historical game world](docs/omari-entrance.png)
 
 **One truck, three requests** is an offline, single-player 3D logistics game. Choose a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. This schematic route is not real-world guidance.
 
 Independent educational game inspired by public reporting. It is not affiliated with or endorsed by WFP or the United Nations.
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
+
+## Visit the Old City
+
+In **Explore Gaza City**, click **Landmarks** or press **Tab** on the atlas. Pick a place, press **Enter** to travel and press **B** at the entrance. Walk with **WASD** and look with the mouse or arrow keys. Press **B** or **Esc** to step back outside. In the covered market, walk the length of the lane and press **B** at the opposite gate to leave through it.
+
+The six visits include the Great Omari Mosque, Church of Saint Porphyrius, Qasr al-Basha, Hammam al-Sammara, Qissariya Gold Market and Sayed al-Hashim Mosque. Press **Y** to return to January 2023 if the wartime layer is active. The interiors are original historical interpretations. [Read about the sources and limits](data/ARCHITECTURE.md).
+
+| Qissariya Gold Market | Sayed al-Hashim courtyard |
+| --- | --- |
+| ![Covered market with jewellers’ counters](docs/qissariya.png) | ![Stone arcades surrounding the courtyard](docs/hashim-court.png) |
 
 ## Arabic conversations
 
@@ -27,8 +37,12 @@ Select **Choose character** to cycle between Mariam (woman), Yousef (man) and No
 | Free-roam controls | Action |
 | --- | --- |
 | WASD, Shift, mouse or arrows | Walk, run, look around |
-| M or Esc | Open or close the atlas |
-| Wheel, pinch or + / − | Zoom the atlas, up to 6×. Drag to pan and press 0 to reset |
+| M or Esc outside | Open or close the atlas |
+| Tab on the atlas | Switch between the journal and the six landmarks |
+| B on foot | Visit the room at a marked door or leave the room |
+| V on foot | Switch between shoulder view and first person |
+| Mouse wheel on foot | Adjust the shoulder camera distance |
+| Wheel, pinch or + / − | Zoom the atlas, up to 20×. Drag to pan and press 0 to reset |
 | N or J on the atlas | Select the next unread stop or reread a selected discovery |
 | E | Read a journal entry or talk to a nearby resident. Press E again to continue or Esc to leave |
 | F | Call the truck on a wide street, get in, or exit when stopped |
@@ -42,7 +56,7 @@ The game saves discoveries, your last position, selected waypoint and lighting o
 
 ![An illustrated memory from the harbour](docs/journal.png)
 
-The free-roam map uses a January 2023 historical street network, building footprints and coastline. It covers the urban area within an approximate play boundary. Buildings are exterior shells. Street details are generated, some passages may be blocked, and fast travel can reposition you. The story is separate and uses a fictional delivery corridor. Press V in story mode to swap between the shoulder and overhead views. See [map source and coverage](data/README.md) and [art credits](textures/CREDITS.md).
+The free-roam map uses a January 2023 historical street network, building footprints and coastline. It covers the urban area within an approximate play boundary. All 54,004 mapped outlines feed the city model. Many doors lead to a generated shop, lobby or prayer hall. Upper floors and some small or obstructed buildings remain inaccessible. A visit saves your place outside. Street details are generated and fast travel can reposition you. The story is separate and uses a fictional delivery corridor. Press V in story mode to swap between the shoulder and overhead views. See [map source and coverage](data/README.md) and [art credits](textures/CREDITS.md).
 
 ## Run
 
@@ -55,7 +69,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.3-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.4-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -99,10 +113,11 @@ godot --headless --script tests/branches.gd
 godot --headless --fixed-fps 60 --script tests/cargo.gd
 godot --headless --fixed-fps 10 --script tests/route.gd
 godot --headless --fixed-fps 60 --script tests/explore.gd
+godot --headless --fixed-fps 60 --script tests/architecture.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
 
-The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
+The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The architecture check walks to the six doors, verifies interiors, collisions, both market exits, lighting and saves, and checks switching between historical and wartime layers. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
 
 ## Reproducible shifts
 

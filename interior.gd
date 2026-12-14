@@ -1,0 +1,566 @@
+extends "res://architecture.gd"
+
+# A single room exists only during a visit. The outdoor player, physics,
+# streaming queue and saved coordinates stay at the entrance.
+const ROOMS={
+	"omari":[19.,32.,10.5],"church":[8.9,22.9,9.3],"palace":[12.,14.,6.5],
+	"bath":[12.,14.,8.5],"market":[7.4,36.,6.3],"hashim":[26.,26.,6.],
+	"lobby":[7.,8.,3.75],"shop":[8.,9.,3.75],"hall":[9.,12.,5.6]
+}
+const TEAL=Color("246059")
+const AZURE=Color("214163")
+const RED=Color("88392d")
+const IVORY=Color("f1e5cc")
+var kind
+var title
+var width
+var depth
+var height
+var blocked=[]
+var eye
+var yaw=0.
+var pitch=.08
+var clock=0.
+var env
+var reflected_view
+var mirror_camera
+const WATERLINE=.505
+var day
+var rng=RandomNumberGenerator.new()
+
+func build(key,label,seed_value,lighting,sky):
+	kind=key
+	title=label
+	rng.seed=seed_value
+	day=lighting
+	var size=ROOMS[key]
+	width=size[0]
+	depth=size[1]
+	height=size[2]
+	var court=kind=="hashim"
+	var modern=kind in ["shop","lobby","hall"]
+	eye=Vector3(1.84 if court else 0.,1.58,depth*.5-1.42)
+	env=sky.duplicate()
+	env.fog_density=.006 if kind=="bath" else .00145
+	env.fog_sky_affect=.07
+	env.fog_light_color=Color("e6c399") if day!=3 else Color("524335")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_energy=[.52,.62,.48,.32][day] if court else [.41,.44,.38,.28][day]
+	env.ambient_light_color=Color("f5e4ce") if not court else sky.ambient_light_color
+	env.adjustment_contrast=1.04
+	begin()
+	var wall=Color("ede0c6") if modern or key=="omari" else STONE
+	var stone=0 if modern or key=="omari" else BLOCK
+	box(-Y*.145,width+.55,.29,depth+.55,Color("d4c2aa"),TILE)
+	if not court:
+		box(Y*(height+.16),width+.6,.3,depth+.6,wall,stone)
+	for i in [-1,1]:
+		var longwall=X*i*(width*.5+.15)
+		var shortwall=Z*i*(depth*.5+.15)
+		box(longwall+Y*height*.5,.3,height,depth,wall,stone)
+		box(shortwall+Y*height*.5,width+.6,height,.3,wall,stone)
+		for y in [.11,1.18,height-.36]:
+			box(longwall+Y*y,.46,.13,depth,SHALE if y<.5 else TRIM)
+			box(shortwall+Y*y,width,.13,.46,SHALE if y<.5 else TRIM)
+		if kind not in ["market","bath","hashim"]:
+			var n=maxi(2,roundi(depth/5.))
+			for j in n:
+				var p=longwall-X*i*.15+Z*depth*((j+.5)/n-.5)
+				window(p+Y*minf(height*.53,4.4),1.18,1.54,Z*i,not modern,true)
+	portal(Z*depth*.5,1.04,2.1,false,-X)
+	match key:
+		"omari","hall": prayer_hall()
+		"church": church()
+		"palace": gallery()
+		"bath": bath()
+		"market": market()
+		"hashim": courtyard()
+		"shop": shop()
+		"lobby": lobby()
+	var architecture=bake()
+	architecture.material_override=finish.duplicate()
+	architecture.material_override.set_shader_parameter("room_size",Vector3(width,height,depth))
+	light_room(modern,court)
+	if key=="bath": build_reflection(architecture)
+	contact_shadows()
+	preload("res://illumination.gd").capture(self,Y*height*.43,Vector3(width+.6,height+1.,depth+.6),env,not court)
+
+func light_room(modern,court):
+	if court:
+		var sun=DirectionalLight3D.new()
+		sun.rotation_degrees=[Vector3(-36,110,0),Vector3(-67,5,0),Vector3(-18,-92,0),Vector3(-42,160,0)][day]
+		sun.light_energy=[.95,1.12,.8,.21][day]
+		sun.light_color=[Color("ffdda5"),Color("fff1dc"),Color("ffa268"),Color("b1cdf7")][day]
+		sun.shadow_enabled=true
+		sun.directional_shadow_max_distance=47.
+		add_child(sun)
+		return
+	var count=3 if depth>20 else 2
+	for j in count:
+		var p=Vector3(0,minf(height*.57,4.15),depth*((j+.5)/count-.5))
+		if modern: p.y=height-.76
+		var point=OmniLight3D.new()
+		point.position=p
+		point.omni_range=minf(15.,maxf(6.6,width*.84+depth*.16))
+		point.omni_attenuation=1.36
+		point.light_color=Color("ffd19b") if kind!="bath" else Color("fbdcbc")
+		point.light_energy=(.86 if modern else 1.05)*(.95 if day!=3 else 1.22)
+		point.light_specular=.48
+		point.shadow_enabled=(j==count/2)
+		point.shadow_bias=.046
+		add_child(point)
+	# Cool daylight crossing the warm light of the suspended lamps.
+	if day==3: return
+	for j in count:
+		var spot=SpotLight3D.new()
+		var z=depth*((j+.5)/count-.5)
+		var above=kind in ["bath","market"]
+		spot.position=Vector3(.32 if above else -width*.46,height*.76 if above else height*.62,z)
+		spot.rotation_degrees=Vector3(-78 if above else -34,-78,0)
+		spot.spot_angle=29 if above else 32
+		spot.spot_range=height+width*.73
+		spot.spot_attenuation=1.12
+		spot.light_color=[Color("fff2d6"),Color("d7eaff"),Color("ffb176")][day]
+		spot.light_energy=2.1 if not modern else 1.6
+		spot.shadow_enabled=(j==0)
+		add_child(spot)
+
+func obstacle(p,w,d):
+	blocked.append(Rect2(p.x-w*.5,p.z-d*.5,w,d).grow(.31))
+
+func walkable(p):
+	if absf(p.x)>width*.5-.51 or absf(p.z)>depth*.5-.56: return false
+	for rect in blocked:
+		if rect.has_point(Vector2(p.x,p.z)): return false
+	return true
+
+func turn(dx,dy):
+	yaw+=dx
+	pitch=clampf(pitch+dy,-1.34,1.44)
+
+func walk(city,dt):
+	turn(city.axis(KEY_LEFT,KEY_RIGHT)*dt*1.95,city.axis(KEY_UP,KEY_DOWN)*dt*1.36)
+	var movement=Vector3(city.axis(KEY_D,KEY_A),0,city.axis(KEY_S,KEY_W)).normalized().rotated(Y,yaw)
+	var step=movement*dt*(3.92 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.25)
+	var start=eye
+	if walkable(eye+X*step.x): eye.x+=step.x
+	if walkable(eye+Z*step.z): eye.z+=step.z
+	if eye!=start:
+		clock+=eye.distance_to(start)
+		if clock>1.04:
+			clock=0.
+			city.foot.pitch_scale=randf_range(.85,1.03)
+			city.foot.play()
+	city.camera.position=position+eye
+	city.camera.basis=Basis(Y,yaw)*Basis(X,pitch)
+	if mirror_camera:
+		var reflect_y=Basis(X,-Y,Z)
+		var orientation=reflect_y*city.camera.basis*reflect_y
+		var reflected=Transform3D(orientation,reflect_y*eye+Y*(2.*WATERLINE))
+		if not reflected.is_equal_approx(mirror_camera.transform):
+			mirror_camera.transform=reflected
+			reflected_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func pier(p,h,r=.34):
+	column(p,h,r,IVORY)
+	obstacle(p,r*2.7,r*2.7)
+
+# Intersect two barrel vaults. Their seam follows the diagonals of each bay.
+func vault_point(p,span,length_z,rise,x,z):
+	var t=minf(absf(x),absf(z))
+	return p+Vector3(x*span*.5,rise*sqrt(maxf(0,1.-t*t)),z*length_z*.5)
+
+func vault(p,span,length_z,rise,tint):
+	for x in range(-6,6):
+		for z in range(-6,6):
+			var a=vault_point(p,span,length_z,rise,x/6.,z/6.)
+			var b=vault_point(p,span,length_z,rise,(x+1)/6.,z/6.)
+			var c=vault_point(p,span,length_z,rise,(x+1)/6.,(z+1)/6.)
+			var d=vault_point(p,span,length_z,rise,x/6.,(z+1)/6.)
+			face(a,d,c,b,tint)
+	for i in [-1,1]:
+		for j in [-1,1]:
+			var last=p+Y*rise
+			for n in range(1,11):
+				var t=sin(n*PI/20)
+				var q=vault_point(p,span,length_z,rise,i*t,j*t)
+				beam(last,q,.124,TRIM)
+				last=q
+
+func chandelier(p,drop,r):
+	var hub=p-Y*drop
+	beam(p,hub,.047,GOLD,BRASS)
+	drum(hub-Y*.26,.27,.39,GOLD,BRASS,12,.14)
+	for i in 12:
+		var a=hub+Z.rotated(Y,i*PI/6.)*r
+		var b=hub+Z.rotated(Y,(i+1)*PI/6.)*r
+		beam(a,b,.088,GOLD,BRASS)
+		if i%3==0:
+			beam(a,hub,.052,GOLD,BRASS)
+			beam(a,hub+Y*1.48,.022,GOLD,BRASS)
+		drum(a,.073,.22,Color("ffde9f"),LIGHT,8,.12)
+		drum(a-Y*.12,.063,.12,GOLD,BRASS,8,.136)
+		drum(a-Y*.28,.04,.16,IVORY,MARBLE,6,.062)
+
+func prayer_hall():
+	var grand=kind=="omari"
+	var count=5 if grand else 2
+	var carpet=Color("883e33") if grand else TEAL
+	box(Y*.022,width-.75,.044,depth-.8,carpet,CARPET)
+	for s in [-1,1]:
+		box(X*s*(width*.5-.56)+Y*.052,.33,.02,depth-.87,TEAL,INLAY)
+		box(Z*s*(depth*.5-.62)+Y*.052,width-1.12,.02,.36,TEAL,INLAY)
+	var span=depth/count
+	if grand:
+		for j in range(count+1):
+			var p=Z*(j*span-depth*.5)
+			for s in [-1,1]:
+				var foot=p+X*3.35*s
+				pier(foot,5.08,.51)
+				for k in [-1,1]: column(foot+X*.56*k,5.04,.205)
+				if j<count:
+					arch(foot+Z*span*.5+Y*5.08+X*s*.29,2.84,3.54,.48,.63,IVORY,-Z*s)
+					vault(foot+Z*span*.5+X*3.07*s+Y*5.08,6.14,span,3.53,TRIM)
+			arch(p+Y*5.08+Z*.26,3.04,4.45,.46,.51,IVORY)
+			if j<count:
+				vault(p+Z*span*.5+Y*5.08,6.7,span,4.48,IVORY)
+				chandelier(p+Z*span*.5+Y*9.52,4.73,1.29)
+	else:
+		for i in [-1,1]: chandelier(Y*height+Z*i*2.7,2.24,1.04)
+	var q=-Z*depth*.5
+	box(q+Y*2.32+Z*.1,4.45,4.7,.24,TEAL,INLAY)
+	box(q+Y*1.39+Z*.26,2.26,2.82,.16,SHALE,BLOCK)
+	arch(q+Y*2.77+Z*.45,1.15,1.29,.29,.26,TRIM,X,SHALE,true)
+	for j in [-1,1]: column(q+X*1.34*j+Z*.45,2.77,.17)
+	for j in 6:
+		var h=.23*(j+1)
+		box(q+Vector3(3.21,h*.5,2.6-j*.37),1.21,h,.38,WOOD,TIMBER)
+	for s in [-1,1]:
+		beam(q+Vector3(3.21+.53*s,.95,2.72),q+Vector3(3.21+.53*s,2.26,.66),.09,WOOD,TIMBER)
+	obstacle(q,4.43,1.19)
+	obstacle(q+Vector3(3.21,0,1.55),1.33,2.55)
+
+func church():
+	var apse=Vector3(0,0,-depth*.5+3.)
+	# Curved sanctuary and a half dome behind the carved timber screen.
+	for i in 16:
+		var a=-Z.rotated(Y,(i-8)*PI/16.)
+		var b=-Z.rotated(Y,(i-7)*PI/16.)
+		face(apse+a*3.,apse+a*3.+Y*5.,apse+b*3.+Y*5.,apse+b*3.,TRIM,BLOCK)
+		for j in 8:
+			var lat=j*PI/16.
+			var lat2=(j+1)*PI/16.
+			var p=apse+Y*(5.+3.*sin(lat))
+			var q=apse+Y*(5.+3.*sin(lat2))
+			face(p+a*3.*cos(lat),q+a*3.*cos(lat2),q+b*3.*cos(lat2),p+b*3.*cos(lat),AZURE,INLAY)
+	for j in 3:
+		var p=apse+Z*(j*9.+1.)
+		arch(p+Y*4.27+Z*.19,4.08,4.28,.35,.46,TRIM,X,null,false,0,.14)
+		for i in [-1,1]:
+			pier(p+X*4.11*i,4.27,.33)
+		if j<2:
+			vault(p+Z*4.5+Y*4.27,8.9,9.,4.28,AZURE)
+			chandelier(p+Z*4.5+Y*8.46,4.32,1.36)
+	var screen=apse+Z*.86
+	box(screen+Y*2.,8.74,4.,.23,WOOD,TIMBER)
+	for j in range(-3,4):
+		var p=screen+X*1.18*j+Z*.18
+		box(p+Y*1.95,.99,3.41,.13,GOLD,INLAY)
+		box(p+Y*1.77,.82,2.95,.16,RED if j==0 else AZURE,INLAY)
+		arch(p+Y*3.1+Z*.16,.41,.54,.11,.11,GOLD,X,WOOD,false,BRASS)
+		for i in [-1,1]: column(p+X*.51*i+Z*.12,3.06,.062,GOLD)
+	box(screen+Y*4.05,8.76,.29,.52,GOLD,BRASS)
+	box(screen+Y*4.98,.17,1.77,.16,GOLD,BRASS)
+	box(screen+Y*5.21,1.2,.17,.16,GOLD,BRASS)
+	obstacle(screen-Z*2.,width,4.82)
+	box(Y*.022+Z*1.74,2.28,.045,18.3,RED,CARPET)
+	for i in [-1,1]:
+		for j in 7:
+			var p=Vector3(i*2.79,0,j*1.92-3.74)
+			box(p+Y*.49,2.24,.12,.48,WOOD,TIMBER)
+			box(p+Y*.8+Z*.24,2.24,.57,.11,WOOD,TIMBER)
+			for s in [-1,1]: box(p+Y*.28+X*.96*s,.14,.56,.45,WOOD,TIMBER)
+			obstacle(p,2.28,.62)
+
+func vessel(p,r,h,color):
+	var prev=0.
+	var rad=r*.63
+	for pair in [[.08,.67],[.35,1.],[.63,.93],[.8,.51],[.92,.47],[1.,.55]]:
+		drum(p+Y*prev,rad,h*pair[0]-prev,color,0,14,r*pair[1])
+		prev=h*pair[0]
+		rad=r*pair[1]
+	drum(p+Y*h,r*.395,.006,DARK,0,14)
+	drum(p+Y*h*.57,r*.963,h*.05,SHALE,0,14,r*.956,false)
+
+func gallery():
+	var accent=Color("ad6443")
+	for i in [-1,1]:
+		var aisle=X*i*3.
+		for j in [-1,1]:
+			var p=aisle+Z*j*3.5
+			vault(p+Y*3.37,6.,7.,2.95,STONE)
+			lamp(p+Y*6.28,3.05)
+			var plinth=p+X*i*.4
+			box(plinth+Y*.48,2.1,.96,1.62,WOOD,TIMBER)
+			box(plinth+Y,2.24,.14,1.74,IVORY,MARBLE)
+			obstacle(plinth,2.34,1.83)
+			vessel(plinth+Y*1.07,.34,.92,accent if j==1 else Color("89583b"))
+			for k in [-1,1]:
+				vessel(plinth+Y*1.07+X*.66*k,.19,.42,TRIM if i==1 else TEAL)
+				box(plinth+Y*1.09+Z*.56*k,.41,.035,.23,TRIM)
+		pier(aisle*.65,3.58)
+		for j in [-1,1]:
+			arch(X*i*1.95+Z*j*3.46+Y*3.58,3.23,2.45,.31,.52,TRIM,-Z*i,null,true)
+	arch(Y*3.58+Z*.31,1.72,2.16,.33,.62,TRIM,X,null,true)
+	var end=-Z*(depth*.5-.4)
+	for j in 3:
+		var rack=end+Y*(.64+j*.95)
+		box(rack,8.5,.1,.76,WOOD,TIMBER)
+		for i in 9:
+			vessel(rack+X*(i-4)*.88+Y*.05,.16+rng.randf()*.12,.34+rng.randf()*.46,[TEAL,accent,IVORY][(i+j)%3])
+	obstacle(end,8.5,.94)
+	box(Y*.014,2.33,.03,depth-1.,RED,CARPET)
+
+func bath():
+	# Polygonal drum, concentric lights and a low octagonal basin.
+	var center=Y*4.38
+	drum(center,5.77,.46,TRIM,MARBLE,24,5.77,false)
+	dome(center+Y*.45,5.77,3.6,STONE,BLOCK,32)
+	for k in range(1,5):
+		var angle=k*.288
+		var radius=5.77*sin(angle)
+		for i in k*7:
+			var n=Z.rotated(Y,TAU*i/(k*7)+k*.2)
+			var p=center+n*radius+Y*(.45+3.6*cos(angle))
+			var up=(n*radius*.11+Y*cos(angle)).normalized()
+			var tangent=Y.cross(n)
+			var axis=tangent.cross(up)
+			solid(p-up*.11,tangent*.146,up*.036,axis*.146,SHALE)
+			solid(p-up*.16,tangent*.113,up*.025,axis*.113,IVORY,DAYLIGHT)
+	for i in [-1,1]:
+		for j in [-1,1]:
+			pier(Vector3(i*4.01,0,j*4.1),2.6,.33)
+		arch(Z*4.1*i+Y*2.6,3.82,1.85,.32,.4,TRIM,X*i,null,true,0,.03)
+		arch(X*4.01*i+Y*2.6,3.86,1.85,.32,.4,TRIM,-Z*i,null,true,0,.03)
+		for j in range(-2,3):
+			var p=X*i*5.45+Z*j*2.09
+			box(p+Y*.36,.98,.69,1.96,TRIM,MARBLE)
+			drum(p+Y*.71,.39,.18,IVORY,MARBLE,12,.46)
+			drum(p+Y*.89,.371,.008,TEAL,WATER,12)
+			beam(p+Vector3(i*.5,1.24,0),p+Y*1.24,.052,GOLD,BRASS)
+			beam(p+Y*1.24,p+Y*1.13,.052,GOLD,BRASS)
+		obstacle(X*i*5.45,1.03,10.48)
+		for j in [-1,1]:
+			lamp(X*i*3.4+Z*j*3.5+Y*4.56,1.57)
+	drum(Vector3.ZERO,2.71,.19,TRIM,MARBLE,8)
+	drum(Y*.19,2.46,.21,TEAL,INLAY,8)
+	drum(Y*.4,2.52,.092,IVORY,MARBLE,8)
+	obstacle(Vector3.ZERO,4.96,4.96)
+	for j in 3: box(-Z*6.54+Y*(.15+j*.29),10.,.28,1.43-j*.42,TRIM,MARBLE)
+	obstacle(-Z*6.54,10.,1.43)
+
+func jewellery(p,style,facing):
+	# Vary the displays between necklace busts, bracelet rolls and ring trays.
+	var velvet=Color("2d2429") if style%2 else Color("37403b")
+	if style==0:
+		box(p+Y*.046,.31,.09,.46,WOOD,TIMBER)
+		box(p+Y*.093,.28,.015,.43,velvet)
+		for j in 3:
+			for k in [-1,1]:
+				var ring=p+Vector3(.058*k,.104,(j-1)*.119)
+				drum(ring,.039,.028,GOLD,BRASS,8,.039,false)
+				drum(ring+X*.032,.017,.041,TRIM,BRASS,6)
+	elif style==1:
+		box(p+Y*.041,.31,.082,.39,velvet)
+		drum(p+Y*.08,.088,.32,velvet,0,10)
+		for j in 5:
+			drum(p+Y*(.109+j*.054),.1,.031 if j%2 else .018,GOLD,BRASS,10,.1,false)
+	else:
+		drum(p,.175,.094,velvet,0,12,.161)
+		drum(p+Y*.094,.161,.21,velvet,0,12,.076)
+		drum(p+Y*.304,.076,.064,velvet,0,12)
+		var gold=GOLD if style==2 else Color("eed59b")
+		var last
+		for j in range(13):
+			var t=(j-6)/6.
+			var q=p+Vector3(-facing*(.175-.092*t*t),.105+.185*t*t,.093*t)
+			if j>0: beam(last,q,.014,gold,BRASS)
+			last=q
+		drum(p+Vector3(-facing*.181,.073,0),.039,.056,gold,BRASS,8,.026)
+
+func market():
+	for j in range(10):
+		var z=4.*j-18.
+		var p=Z*z
+		arch(p+Y*2.66+Z*.25,2.43,2.91,.37,.45,TRIM)
+		for s in [-1,1]:
+			var post=p+X*s*2.65
+			pier(post,2.66,.25)
+			if j==9: continue
+			var stall=post+Z*2.
+			arch(stall+Y*2.66-X*.12*s,1.76,1.5,.27,.39,STONE,-Z*s)
+			box(stall+Y*1.6+X*.88*s,.16,3.2,3.6,WOOD,TIMBER)
+			for k in 3:
+				var ledge=stall+Y*(.93+k*.5)+X*(.5 if k else -.07)*s
+				box(ledge,.85 if k==0 else .44,.081,3.58,WOOD,TIMBER)
+				if k==0: box(ledge-Y*.45,.8,.93,3.46,TEAL if j%2==0 else RED,INLAY)
+				for m in 5:
+					var item=ledge+Z*(m-2)*.62+Y*.05
+					jewellery(item,(m+j+k+(1 if s>0 else 0))%4,s)
+			for k in [-1,1]:
+				var rail=stall+Z*k*1.67-X*.46*s
+				box(rail+Y*1.19,.037,.41,.035,GOLD,BRASS)
+			box(stall+Y*1.4-X*.46*s,.041,.045,3.39,GOLD,BRASS)
+			box(stall+Y*2.88+X*.74*s,.17,.39,3.25,TEAL if j%2 else AZURE,INLAY)
+			lamp(stall+Y*3.72,1.16)
+		if j==9: continue
+		var center=p+Z*2.
+		vault(center+Y*2.66,5.3,4.,3.,STONE)
+		box(center+Y*5.43,.93,.12,1.04,IVORY,DAYLIGHT)
+		lamp(center+Y*5.35,1.65)
+	for s in [-1,1]: obstacle(X*s*2.99,1.84,depth)
+	portal(-Z*18.,1.77,2.43,true)
+
+func courtyard():
+	for j in 4:
+		var n=Z.rotated(Y,j*PI*.5)
+		var side=Y.cross(n)
+		var span=4.47
+		for i in 5:
+			var p=n*8.94+side*(i-2)*span
+			if i<4: pier(p,3.1,.28)
+			if i==4: continue
+			var crown=p+Y*3.1+side*span*.5
+			arch(crown,2.06,2.14,.36,.56,TRIM,side,null,false,0,.2,TRIM)
+			var roof=crown+n*2.08+Y*2.36
+			solid(roof,side*2.25,Y*.21,n*2.56,TRIM)
+			dome(roof+Y*.18,2.15,1.81,TRIM)
+			lamp(roof,1.87)
+			window(n*12.98+side*(i-1.5)*span+Y*2.22,1.63,2.38,-side)
+		box(n*10.91+side*10.91+Y*5.51,4.4,.42,4.4,TRIM)
+		dome(n*10.91+side*10.91+Y*5.69,2.12,1.84,TRIM)
+		for offset in [7.6,8.03]:
+			solid(n*offset+Y*.014,side*offset,Y*.014,n*.072,SHALE,TILE)
+	portal(-Z*13.,1.65,2.75,true)
+	for j in [-1,1]:
+		var p=Vector3(j*6.8,0,-6.8)
+		drum(p,.66,.57,WOOD,0,12,.84)
+		var tree=MeshInstance3D.new()
+		tree.mesh=preload("res://grove.gd").new().build(false)
+		tree.position=p+Y*.41
+		add_child(tree)
+		obstacle(p,1.48,1.48)
+
+func shop():
+	var produce=[Color("b55835"),Color("c68a40"),Color("677344"),Color("b49e58")]
+	var store_type=rng.seed%6
+	for i in [-1,1]:
+		var side=X*3.41*i
+		for j in range(-2,3):
+			var stand=side+Z*j*1.52
+			box(stand+Y*1.21,.92,2.42,1.47,WOOD,TIMBER)
+			for k in 4:
+				var shelf=stand-X*i*.48+Y*(.42+.56*k)
+				box(shelf,.76,.092,1.46,TRIM)
+				for m in 6:
+					var item=shelf+Z*(m-2.5)*.216+Y*.054
+					var color=produce[rng.randi()%4].lightened(rng.randf_range(0,.35))
+					if store_type in [0,2,3] and k<3:
+						if store_type==0:
+							drum(item,.126,.069,Color("d19b54"),0,12,.106)
+							drum(item+Y*.07,.106,.045,Color("e3b467"),0,12,.054)
+						else:
+							dome(item,.107,.177,produce[(j+k+6)%4],0,7)
+					elif store_type==4:
+						for fold in 4:
+							box(item+Y*(.046+.083*fold),.38,.074,.21,produce[(fold+m)%4],CARPET)
+					elif store_type==5 and k<2:
+						drum(item,.093,.23,color,0,8)
+						drum(item+Y*.089,.095,.098,IVORY,0,8)
+					else:
+						var h=rng.randf_range(.27,.44)
+						box(item+Y*h*.5,.34,h,.18,color)
+						if store_type==1: box(item+Y*(h+.003),.31,.012,.159,IVORY)
+						box(item+Y*h*.67,.35,.078,.19,IVORY)
+		obstacle(side-X*i*.3,1.57,7.8)
+		lamp(Y*height+Z*i*2.,.38)
+	var counter=-Z*2.37
+	box(counter+Y*.57,4.2,1.14,1.06,TEAL,TIMBER)
+	box(counter+Y*1.13,4.33,.12,1.2,IVORY,MARBLE)
+	box(counter+Y*1.36+X, .68,.37,.53,IRON,BRASS)
+	obstacle(counter,4.33,1.22)
+	plaque("أهلاً وسهلاً",-Z*4.33+Y*2.18,3.02)
+
+func lobby():
+	var color=[TEAL,AZURE,RED][rng.randi()%3]
+	for i in [-1,1]:
+		var p=X*i*2.97
+		box(p+Y*.28,.83,.56,3.94,WOOD,TIMBER)
+		box(p+Y*.59,.87,.19,3.86,color,CARPET)
+		box(p+Y*.89+X*i*.34,.17,.81,3.96,color,CARPET)
+		obstacle(p,.89,4.02)
+		for j in [-1,1]:
+			var pot=p+Z*j*2.66
+			planter(pot,.84,j==1)
+			obstacle(pot,.73,.73)
+		for j in 3:
+			box(Vector3(i*(1.55+j*.62),1.46,-3.78),.54,.48,.26,IRON,BRASS)
+			box(Vector3(i*(1.55+j*.62),1.58,-3.63),.39,.06,.02,IVORY)
+	box(Y*.025,2.41,.05,6.6,color,CARPET)
+	portal(-Z*4.,1.04,2.07)
+	lamp(Y*height,.52)
+
+func contact_shadows():
+	var shadow=SurfaceTool.new()
+	shadow.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for rect in blocked:
+		var p=rect.get_center()
+		var extent=rect.size*.5+Vector2(.37,.37)
+		for v in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+			var q=p+(v*2.-Vector2.ONE)*extent
+			shadow.set_uv(v)
+			shadow.add_vertex(Vector3(q.x,.075,q.y))
+	var patch=MeshInstance3D.new()
+	patch.mesh=shadow.commit()
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.material_override=ShaderMaterial.new()
+	patch.material_override.shader=preload("res://contact.gdshader")
+	patch.material_override.set_shader_parameter("radial",true)
+	add_child(patch)
+
+# A half-resolution, isolated reflected view reuses the room mesh. It
+# excludes the water and everything beneath it so there is no feedback.
+func build_reflection(architecture):
+	reflected_view=SubViewport.new()
+	reflected_view.size=Vector2i(576,360)
+	reflected_view.own_world_3d=true
+	reflected_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(reflected_view)
+	mirror_camera=Camera3D.new()
+	mirror_camera.fov=74
+	mirror_camera.far=54
+	mirror_camera.environment=env
+	reflected_view.add_child(mirror_camera)
+	var stone=MeshInstance3D.new()
+	stone.mesh=architecture.mesh
+	stone.material_override=architecture.material_override.duplicate()
+	stone.material_override.set_shader_parameter("mirrored_bath",true)
+	reflected_view.add_child(stone)
+	for child in get_children():
+		if child is Light3D:
+			var light=child.duplicate()
+			light.shadow_enabled=false
+			reflected_view.add_child(light)
+	var surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_normal(Y)
+	for j in 8:
+		for q in [Vector3.ZERO,Z.rotated(Y,(j+.5)*PI*.25)*2.17,Z.rotated(Y,(j-.5)*PI*.25)*2.17]:
+			surface.add_vertex(q+Y*WATERLINE)
+	var pool=MeshInstance3D.new()
+	pool.mesh=surface.commit()
+	pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pool.material_override=ShaderMaterial.new()
+	pool.material_override.shader=preload("res://basin.gdshader")
+	pool.material_override.set_shader_parameter("reflection",reflected_view.get_texture())
+	add_child(pool)

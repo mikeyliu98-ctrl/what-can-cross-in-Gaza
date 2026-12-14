@@ -1,12 +1,21 @@
 extends StaticBody3D
 
-# Batch each block into three surfaces. Only wall faces need physics.
+# The street and facade meshes share one batch per tile. Entrances are
+# indexed in eight-metre squares so checking a door costs no scene nodes.
+const Landmark=preload("res://landmark.gd")
+static var mosques=JSON.parse_string(FileAccess.get_file_as_string("res://data/mosques.json"))
+var tile_key=""
+var replaced=[]
+var doors={}
+var lamps_near=[]
 var wall=SurfaceTool.new()
 var roads=SurfaceTool.new()
 var props=SurfaceTool.new()
 var lamps=SurfaceTool.new()
 var pools=SurfaceTool.new()
 var ruin=SurfaceTool.new()
+var contact=SurfaceTool.new()
+static var contact_material
 static var wartime=false
 static var damage_db
 var tile_damage={}
@@ -33,7 +42,18 @@ func quad(st,a,b,c,d,tint,w=1.0,h=1.0,normal=Vector3.UP):
 	st.set_color(tint)
 	st.set_normal(normal)
 	# Godot reads clockwise triangles as front faces. Match both sides of the street.
-	if (b-a).cross(c-a).dot(normal)>0:
+	var reverse=(b-a).cross(c-a).dot(normal)>0
+	# Street fixtures and fragment meshes are textured in world space.
+	# Avoid calculating, storing and uploading redundant UVs for them.
+	if st==props or st==ruin:
+		st.add_vertex(a)
+		st.add_vertex(d if reverse else b)
+		st.add_vertex(c)
+		st.add_vertex(a)
+		st.add_vertex(c)
+		st.add_vertex(b if reverse else d)
+		return
+	if reverse:
 		vertex(st,a,0,0)
 		vertex(st,d,0,h)
 		vertex(st,c,w,h)
@@ -60,7 +80,13 @@ func slab(center,x,y,z,tint,st=null):
 	quad(st,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
 	quad(st,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
+func add_door(p,n,kind,seed_value):
+	var key=Vector2i((Vector2(p.x,p.z)/8.).floor())
+	if not doors.has(key): doors[key]=[]
+	doors[key].append([p,n,kind,seed_value])
+
 func building(row):
+	if building_index in replaced: return
 	# A facade has the same height and colour at both detail levels.
 	rng.seed=hash(row)
 	var ring=PackedVector2Array()
@@ -102,6 +128,8 @@ func building(row):
 		var v=pt.move_toward(centroid,.22)
 		points.append(Vector3(v.x,-.08,v.y))
 	var center=Vector3(centroid.x,0,centroid.y)
+	var mosque=building_index in mosques.get(tile_key,[])
+	var style=hash(row)%7
 	for i in ring.size():
 		var a=points[i-1]
 		var b=points[i]
@@ -112,9 +140,38 @@ func building(row):
 		if length<.1: continue
 		var ha=height if ruin_state==0 else UP*tops[i-1]
 		var hb=height if ruin_state==0 else UP*tops[i]
-		quad(wall,a,b,b+hb,a+ha,tone,maxi(1,roundi(length/3.3)),floors,outward)
+		var bays=maxi(1,roundi(length/3.3))
+		var entry=floori(bays*.5)+.5 if length>=2.4 and level<3 else -1.
+		wall.set_uv2(Vector2(entry,style))
+		quad(wall,a,b,b+hb,a+ha,tone,bays,floors,outward)
 		if distant: continue
 		collision.append_array(PackedVector3Array([a,b,b+hb,a,b+hb,a+ha]))
+		if length>1.8 and level<3:
+			var pad=UP*.134
+			quad(contact,a+pad,b+pad,b+pad+outward*.98,a+pad+outward*.98,Color.WHITE)
+		if entry>0 and not wartime:
+			var threshold=a.lerp(b,entry/bays)+UP*.08
+			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "lobby")
+			add_door(threshold,outward,kind,hash(row))
+			var span=dir*length/bays*.247
+			slab(threshold+UP*.025+outward*.12,span*1.18,UP*.045,outward*.26,Color("c3ad92"))
+			slab(threshold+UP*2.52+outward*.07,span*1.12,UP*.071,outward*.15,Color("d4c6ab"))
+			var trim=Color("ccb896") if style%2 else Color("968b7c")
+			for side in [-1,1]:
+				var foot=threshold+span*side+outward*.119
+				quad(props,foot-dir*.069,foot+dir*.069,foot+dir*.069+UP*2.49,foot-dir*.069+UP*2.49,trim,1,1,outward)
+				var edge=foot-dir*.069*side
+				quad(props,edge,edge-outward*.124,edge-outward*.124+UP*2.49,edge+UP*2.49,trim*.73,1,1,-dir*side)
+			if length>6. and style in [0,1,3,4,5]:
+				# Projecting stone sills catch the sun below street windows.
+				var cell_width=length/bays
+				for j in bays:
+					if absf(j+.5-entry)<.1: continue
+					var sill=a+dir*cell_width*(j+.5)+UP*(.73 if style==1 else .798)
+					var r=dir*cell_width*(.229 if style==1 else .261)
+					var edge=sill+outward*.23
+					quad(props,sill-r,sill+r,edge+r,edge-r,trim)
+					quad(props,edge-r,edge+r,edge+r-UP*.095,edge-r-UP*.095,trim,1,1,outward)
 		if length<5: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
@@ -122,9 +179,9 @@ func building(row):
 		if floors>1 and length>7:
 			var sunshade=mid+UP*3.13
 			slab(sunshade,dir*(length*.5),UP*.088,outward*.26,Color("968978"))
-		if length>6 and rng.randf()<.58:
+		if length>6 and rng.randf()<.58 and not mosque:
 			var shade=[Color("536359"),Color("825540"),Color("c5ad84")][rng.randi()%3]
-			if signs<6 and length>=8 and rng.randf()<.34:
+			if signs<6 and length>=8 and style in [0,2,6] and rng.randf()<.72:
 				signs+=1
 				var board=mid+UP*3.59+outward*.18
 				slab(board,dir*1.98,UP*.414,outward*.1,shade*.63)
@@ -135,7 +192,7 @@ func building(row):
 				label.outline_size=0
 				label.double_sided=false
 				label.modulate=Color("f1e7c7")
-				label.text=["مخبز الحارة","مكتبة","خضار وفواكه","حلويات","خياطة","بقالة"][rng.randi()%6]
+				label.text=["مخبز الحارة","مكتبة","خضار وفواكه","حلويات","خياطة","بقالة"][hash(row)%6]
 				label.position=board+outward*.115
 				label.rotation.y=atan2(outward.x,outward.z)
 				label.visibility_range_end=75
@@ -181,12 +238,12 @@ func building(row):
 	if ruin_state>0:
 		collapsed(ring,centroid,floors,ruin_state,tone)
 		return
-	minaret(ring,centroid,height)
+	if mosque: minaret(ring,centroid,height)
 	var triangles=Geometry2D.triangulate_polygon(ring)
 	props.set_color(CONCRETE)
 	props.set_normal(UP)
 	for j in triangles:
-		vertex(props,points[j]+height,0,0)
+		props.add_vertex(points[j]+height)
 	if not distant and rng.randf()<.58:
 		slab(Vector3(centroid.x,.62,centroid.y)+height,Vector3.RIGHT*.66,UP*.66,Vector3.BACK*.69,METAL)
 	if not distant: rooftop(ring,points,centroid,height,floors,tone)
@@ -199,15 +256,12 @@ func ring_band(center,radius,y0,y1,tint,sides=8,r1=-1.0):
 		quad(props,center+a*radius+UP*y0,center+b*radius+UP*y0,center+b*r1+UP*y1,center+a*r1+UP*y1,tint*(.84+.16*a.x),1,1,(a+b).normalized())
 
 func minaret(ring,centroid,height):
-	# The map has no mosque data, so a few low, broad buildings become
-	# neighbourhood mosques. Their minarets mark the skyline from far away
-	# and carry the green lights seen across Gaza at night.
+	# Only footprints with a matching historical place-of-worship tag.
 	var roll=hash(ring)%1000
-	if roll>=32 or height.y>10: return
 	var radius=INF
 	for pt in ring:
 		radius=minf(radius,pt.distance_to(centroid))
-	if radius<4: return
+	if radius<2.6: return
 	var stone=Color("e3dccb")
 	var top=height.y-.08
 	var corner=ring[0].move_toward(centroid,2.2)
@@ -286,9 +340,9 @@ func drum(base,radius,tall,tint,sides=6):
 		quad(props,base+a*radius,base+b*radius,base+b*radius+UP*tall,base+a*radius+UP*tall,shade,1,1,(a+b).normalized())
 		props.set_color(tint*1.08)
 		props.set_normal(UP)
-		vertex(props,base+UP*(tall+.1),0,0)
-		vertex(props,base+b*radius+UP*tall,0,0)
-		vertex(props,base+a*radius+UP*tall,0,0)
+		props.add_vertex(base+UP*(tall+.1))
+		props.add_vertex(base+b*radius+UP*tall)
+		props.add_vertex(base+a*radius+UP*tall)
 
 func roof_spot(ring,centroid,local_rng,margin):
 	for attempt in 6:
@@ -330,7 +384,7 @@ func rooftop(ring,points,centroid,height,floors,tone):
 			var panel=base+UP*.5
 			var back=panel-Vector3.BACK*.9+UP*.45
 			var front=panel+Vector3.BACK*.9-UP*.35
-			quad(props,back-Vector3.RIGHT*.95,back+Vector3.RIGHT*.95,front+Vector3.RIGHT*.95,front-Vector3.RIGHT*.95,Color("1f2c3d"),1,1,(UP+Vector3.BACK*.5).normalized())
+			quad(props,back-Vector3.RIGHT*.95,back+Vector3.RIGHT*.95,front+Vector3.RIGHT*.95,front-Vector3.RIGHT*.95,Color("1f2c3d00"),1,1,(UP+Vector3.BACK*.5).normalized())
 			slab(back+UP*.28,Vector3.RIGHT*.98,UP*.24,Vector3.BACK*.24,Color("e2ded3"))
 			for side in [-1,1]:
 				slab(panel+Vector3.RIGHT*.9*side,Vector3.RIGHT*.03,UP*.5,Vector3.BACK*.03,METAL)
@@ -566,7 +620,7 @@ func bunting(a,b,dir,side,width):
 			props.set_color(tint)
 			props.set_normal(dir)
 			for v in [p,q,tip]:
-				vertex(props,v,0,0)
+				props.add_vertex(v)
 		var s0=mid-side*reach+UP*h
 		var s1=mid+side*reach+UP*h
 		for k in 6:
@@ -764,6 +818,7 @@ func street_lamp(base,inward,dir):
 	for v in [h-inward*.26-dir*.12,h+inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26-dir*.12,h+inward*.26+dir*.12,h-inward*.26+dir*.12]:
 		lamps.add_vertex(v)
 	if not working: return
+	if not distant: lamps_near.append([head,tone])
 	var spot=base+inward*(reach+.6)
 	spot.y=.06
 	var r=6.5
@@ -778,22 +833,30 @@ func street_lamp(base,inward,dir):
 func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
 	distant=low_detail
-	for st in [wall,roads,props,lamps,pools,ruin]:
+	if not wartime:
+		for site in Landmark.sites:
+			if site.tile!=tile_key: continue
+			if site.has("replace"): replaced.append(int(site.replace))
+			var model=Landmark.new()
+			model.build(site,distant,trees)
+			add_child(model)
+			if not distant:
+				var p=Landmark.approach(site,.3)
+				var door_pos=Vector3(p.x,0,p.y)
+				add_door(door_pos,model.basis.z,site.id,0)
+				if site.id=="market":
+					var other=model.position-model.basis.z*(site.depth*.5+.3)
+					add_door(other,-model.basis.z,site.id,1)
+					lamps_near.append([other-model.basis.z*1.65+UP*3.48,Color("ffdaa2")])
+				lamps_near.append([door_pos+model.basis.z*1.65+UP*3.48,Color("ffd6a2")])
+	for st in [wall,roads,props,lamps,pools,ruin,contact]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
 	if building_index==0 and street_index==0 and tile_damage.is_empty() and wartime:
 		if damage_db==null:
 			damage_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/damage.json"))
-		# Tiles were keyed by street midpoints when the map was built.
-		var key=""
-		if data[0].size():
-			var r=data[0][0]
-			key="%d_%d"%[floori((r[1]+r[3])*.5/160),floori((r[2]+r[4])*.5/160)]
-		elif data[1].size():
-			var r=data[1][0]
-			key="%d_%d"%[floori(r[1]/160),floori(r[2]/160)]
-		tile_damage=damage_db.get(key,{})
+		tile_damage=damage_db.get(tile_key,{})
 	while building_index<data[1].size():
 		building(data[1][building_index])
 		building_index+=1
@@ -822,7 +885,9 @@ func finish_mesh(materials):
 		lamp_material.shader=preload("res://lamp.gdshader")
 		pool_material=ShaderMaterial.new()
 		pool_material.shader=preload("res://pool.gdshader")
-	for pair in [[lamps,lamp_material],[pools,pool_material]]:
+		contact_material=ShaderMaterial.new()
+		contact_material.shader=preload("res://contact.gdshader")
+	for pair in [[lamps,lamp_material],[pools,pool_material],[contact,contact_material]]:
 		var arrays=pair[0].commit_to_arrays()
 		if arrays[Mesh.ARRAY_VERTEX]!=null:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -858,7 +923,7 @@ func car(p,d,s,place):
 	if not place: return
 	slab(p+UP*.59,d*2.03,UP*.27,s*.84,paint)
 	var trim=Color("2a302f")
-	var glass=Color("344650")
+	var glass=Color("34465000")
 	var chrome=Color("b1ac99")
 	var roof=p+UP*1.41-d*.14
 	slab(roof,d*.91,UP*.041,s*.69,paint)

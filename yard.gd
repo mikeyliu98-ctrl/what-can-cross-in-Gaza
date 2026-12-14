@@ -200,7 +200,7 @@ func set_wartime(on):
 	get_tree().call_group("war_detail","set","visible",on)
 	get_tree().call_group("war_collider","set","disabled",not on)
 	if sky_environment:
-		sky_environment.adjustment_saturation=.74 if on else .92
+		sky_environment.adjustment_saturation=.78 if on else 1.01
 	# The wartime layer is only built while it is shown, so rebuild the
 	# streamed blocks around the player.
 	var city=get_parent()
@@ -212,15 +212,23 @@ func set_wartime(on):
 		city.nearby_roads.clear()
 		city.queue.clear()
 		var here=city.truck.position if city.mounted else city.player.position
+		city.social_cell=Vector2i.MAX
+		city.doorway=[]
 		city.cell=Vector2i.MAX
 		city.stream(city.point(here),true)
+		city.clear_landmark_spawn()
 
 func _unhandled_input(e):
 	if sky_environment==null or not e is InputEventKey or not e.pressed or e.echo: return
 	var city=get_parent()
 	if e.physical_keycode!=KEY_Y or not city.get("mode") in ["","map"]: return
+	toggle_layer()
+
+func toggle_layer():
+	var city=get_parent()
 	set_wartime(not wartime)
 	city.progress.set_value("exploration","wartime",wartime)
+	city.save_place()
 	city.caution("Wartime damage, 2024 to 2025   /   Y  January 2023" if wartime else "January 2023   /   Y  Wartime damage")
 	city.ui.queue_redraw()
 
@@ -228,14 +236,16 @@ func set_daylight(index):
 	# Morning, midday, sunset and night. Gaza had eight to twelve hours of grid
 	# power a day in early 2023, so after dark only some windows are lit.
 	sky_sun.rotation_degrees=[Vector3(-26,132,0),Vector3(-62,20,0),Vector3(-12,-63,0),Vector3(-48,-152,0)][index]
-	sky_sun.light_color=[Color("ffdcad"),Color("fff0d6"),Color("ffae6f"),Color("9fb3dc")][index]
-	sky_sun.light_energy=[.93,1.08,.88,.2][index]
-	sky_environment.ambient_light_color=[Color("ccdbdf"),Color("d4e4ee"),Color("bec3df"),Color("4b5a7d")][index]
-	sky_environment.ambient_light_energy=[.42,.51,.36,.34][index]
+	sky_sun.light_color=[Color("ffdda7"),Color("fff1da"),Color("ffac68"),Color("aec9f9")][index]
+	sky_sun.light_energy=[1.31,1.45,1.19,.25][index]
+	sky_environment.ambient_light_color=[Color("b1c8e3"),Color("caddec"),Color("acb8db"),Color("53698e")][index]
+	sky_environment.ambient_light_energy=[.385,.455,.36,.46][index]
 	sky_environment.fog_light_color=[Color("c5cec8"),Color("d4dfe2"),Color("e5ad8b"),Color("1d2432")][index]
-	sky_environment.fog_density=[.0065,.0055,.0074,.0085][index]
-	sky_environment.glow_intensity=[.32,.26,.5,.9][index]
-	sky_environment.tonemap_exposure=[1.0,.97,1.04,1.18][index]
+	sky_environment.fog_density=[.0045,.0042,.0058,.0075][index]
+	sky_environment.fog_sun_scatter=[.21,.12,.33,.045][index]
+	sky_environment.glow_intensity=[.34,.27,.54,.79][index]
+	sky_environment.tonemap_exposure=[.97,.91,1.03,1.16][index]
+	RenderingServer.global_shader_parameter_set("sun_source",sky_sun.global_basis.z)
 	sky_environment.sky.sky_material.set_shader_parameter("evening",1.0 if index==2 else 0.0)
 	sky_environment.sky.sky_material.set_shader_parameter("night",1.0 if index==3 else 0.0)
 	RenderingServer.global_shader_parameter_set("night",1.0 if index==3 else 0.0)
@@ -258,6 +268,16 @@ func lighting(coastal=false):
 	sk.energy_multiplier=.59
 	e.sky.sky_material=sk
 	if coastal:
+		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_split_1=.082
+		sun.directional_shadow_split_2=.224
+		sun.directional_shadow_split_3=.49
+		sun.directional_shadow_blend_splits=true
+		sun.directional_shadow_max_distance=118
+		sun.directional_shadow_fade_start=.82
+		sun.shadow_bias=.027
+		sun.shadow_normal_bias=.86
+		sun.shadow_blur=1.28
 		var sky_shader=ShaderMaterial.new()
 		sky_shader.shader=preload("res://coastal.gdshader")
 		e.sky.sky_material=sky_shader
@@ -268,9 +288,9 @@ func lighting(coastal=false):
 		# Low-roughness glass and the sea pick up the sky. The sky shader is
 		# static, so its radiance map only refreshes when the lighting changes.
 		e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
-		e.sky.radiance_size=Sky.RADIANCE_SIZE_64
+		e.sky.radiance_size=Sky.RADIANCE_SIZE_256
 		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-		e.tonemap_white=6.0
+		e.tonemap_white=5.1
 		e.glow_enabled=true
 		e.glow_intensity=.32
 		e.glow_strength=.9
@@ -284,9 +304,9 @@ func lighting(coastal=false):
 	e.fog_enabled=true
 	e.fog_light_color=Color("c5cec8") if coastal else Color("bbbaaa")
 	e.fog_density=.0065 if coastal else .008
-	e.fog_sky_affect=.22
+	e.fog_sky_affect=.115 if coastal else .22
 	e.adjustment_enabled=true
-	e.adjustment_saturation=.92 if coastal else .77
+	e.adjustment_saturation=(.78 if wartime else 1.01) if coastal else .77
 	e.adjustment_contrast=1.1
 	var env=WorldEnvironment.new()
 	env.environment=e

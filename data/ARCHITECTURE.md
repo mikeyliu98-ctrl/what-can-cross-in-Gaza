@@ -1,0 +1,30 @@
+# The Old City in What Can Cross?
+
+The six visits imagine Gaza City before October 2023. They are original models based on public descriptions, historical photographs and the January 2023 map. The locations, scale, doors, decoration and interiors are approximate. They cannot establish a building’s present condition, what is open today or how to travel there.
+
+The real places are used with respect for their communities. The market, museum objects, religious interiors and shop displays are artistic interpretations. No photograph, scan or floor plan is bundled in the models.
+
+## Architectural references
+
+| Place | Details that informed the game |
+| --- | --- |
+| [Great Omari Mosque](https://en.wikipedia.org/wiki/Great_Mosque_of_Gaza) | Sandstone walls, marble western portal and oculus, square tower with a tiered octagonal upper section, balcony, courtyard and vaulted aisles |
+| [Church of Saint Porphyrius](https://en.wikipedia.org/wiki/Church_of_Saint_Porphyrius) | A two-arch western portico on three columns, the single nave with two vaulted bays, a projecting apse and half dome |
+| [Qasr al-Basha](https://en.wikipedia.org/wiki/Qasr_al-Basha) | Two-storey stone palace, ornamental arch, paired lions of Baybars and a gallery inspired by the museum’s ceramics |
+| [Hammam al-Sammara](https://en.wikipedia.org/wiki/Hamam_al-Sammara) | A bathhouse below street level, small bathing pool and daylight falling through the dome. The entrance transition skips the real change of level. |
+| [Qissariya Gold Market](https://en.wikipedia.org/wiki/Gold_Market) | A narrow covered passage south of the Omari complex, with two rows of jewellers |
+| [Sayed al-Hashim Mosque](https://en.wikipedia.org/wiki/Sayed_al-Hashim_Mosque) | A paved courtyard, stone arcades, domes and a minaret |
+
+## Map and interpretation
+
+Map data © OpenStreetMap contributors, available under [ODbL 1.0](https://www.openstreetmap.org/copyright). The [map notes](README.md) identify the source extract and its checksum. The derived site and mosque data in `landmarks.json` and `mosques.json` are distributed under the same license.
+
+The placement references include the Omari complex and courtyard outlines (ways 255756495 and 297873914), the church (way 297862470), the palace and hammam markers (nodes 504268133 and 5047753822) and the Hashim precinct (ways 296911335 and 296911334). The market placement follows its described relationship to the mosque. Game entrances and arrival points were chosen to fit the surrounding streets. The game places the special models in three existing building slots and open areas of the historical layer. The original street database and the separate wartime assessments keep their original index order.
+
+To reproduce the neighbourhood mosque lookup after rebuilding the city, run `python3 tools/mosques.py /path/to/israel-and-palestine-230101.osm.pbf` from the project root using the dependencies in the map notes. It matches a tagged mosque or Muslim place of worship only when its point falls inside a single exported footprint. The 196 matches inform the skyline. Missing map tags, ambiguous outlines and small roofs limit coverage. The towers and domes are stylized.
+
+Other street buildings use mapped outlines, inferred floors where necessary, and generated architecture. A usable door leads to a representative shop, residential lobby or prayer hall. Linked rooms keep outdoor coordinates intact and avoid loading thousands of furnished interiors at once. Rooftops, upper floors, service spaces and private rooms are outside the playable interiors. Some small or adjoining outlines have no clear approach.
+
+## Rendering
+
+The game uses Godot 4.6 in GL Compatibility mode. Each landmark is batched into a surface and streamed with a city tile. The atlas reads nearby footprints at high zoom. Directional shadows use four blended ranges. Local reflection probes capture nearby surfaces, and up to three nearby lamps illuminate the street. The bathhouse has a reflected camera view of the basin at 576 × 360. Its mesh reuses the room geometry and the reflected scene updates as the player moves. The sea uses wind-driven normals, sky lighting and a separate shoreline strip.

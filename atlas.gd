@@ -14,6 +14,11 @@ const bounds=Rect2(34,75,898,729)
 const SCALE=.0847
 const ORIGIN=Vector2(6200,4400)
 const LIGHT=Rect2(362,15,218,49)
+const TAB_MODE=Rect2(1199,31,203,51)
+const LAYER=Rect2(602,15,330,49)
+var landmarks=false
+var footprints={}
+var previous_detail=false
 const TRAVEL=Rect2(962,659,440,57)
 const RESUME=Rect2(962,730,440,57)
 const MENU=Rect2(962,801,440,57)
@@ -63,12 +68,14 @@ func limit_pan():
 	pan=pan.clamp(bounds.size*(1-zoom),Vector2.ZERO)
 	streets.position=pan
 	streets.scale=Vector2.ONE*zoom
+	if zoom>=8. or previous_detail: streets.queue_redraw()
+	previous_detail=zoom>=8.
 	symbols.queue_redraw()
 	queue_redraw()
 
 func zoom_at(p,factor):
 	var anchor=p-bounds.position
-	var next=clampf(zoom*factor,1,6)
+	var next=clampf(zoom*factor,1,20)
 	pan=anchor-(anchor-pan)*(next/zoom)
 	zoom=next
 	limit_pan()
@@ -87,7 +94,24 @@ func reset_drag():
 	dragging=false
 	hover=-1
 
+func toggle_sites():
+	landmarks=not landmarks
+	reset_drag()
+	if landmarks:
+		city.select_site(maxi(0,city.site_index))
+		zoom=15.45
+		pan=bounds.size*.5-(Vector2(385,471)+ORIGIN)*SCALE*zoom
+		limit_pan()
+	else:
+		city.select(city.nearest)
+		reset_view()
+	queue_redraw()
+
 func row_at(p):
+	if landmarks:
+		if Rect2(962,148,440,74*city.sites.size()).has_point(p):
+			return int((p.y-148)/74)
+		return -1
 	if Rect2(962,187,440,44*city.pins.size()).has_point(p):
 		return int((p.y-187)/44)
 	return -1
@@ -132,20 +156,25 @@ func map_input(e):
 func click(p):
 	var row=row_at(p)
 	if row>=0:
-		city.select(row)
+		if landmarks: city.select_site(row)
+		else: city.select(row)
 		reveal(city.pin)
+	elif TAB_MODE.has_point(p): toggle_sites()
+	elif LAYER.has_point(p): city.world.toggle_layer()
 	elif LIGHT.has_point(p): city.cycle_light()
 	elif TRAVEL.has_point(p): city.travel()
 	elif RESUME.has_point(p): city.close_map()
 	elif MENU.has_point(p): city.menu()
-	elif NEXT.has_point(p):
+	elif not landmarks and NEXT.has_point(p):
 		city.next_unread()
 		reveal(city.pin)
-	elif READ.has_point(p): city.open_note(city.destination,true)
+	elif not landmarks and READ.has_point(p): city.open_note(city.destination,true)
 	elif bounds.has_point(p):
-		for i in city.pins.size():
-			if project(city.pins[i]).distance_to(p)<19:
-				city.select(i)
+		for i in (city.sites.size() if landmarks else city.pins.size()):
+			var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
+			if project(target).distance_to(p)<19:
+				if landmarks: city.select_site(i)
+				else: city.select(i)
 				queue_redraw()
 				return
 		city.set_pin(unproject(p))
@@ -166,11 +195,44 @@ func button(rect,s,primary=false,enabled=true):
 	text(s,rect.position.x+17,rect.get_center().y+7,font_size,dark if primary else (pale if enabled else Color("90978a")),bold)
 	if over: box(rect.position.x,rect.position.y,4,rect.size.y,pale)
 
+# Load only visible building outlines at neighbourhood zoom. Keep points
+# in base map coordinates so panning doesn't rebuild their line segments.
+func draw_footprints():
+	var first=Vector2i((unproject(bounds.position)/city.CELL).floor())-Vector2i.ONE
+	var last=Vector2i((unproject(bounds.end)/city.CELL).floor())+Vector2i.ONE
+	var visible_tiles={}
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			var key="%d_%d"%[x,z]
+			if not city.db.file_exists(key): continue
+			if not footprints.has(key):
+				var edges=PackedVector2Array()
+				var rows=city.read_tile(key)[1]
+				for index in rows.size():
+					var ring=city.coords(rows[index],1)
+					for i in ring.size():
+						edges.append((ring[i-1]+ORIGIN)*SCALE)
+						edges.append((ring[i]+ORIGIN)*SCALE)
+				footprints[key]=edges
+			visible_tiles[key]=footprints[key]
+			if not footprints[key].is_empty():
+				streets.draw_multiline(footprints[key],Color("616552"),.056)
+	footprints=visible_tiles
+	if not landmarks: return
+	for site in city.sites:
+		var shape=PackedVector2Array()
+		for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+			var corner=(v*Vector2(site.width,site.depth)*.5).rotated(-deg_to_rad(site.yaw))
+			shape.append((Vector2(site.x,site.z)+corner+ORIGIN)*SCALE)
+		streets.draw_colored_polygon(shape,Color("9b784b"))
+
 func draw_streets():
 	streets.draw_colored_polygon(land,Color("3a4137"))
 	streets.draw_colored_polygon(sea,ocean)
+	if zoom>=8.: draw_footprints()
+	var widths=[.31,.53,.81] if zoom>=8. else [1.,1.,1.7]
 	for i in 3:
-		streets.draw_multiline(network[i],[Color("555749"),Color("727364"),Color("b1a589")][i],[1,1,1.7][i],true)
+		streets.draw_multiline(network[i],[Color("555749"),Color("727364"),Color("b1a589")][i],widths[i],true)
 
 func player_arrow(layer,p,angle,scale_factor):
 	var arrow=PackedVector2Array()
@@ -189,19 +251,20 @@ func draw_symbols():
 	symbols.draw_string(bold,Vector2(33,42),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,19,amber)
 	symbols.draw_line(Vector2(40,52),Vector2(40,82),amber,2)
 	symbols.draw_polyline(PackedVector2Array([Vector2(32,64),Vector2(40,51),Vector2(48,64)]),amber,2)
-	for i in city.pins.size():
-		var p=project(city.pins[i])-bounds.position
-		var active=i==city.destination
+	for i in (city.sites.size() if landmarks else city.pins.size()):
+		var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
+		var p=project(target)-bounds.position
+		var active=i==(city.site_index if landmarks else city.destination)
 		symbols.draw_circle(p,14,dark,true,-1,true)
 		symbols.draw_arc(p,14,0,TAU,32,amber if active else (cyan if i in city.seen else muted),2,true)
 		symbols.draw_string(bold,p+Vector2(-10,5),"%02d"%(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,15,amber if active else pale)
-	symbols.draw_arc(project(city.pin)-bounds.position,21,0,TAU,40,amber,2,true)
+	if city.site_index<0: symbols.draw_arc(project(city.pin)-bounds.position,21,0,TAU,40,amber,2,true)
 	if city.truck.visible and not city.mounted:
 		var parked=project(city.point(city.truck.position))-bounds.position
 		symbols.draw_rect(Rect2(parked-Vector2(9,9),Vector2(18,18)),pale)
 		symbols.draw_string(bold,parked+Vector2(-5,5),"T",HORIZONTAL_ALIGNMENT_CENTER,10,14,dark)
 	player_arrow(symbols,project(here)-bounds.position,city.heading,1.15)
-	var meters=1000 if zoom<1.8 else (500 if zoom<3.6 else 250)
+	var meters=50 if zoom>8. else 1000 if zoom<1.8 else (500 if zoom<3.6 else 250)
 	var length_px=meters*SCALE*zoom
 	symbols.draw_rect(Rect2(14,674,length_px+30,42),panel)
 	symbols.draw_string(bold,Vector2(29,695),"%d m"%meters,HORIZONTAL_ALIGNMENT_LEFT,-1,16,pale)
@@ -214,23 +277,35 @@ func draw_map(here):
 	box(0,0,1440,900,dark)
 	text("GAZA CITY    /    EXPLORATION",34,50,30,pale,title)
 	button(LIGHT,city.LIGHTS[city.daylight]+"    /    L")
-	text("JAN 2023    /    HISTORICAL LAYOUT",610,47,19,muted,bold)
+	button(LAYER,"Wartime damage   /   Y" if city.world.wartime else "January 2023    /    Y")
 	draw_rect(bounds,Color("20261f"))
 	symbols.queue_redraw()
 	draw_circle(Vector2(44,834),6,cyan)
 	text("You     ·     Click a street to mark it     ·     Scroll or + / − to zoom     ·     Drag to pan     ·     0 to reset",59,841,19)
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional scenes and writing. No live access information.",35,878,17,muted)
-	text("FIELD JOURNAL",961,76,53,pale,title)
-	text("%02d   /   %02d    MEMORIES FOUND"%[city.seen.size(),city.pins.size()],964,111,19,amber,bold)
-	button(NEXT,"Next unread    N" if city.seen.size()<city.pins.size() else "All entries read",false,city.seen.size()<city.pins.size())
-	button(READ,"Read again    J",false,city.destination in city.seen)
-	for i in city.pins.size():
-		var y=187+i*44
-		if i==city.destination or i==hover: box(962,y,440,43,Color("363e32") if i==city.destination else Color("29312c"))
-		text("%02d"%(i+1),979,y+29,20,amber,bold)
-		text(city.walks[i][0],1022,y+29,21,pale,bold)
-		if i in city.seen: text("Read",1342,y+29,17,cyan)
-	var target="Travel to pin" if city.destination<0 else "Travel"
+	button(TAB_MODE,"Journal     /    Tab" if landmarks else "Landmarks  ·  Tab")
+	if landmarks:
+		text("OLD CITY",961,76,51,pale,title)
+		text("HISTORICAL INTERPRETATIONS",964,113,19,amber,bold)
+		for i in city.sites.size():
+			var y=148+i*74
+			if i==city.site_index or i==hover: box(962,y,440,71,Color("363e32") if i==city.site_index else Color("29312c"))
+			text("%02d"%(i+1),975,y+29,20,amber,bold)
+			text(city.sites[i].name,1011,y+29,23,pale,bold)
+			text(city.sites[i].detail,975,y+55,17,muted)
+		text("Y   Return to January 2023 to visit" if city.world.wartime else "B   Enter or leave at the doorway",965,629,20,cyan,bold)
+	else:
+		text("FIELD JOURNAL",961,73,41,pale,title)
+		text("%02d   /   %02d    MEMORIES FOUND"%[city.seen.size(),city.pins.size()],964,111,19,amber,bold)
+		button(NEXT,"Next unread    N" if city.seen.size()<city.pins.size() else "All entries read",false,city.seen.size()<city.pins.size())
+		button(READ,"Read again    J",false,city.destination in city.seen)
+		for i in city.pins.size():
+			var y=187+i*44
+			if i==city.destination or i==hover: box(962,y,440,43,Color("363e32") if i==city.destination else Color("29312c"))
+			text("%02d"%(i+1),979,y+29,20,amber,bold)
+			text(city.walks[i][0],1022,y+29,21,pale,bold)
+			if i in city.seen: text("Read",1342,y+29,17,cyan)
+	var target="Visit landmark" if city.site_index>=0 else "Travel to pin" if city.destination<0 else "Travel"
 	var distance=here.distance_to(city.pin)
 	button(TRAVEL,("Start here" if distance<1 else target+"    ·    "+distance_label(distance))+"    /    Enter",true)
 	var resume="Resume last walk" if city.restored and city.intro else ("Explore from here" if city.intro else "Resume")
@@ -309,6 +384,7 @@ func draw_radar(here):
 func draw_heading(here):
 	var bearing=city.pin-here
 	var dest=city.walks[city.destination][0] if city.destination>=0 else "Waypoint"
+	if city.site_index>=0: dest=city.sites[city.site_index].name
 	var distance=bearing.length()
 	var arrived=distance<=(14 if city.destination>=0 else 6)
 	var display=dest+"    ·    "+("Arrived" if arrived else distance_label(distance))
@@ -359,13 +435,23 @@ func _draw():
 		draw_conversation()
 		return
 	if not city.show_hud: return
+	if city.mode=="inside":
+		box(38,35,442,84,panel)
+		text(city.room.title.to_upper(),56,73,30,pale,title)
+		text("JANUARY 2023    /    INTERPRETIVE INTERIOR",56,100,17,muted,bold)
+		box(334,806,772,55,panel)
+		var hint="WASD   Walk      Mouse or arrows   Look      B or Esc   Exit      M   Atlas      H   HUD"
+		if city.room.kind=="market":
+			hint="B   Exit through far gate      Esc   Return to entrance" if city.across_market() else "Walk to the opposite gate to cross the market      B or Esc   Return to entrance"
+		draw_string(bold,Vector2(334,841),hint,HORIZONTAL_ALIGNMENT_CENTER,772,20,pale)
+		return
 	draw_radar(here)
 	draw_heading(here)
 	box(38,35,327,76,panel)
 	text(city.walks[city.nearest][0].to_upper(),56,73,30,pale,title)
 	text("FREE ROAM     /     "+city.LIGHTS[city.daylight].to_upper()+"     ·     L",56,98,17,muted,bold)
 	box(1110,35,291,54,panel)
-	text("M    Atlas      ·      H    Hide HUD",1130,70,20,pale,bold)
+	text("M   Atlas     V   View     H   HUD",1130,70,20,pale,bold)
 	if city.mounted:
 		box(1222,785,179,74,panel)
 		var gear="R" if city.velocity<-.1 else ("D" if city.velocity>.1 else "P")
@@ -377,7 +463,10 @@ func _draw():
 	elif city.speaking_to>=0: hint="E   Listen to "+city.NAMES[city.speaking_to]
 	elif here.distance_to(city.pins[city.nearest])<=14: hint="E   Read "+city.player.identity.first_name()+"’s journal    /    "+city.walks[city.nearest][3]+"       ·       Shift   Run       F   Truck"
 	elif city.truck.visible and city.player.position.distance_to(city.truck.position)<5: hint="F   Enter truck"
+	if not city.doorway.is_empty() and not city.mounted:
+		var entry="B   Enter   /   "+city.door_label(city.doorway[2])
+		hint=entry+("        ·        E   Listen" if city.speaking_to>=0 else "")
 	if city.alert_time>0: hint=city.message
-	if city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
+	if hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
 		box(306,803,828,56,panel)
 		draw_string(bold,Vector2(306,839),hint,HORIZONTAL_ALIGNMENT_CENTER,828,21,pale)

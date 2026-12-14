@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="What Can Cross"
-config/version="1.3.0"
+config/version="1.4.0"
 run/main_scene="res://mission.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 boot_splash/bg_color=Color(0.055,0.15,0.16,1)
@@ -21,7 +21,15 @@ renderer/rendering_method="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.68,0.8,0.8,1)
 textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/16_bits=false
+reflections/reflection_atlas/reflection_size=128
+reflections/reflection_atlas/reflection_count=4
 [shader_globals]
+sun_source={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
 night={
 "type": "float",
 "value": 0.0
