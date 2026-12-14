@@ -771,6 +771,7 @@ func street(row,index,scenery):
 	if distant: return
 	var length=a.distance_to(b)
 	if historic and length>8: cable_bundle(a,b,dir,side,width,length)
+	if historic and length>8: lane_life(a,b,dir,side,width,length)
 	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
 	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
@@ -1580,9 +1581,9 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 				# Household goods: stacked plastic tubs and buckets.
 				for k in 3:
 					var stack=step_out+half*(k-1)*.75
-					var plastic=[Color("2f7fb6"),Color("d63c3c"),Color("e9c03a"),Color("38a067")][local_rng.randi()%4]
-					var tall=local_rng.randi_range(2,4)*.24
-					slab(stack+UP*tall*.5,dir*.18,UP*tall*.5,outward*.18,plastic)
+					var plastic=[Color("3d74a0"),Color("b5473f"),Color("c9a845"),Color("4a8a62")][local_rng.randi()%4]
+					var tall=local_rng.randi_range(2,4)*.16
+					slab(stack+UP*tall*.5,dir*.13,UP*tall*.5,outward*.13,plastic)
 			else:
 				# A chair by the door for the shopkeeper.
 				var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
@@ -1656,3 +1657,55 @@ func cable_bundle(a,b,dir,side,width,length):
 				var p=start.lerp(end,t)+off-UP*sag*sin(PI*t)
 				quad(props,prev,p,p+UP*.028,prev+UP*.028,tone)
 				prev=p
+
+func lane_life(a,b,dir,side,width,length):
+	# Handcarts with produce under a faded umbrella, and washing strung
+	# across the lane between upper windows.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(b)+29
+	if length>14 and local_rng.randf()<.55:
+		var s=1 if local_rng.randf()<.5 else -1
+		var p=a+dir*local_rng.randf_range(4,length-4)+side*s*(width*.5-.9)
+		var wood=Color("8a6142")
+		slab(p+UP*.78,dir*.8,UP*.04,side*.45,wood)
+		for k in [-1,1]:
+			slab(p+dir*.85*k+UP*.86,dir*.03,UP*.08,side*.45,wood*.85)
+		for k in 3:
+			var heap=p+dir*(k-1)*.52+UP*.86
+			var fruit=[Color("c4572d"),Color("d6a13c"),Color("7d9442"),Color("932e3a"),Color("e2c35a"),Color("5f7f2e")][local_rng.randi()%6]
+			slab(heap,dir*.24,UP*.07,side*.38,fruit)
+		# Wheels and handles.
+		for k in [-1,1]:
+			var hub=p+side*.48*k+UP*.34
+			quad(props,hub-dir*.32-UP*.32,hub+dir*.32-UP*.32,hub+dir*.32+UP*.32,hub-dir*.32+UP*.32,Color("2a2b2a"),1,1,side*k)
+		for k in [-1,1]:
+			var grip=p-dir*.8+side*.38*k+UP*.78
+			quad(props,grip,grip-dir*.9-UP*.12,grip-dir*.9-UP*.08,grip+UP*.04,wood*.8)
+		# Umbrella.
+		var pole=p+dir*.2+UP*.86
+		slab(pole+UP*.85,dir*.02,UP*.85,side*.02,METAL)
+		var crown=pole+UP*1.85
+		var canvas=[Color("d9cfb5"),Color("2d6a4f"),Color("9b2226"),Color("1d4e89")][local_rng.randi()%4]
+		for k in 6:
+			var e0=Vector3(cos(k*TAU/6),0,sin(k*TAU/6))*1.25-UP*.35
+			var e1=Vector3(cos((k+1)*TAU/6),0,sin((k+1)*TAU/6))*1.25-UP*.35
+			var tint=canvas if k%2 else canvas.lerp(Color("efe6d0"),.5)
+			quad(props,crown,crown,crown+e1,crown+e0,tint)
+		prop_collider(p,dir,.6,1.0,1.8)
+	if local_rng.randf()<.45:
+		# Washing line from one side of the lane to the other.
+		var t=local_rng.randf_range(.2,.8)*length
+		var h=local_rng.randf_range(3.6,7.0)
+		var half=side*(width*.5+1.4)
+		var start=a+dir*t-half+UP*h
+		var end=a+dir*(t+local_rng.randf_range(-2,2))+half+UP*h
+		quad(props,start,end,end+UP*.02,start+UP*.02,Color("d8d4c8"))
+		var pieces=local_rng.randi_range(3,6)
+		for k in pieces:
+			var u=(k+1.0)/(pieces+1)
+			var hang=start.lerp(end,u)-UP*.25*sin(PI*u)
+			var across=(end-start).normalized()
+			var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("40403e"),Color("7aa37a")][local_rng.randi()%6]
+			var w=local_rng.randf_range(.25,.42)
+			var drop=local_rng.randf_range(.45,.85)
+			quad(props,hang-across*w,hang+across*w,hang+across*w-UP*drop,hang-across*w-UP*drop,cloth,1,1,dir)
