@@ -8,6 +8,9 @@ var lamps=SurfaceTool.new()
 var pools=SurfaceTool.new()
 var ruin=SurfaceTool.new()
 static var wartime=false
+static var damage_db
+var tile_damage={}
+var level=0
 static var lamp_material
 static var pool_material
 var collision=PackedVector3Array()
@@ -72,6 +75,27 @@ func building(row):
 		floors=1+rng.randi_range(0,4)
 		if rng.randf()<.045: floors+=4
 	var tone=Color(palette[rng.randi()%palette.size()])
+	# Wartime: about a third of buildings stand damaged, a third have lost
+	# their upper floors and a third are flattened to a low shell.
+	var ruin_state=0
+	level=0
+	var tops=[]
+	if wartime:
+		var war_rng=RandomNumberGenerator.new()
+		war_rng.seed=hash(row)+53
+		# UNOSAT, 11 October 2025: 4 destroyed, 3 severe, 2 moderate, 1 possible.
+		level=int(tile_damage.get("b",{}).get(str(building_index),0))
+		tone.a=level/4.0
+		if level==4:
+			ruin_state=2
+			floors=1
+		elif level==3 and floors>1:
+			ruin_state=1
+			floors=maxi(1,floors-war_rng.randi_range(1,floors-1))
+		if ruin_state>0:
+			for i in ring.size():
+				var drop=war_rng.randf_range(.3,2.6) if ruin_state==2 else war_rng.randf_range(-1.4,1.2)
+				tops.append(maxf(.5,floors*3.1-drop))
 	var height=UP*(floors*3.1)
 	var points=PackedVector3Array()
 	for pt in ring:
@@ -86,13 +110,15 @@ func building(row):
 		if outward.dot(a-center)<0: outward=-outward
 		var length=a.distance_to(b)
 		if length<.1: continue
-		quad(wall,a,b,b+height,a+height,tone,maxi(1,roundi(length/3.3)),floors,outward)
+		var ha=height if ruin_state==0 else UP*tops[i-1]
+		var hb=height if ruin_state==0 else UP*tops[i]
+		quad(wall,a,b,b+hb,a+ha,tone,maxi(1,roundi(length/3.3)),floors,outward)
 		if distant: continue
-		collision.append_array(PackedVector3Array([a,b,b+height,a,b+height,a+height]))
+		collision.append_array(PackedVector3Array([a,b,b+hb,a,b+hb,a+ha]))
 		if length<5: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
-		slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
+		if ruin_state==0: slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
 		if floors>1 and length>7:
 			var sunshade=mid+UP*3.13
 			slab(sunshade,dir*(length*.5),UP*.088,outward*.26,Color("968978"))
@@ -146,12 +172,15 @@ func building(row):
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
 		wall_life(a,dir,outward,length,floors,i)
-		if wartime: war_wall(a,b,dir,outward,length,floors)
+		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28:
 			var drain=a+dir*.43+height*.5+outward*.12
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
 		if rng.randf()<.24:
 			slab(mid+outward*.18+UP*3.76,dir*.44,UP*.31,outward*.27,Color("998e74"))
+	if ruin_state>0:
+		collapsed(ring,centroid,floors,ruin_state,tone)
+		return
 	minaret(ring,centroid,height)
 	var triangles=Geometry2D.triangulate_polygon(ring)
 	props.set_color(CONCRETE)
@@ -350,13 +379,37 @@ func rooftop(ring,points,centroid,height,floors,tone):
 				var bend=Vector3(local_rng.randf_range(-.15,.15),0,local_rng.randf_range(-.15,.15))
 				slab((corner+inward+off+UP*stub+tip+bend)*.5,Vector3.RIGHT*.012,(tip-corner-inward-off-UP*stub)*.5,Vector3.BACK*.012,Color("6b3a24"))
 
+static var burnt_material
+
 func add_tree(p,palm,angle,size):
+	var fate=3
+	if wartime:
+		var war_rng=RandomNumberGenerator.new()
+		war_rng.seed=hash(p)+61
+		fate=int(war_rng.randf()*4.0)
+		if fate==0:
+			# A stump left after shelling or cutting for firewood.
+			slab(p+UP*.35*size,Vector3.RIGHT*.2*size,UP*.35*size,Vector3.BACK*.2*size,Color("4a3a2c"))
+			return
 	var tree=MeshInstance3D.new()
 	tree.mesh=trees[1 if palm else 0]
 	tree.position=p
 	tree.rotation.y=angle
 	tree.scale=Vector3.ONE*size
 	tree.visibility_range_end=156
+	if fate<3:
+		if burnt_material==null:
+			burnt_material=StandardMaterial3D.new()
+			burnt_material.vertex_color_use_as_albedo=true
+			burnt_material.albedo_color=Color(.28,.24,.2)
+			burnt_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+		tree.material_override=burnt_material
+	if fate==2:
+		# Snapped and lying across the pavement.
+		tree.rotation=Vector3(1.45,angle,0)
+		tree.position=p+UP*.25*size
+		add_child(tree)
+		return
 	add_child(tree)
 	var trunk=CollisionShape3D.new()
 	trunk.shape=CylinderShape3D.new()
@@ -527,10 +580,14 @@ func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
 	var heap=local_rng.randf_range(1.2,2.4)*size
 	if size>1.2:
 		# A low mound under the loose pieces so big heaps read as one pile.
-		var mound=Color("8f897d")
-		for k in 3:
-			var w=heap*(1.-k*.28)
-			slab(p+UP*(.18+k*.32)*size*.5,dir*w,UP*.18*size*.5,side*w*.45,mound*(1.-k*.06),st)
+		for k in int(6*size):
+			var t=local_rng.randf_range(-1,1)
+			var w=local_rng.randf_range(.5,1.1)*sqrt(size)
+			var piece=dir.rotated(UP,local_rng.randf()*TAU)
+			var tilt=(UP+piece*local_rng.randf_range(-.9,.9)+side*local_rng.randf_range(-.5,.5)).normalized()
+			var across=tilt.cross(piece).normalized()
+			var at=p+dir*t*heap*.8+side*local_rng.randf_range(-.5,.5)*size+UP*(1.-absf(t))*.45*size
+			slab(at,(piece-tilt*piece.dot(tilt)).normalized()*w,tilt*.09,across*w*.6,Color("8f897d")*local_rng.randf_range(.8,1.08),st)
 	for k in int(chunks*sqrt(size)):
 		var r=local_rng.randf_range(.07,.36)
 		var off=dir*local_rng.randf_range(-heap,heap)+side*local_rng.randf_range(-.7,.7)*size
@@ -547,6 +604,27 @@ func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
 	if st==ruin:
 		col.add_to_group("war_collider")
 		col.disabled=not wartime
+
+func collapsed(ring,centroid,floors,state,tone):
+	# Debris inside the broken shell, a pancaked floor slab and a spill outside.
+	if distant: return
+	var war_rng=RandomNumberGenerator.new()
+	war_rng.seed=hash(ring)+71
+	var radius=INF
+	for pt in ring:
+		radius=minf(radius,pt.distance_to(centroid))
+	var c=Vector3(centroid.x,0,centroid.y)
+	var dir=Vector3.RIGHT.rotated(UP,war_rng.randf()*TAU)
+	var size=clampf(radius*.45+(1.2 if state==2 else 0.0),1.2,3.6)
+	rubble(c,dir,dir.cross(UP),war_rng,ruin,size,18)
+	if state==1 and radius>2.5:
+		var top=floors*3.1
+		var tilt=(UP*top*.8+dir*radius*1.6).normalized()
+		var across=dir.cross(UP)
+		slab(c+UP*top*.45,tilt*minf(radius*1.1,top*.55),tilt.cross(across).normalized()*.13,across*minf(radius*.8,4.0),Color("7d776c"),ruin)
+		for k in 6:
+			var tip=c+UP*top*.9+dir*war_rng.randf_range(-radius,radius)*.6+across*war_rng.randf_range(-1,1)
+			slab(tip-UP*.3,dir*.012,UP*.5,across*.012,Color("6b3a24"),ruin)
 
 func war_wall(a,b,dir,outward,length,floors):
 	# Collapsed frontage: a slope of concrete and slabs against the wall.
@@ -573,13 +651,13 @@ func burnt_car(p,d,s,local_rng):
 	col.add_to_group("war_collider")
 	col.disabled=not wartime
 
-func war_street(a,b,dir,side,width,length):
+func war_street(a,b,dir,side,width,length,road_level):
 	# Wartime layer, hidden in January 2023: debris across the carriageway,
 	# collapsed frontage spilling into the road and burnt-out cars.
 	var local_rng=RandomNumberGenerator.new()
 	local_rng.seed=hash(a)+29
 	for n in mini(5,int(length/9)+1):
-		if local_rng.randf()<.2: continue
+		if local_rng.randf()>[0,0,.25,.55,.85][road_level]: continue
 		var t=local_rng.randf_range(.1,.9)
 		var p=a.lerp(b,t)+side*(width*.5+local_rng.randf_range(-1.2,2.2))*(1 if local_rng.randf()<.5 else -1)
 		p.y=0
@@ -604,10 +682,12 @@ func street(row,index,scenery):
 	surface_rng.seed=hash(row)+11
 	var paved=width>=8 or (width>=6 and surface_rng.randf()<.7) or (width>4 and surface_rng.randf()<.5)
 	var damage=surface_rng.randf()*(.7 if width>=8 else 1.0)
-	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(1.0 if paved else 0.0,damage,0))
+	# UNOSAT and UN-Habitat road assessment, May 2024.
+	var road_level=int(tile_damage.get("r",{}).get(index,0)) if wartime else 0
+	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(1.0 if paved else 0.0,damage,road_level/4.0))
 	if distant: return
 	var length=a.distance_to(b)
-	if length>8 and wartime: war_street(a,b,dir,side,width,length)
+	if length>8 and wartime and road_level>0: war_street(a,b,dir,side,width,length,road_level)
 	if length>8 and surface_rng.randf()<.05+damage*.08: rubble((a+b)*.5+side*(width*.5-.4)*(1 if surface_rng.randf()<.5 else -1),dir,side,surface_rng)
 	if width>=8:
 		for i in range(1,int(length)-1,6):
@@ -702,6 +782,18 @@ func prepare(tree_meshes,low_detail):
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func build_slice(data,materials,scenery,deadline):
+	if building_index==0 and street_index==0 and tile_damage.is_empty() and wartime:
+		if damage_db==null:
+			damage_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/damage.json"))
+		# Tiles were keyed by street midpoints when the map was built.
+		var key=""
+		if data[0].size():
+			var r=data[0][0]
+			key="%d_%d"%[floori((r[1]+r[3])*.5/160),floori((r[2]+r[4])*.5/160)]
+		elif data[1].size():
+			var r=data[1][0]
+			key="%d_%d"%[floori(r[1]/160),floori(r[2]/160)]
+		tile_damage=damage_db.get(key,{})
 	while building_index<data[1].size():
 		building(data[1][building_index])
 		building_index+=1

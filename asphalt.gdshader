@@ -16,10 +16,11 @@ void fragment() {
 	float fine = texture(sand, ground * .41).r;
 	float across = abs(UV.x-.5);
 	float paved = COLOR.r;
-	float damage = mix(COLOR.g, .75+.25*COLOR.g, war);
+	float war_level = COLOR.b;
+	float damage = mix(COLOR.g, max(COLOR.g*.6, war_level), war);
 	float fade = smoothstep(25.,100.,length(VERTEX));
 	// Asphalt crumbles from the edges into the sand beneath, more on worn streets.
-	float bite = .36 - damage*.12 - war*.12 + .1*(grit-.5) + .05*(fine-.5);
+	float bite = .36 - damage*.12 - war*war_level*.14 + .1*(grit-.5) + .05*(fine-.5);
 	float broken = smoothstep(bite, bite+.025, across);
 	float edge = smoothstep(.34,.52,across+.07*(grit-.5));
 	float wear = (1.-fade)*edge*(.16+.2*grit);
@@ -52,7 +53,7 @@ void fragment() {
 	float cp = pick2(big + 3.1);
 	vec2 crater_at = (big + .2 + .6*vec2(cp, fract(cp*31.))) * 40.;
 	float dist = length(ground - crater_at) + 1.2*(fine-.5);
-	float crater = step(.93-war*.35, fract(cp*17.)) * damage;
+	float crater = step(.93-war*.5*war_level, fract(cp*17.)) * max(damage, .5);
 	float pit = smoothstep(3.2, 2.4, dist) * crater;
 	float rim = smoothstep(4.6, 3.6, dist) * smoothstep(2.6, 3.4, dist) * crater;
 	col = mix(col, dirt*.45 + vec3(.02), pit*(.6+.4*smoothstep(2.5,.0,dist)));
