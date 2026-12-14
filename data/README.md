@@ -14,4 +14,4 @@ After rebuilding the map, run `python3 tools/streets.py` from the project root u
 
 - `parking` adjusts a decorative vehicle’s distance from the start of a street segment, or skips the space when it would obstruct a road or building.
 - `walk` clips pavement spans at junctions. `garden` marks space for a planted bed, bench or market stand. These decorations are fictional.
-- The ten stops in `walks.json` pair with the fictional resident stories in `voices.json` in the same order. No dialogue is a recorded interview.
+- The ten stops in `walks.json` pair with the fictional resident stories in `voices.json` by district name. [Dialogue sources and voice credits](DIALOGUE.md) describe the fictional scenes and synthetic Arabic performances.

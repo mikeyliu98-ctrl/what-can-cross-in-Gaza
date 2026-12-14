@@ -52,7 +52,9 @@ var speed = 0.0
 var fuel = 30.0
 var page = "title"
 var back = "title"
-var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true}
+var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true,"Arabic voices":true}
+var speech=preload("res://dialogue.gd").new()
+var note_site=0
 var notice = ""
 var fade = 0.0
 var wait = 0.0
@@ -82,6 +84,7 @@ func _ready():
 	fill.omni_range=3.0
 	fill.light_color=Color("ffede0")
 	fill.light_energy=.75
+	add_child(speech)
 	add_child(audio)
 	add_child(engine)
 	engine.stream = sound(56,0.5,true)
@@ -464,6 +467,22 @@ func camera_pose():
 		cam.position=target+Vector3(0,10,9.3)
 		cam.look_at(target+Vector3(0,0,-0.85))
 
+func voice_for_page():
+	match page:
+		"note": return book.sites[note_site].voice
+		"arrival": return book.sites[arrived].voice
+		"evac": return book.sites[book.affected].voice
+		"inland_result": return book.sites[2].voice
+		"dispatch": return book.incident
+		"border","denied","storage","choice","checkpoint","complete","loss": return page
+	return ""
+
+func sync_speech():
+	speech.enabled=options["Arabic voices"]
+	var id=voice_for_page()
+	if speech.clip!=id:
+		speech.cue(id)
+
 func _physics_process(dt):
 	elapsed+=dt
 	if page=="profile" or page=="title": player.animate(dt,0)
@@ -487,6 +506,7 @@ func _physics_process(dt):
 		engine.stop()
 	var capture=page=="" and not driving and not overhead
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
+	sync_speech()
 	world.tick(elapsed,book)
 	camera_pose()
 	ui.queue_redraw()
@@ -519,6 +539,11 @@ func action(key):
 			page="board"
 		"shift":
 			shift=(shift+1)%book.data.variants.size()
+		"notes":
+			note_site=0
+			page="note"
+		"next_note":
+			note_site=(note_site+1)%3
 		"settings":
 			back=page
 			page="settings"
@@ -609,7 +634,14 @@ func _input(e):
 		return
 	var k=e.physical_keycode
 	if page!="":
-		if k==KEY_ESCAPE and page=="profile":
+		if page in ["board","note"] and k in [KEY_1,KEY_2,KEY_3]:
+			note_site=k-KEY_1
+			page="note"
+		elif k==KEY_ESCAPE and page=="note":
+			page="board"
+		elif k==KEY_R:
+			speech.replay()
+		elif k==KEY_ESCAPE and page=="profile":
 			action("saved")
 		elif k==KEY_ESCAPE and page=="plan":
 			action("board")

@@ -177,6 +177,7 @@ func board():
 	btn("settings","Effects & subtitles",470,759,265,64)
 	if b.entry=="Pending": btn("plan","Plan load",752,759,213,64)
 	btn("finish","End shift",1111,759,216,64)
+	btn("notes","Voice notes     /     1   2   3",586,71,272,56)
 
 func hud():
 	var distance=-game.truck.position.z
@@ -230,23 +231,42 @@ func hud():
 		if game.options["Sound captions"]: txt("["+game.subtitle+"]",210,783,18,grey)
 
 func card(heading,body,buttons,tag="DIMA     /     DISPATCH"):
-	var y=450-(280+buttons.size()*67)/2.0
+	var spoken=game.speech.radio_text()
+	var extra=160 if not spoken.is_empty() else 0
+	var y=450-(280+extra+buttons.size()*67)/2.0
 	rect(321,y,798,900-y*2,paper)
 	rect(321,y,798,7,pop)
 	txt(tag,369,y+51,21,teal,bold)
-	txt(heading,369,y+118,53,ink,title)
+	var size=53
+	while size>32 and title.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>701:
+		size-=1
+	txt(heading,369,y+118,size,ink,title)
 	paragraph(body,369,y+166,697,24)
+	if extra:
+		var top=y+242
+		rect(369,top,702,149,ink)
+		txt(spoken[0].to_upper()+"     /     ARABIC",388,top+29,17,pop,bold)
+		if game.speech.enabled: txt("R    /    REPLAY",949,top+29,17,paper,bold)
+		var arabic=game.speech.arabic_font
+		var point_size=26
+		while point_size>16 and arabic.get_string_size(spoken[1],HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x>660:
+			point_size-=1
+		draw_string(arabic,Vector2(388,top+72),spoken[1],HORIZONTAL_ALIGNMENT_RIGHT,662,point_size,paper)
+		paragraph(spoken[2],388,top+107,662,21,paper,2)
 	for i in buttons.size():
-		btn(buttons[i][0],buttons[i][1],369,y+251+i*67,702,56,i==0)
+		btn(buttons[i][0],buttons[i][1],369,y+251+extra+i*67,702,56,i==0)
 
 func dialog():
 	match last:
+		"note":
+			var site=b.sites[game.note_site]
+			card(site.name.to_upper(),site.line,[["next_note","Next message    /    "+b.sites[(game.note_site+1)%3].lead],["board","Return to dispatch    /    Esc"]],"VOICE NOTE   %d OF 3    /    %s    /    %s"%[game.note_site+1,site.time,site.access.to_upper()])
 		"settings":
 			var buttons=[]
 			for k in game.options:
 				buttons.append([k,k+"     /     "+("On" if game.options[k] else "Off")])
 			buttons.append(["back","Return"])
-			card("EFFECTS & SUBTITLES","All dialogue appears as text. Turn off shake, flash and sudden sounds for reduced effects. The aftermath and dispatch reports remain visible.",buttons,"PREFERENCES")
+			card("EFFECTS & SUBTITLES","Arabic voices are synthetic. Spoken lines have Arabic and English subtitles. Sound captions describe effects. Dispatch reports stay visible.",buttons,"PREFERENCES")
 		"arrival":
 			var s=b.sites[game.arrived]
 			var available=b.ids("truck",s.kind).size()
@@ -297,7 +317,7 @@ func dialog():
 		"closing":
 			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["sources","Read the sources"],["credits","Credits"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
 		"credits":
-			card("WHAT CAN CROSS?","Map © OpenStreetMap contributors (ODbL). Art includes MakeHuman and Poly Haven assets. WFP mark © WFP. "+LIGHT,[["closing","Return"]],"CREDITS")
+			card("WHAT CAN CROSS?","Map © OpenStreetMap contributors (ODbL). MakeHuman and Poly Haven assets. WFP mark © WFP. Fictional dialogue. Synthetic Arabic by Piper (Kareem and ClArTTS). See data/DIALOGUE.md for sources.",[["closing","Return"]],"CREDITS")
 
 func debrief():
 	rect(96,50,1248,800,paper)

@@ -28,6 +28,7 @@ var base_yaw=0.0
 var walk_speed=0.0
 var talking=false
 var gesture=0.0
+var face:ShaderMaterial
 var eyes=[]
 
 func joint(parent,x,y,z):
@@ -95,6 +96,9 @@ func _ready():
 func _process(dt):
 	if not visible: return
 	animate(dt,walk_speed)
+	animate_gesture(dt)
+
+func animate_gesture(dt):
 	var t=Time.get_ticks_msec()*.001+variant
 	gesture=move_toward(gesture,1.0 if talking else 0.0,dt*3)
 	head.rotation.y=(.22-.15*gesture)*sin(t*.71)
@@ -146,7 +150,7 @@ func rebuild():
 	part(trunk,0,-.013,0,.421,.17,.285,DENIM)
 	part(trunk,0,.53,0,.16,.22,.155,skin)
 	head=joint(trunk,0,.71,-.023)
-	var face=ShaderMaterial.new()
+	face=ShaderMaterial.new()
 	face.shader=preload("res://skin.gdshader")
 	face.set_shader_parameter("complexion",Color(skin))
 	face.set_shader_parameter("stubble",broad)

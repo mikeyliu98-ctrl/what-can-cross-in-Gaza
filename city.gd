@@ -6,16 +6,12 @@ var world=preload("res://yard.gd").new()
 var people=[]
 var social_cell=Vector2i.MAX
 var speaking_to=-1
-var voices=JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
+var speech=preload("res://dialogue.gd").new()
+var scene_id=""
+var auto_reply=true
+var reply_delay=0.0
+var speech_levels=JSON.parse_string(FileAccess.get_file_as_string("res://data/speech_levels.json"))
 const NAMES=["Samer","Khaled","Hanan","Omar","Salma","Lina"]
-const SMALL_TALK=[
-	["The rest of the crew will meet us here. I’ve got a flask of coffee if you’d like some.", "There are tiny cups in my bag. I always carry one extra."],
-	["I’m waiting for my brother. He always brings the bread.", "I could go and meet him, but then we’d both end up standing on different corners."],
-	["I learned that stitch from my aunt. It took a summer.", "At first she had me sew a single row of crosses. Only then did she let me try a cypress tree."],
-	["We’ve kept a spare chair for you. Come have tea.", "My son insists on pouring it himself. He can just about reach the table now."],
-	["My neighbour grows mint on her balcony. She gave me a cutting.", "Three little leaves in an old tin. This morning I counted seven."],
-	["Do you remember the old bookshop on this street?", "The owner used to put the poetry outside so people could read while they waited for the bus."]
-]
 var conversation=[]
 var line=0
 var speaker=-1
@@ -97,6 +93,8 @@ func _ready():
 	var settings=ConfigFile.new()
 	settings.load("user://settings.cfg")
 	shake=settings.get_value("effects","Camera shake",true)
+	speech.enabled=settings.get_value("effects","Arabic voices",true)
+	add_child(speech)
 	var data=read_tile("index")
 	water=coords(data.coast)
 	water.append(Vector2(-6200,-4400))
@@ -387,7 +385,13 @@ func close_note():
 	else: close_map()
 
 func close_map():
-	if mode=="talk": people[speaker].talking=false
+	if mode=="talk":
+		player.head.rotation=Vector3.ZERO
+		player.gesture=0
+		clear_mouths()
+		people[speaker].talking=false
+		player.talking=false
+		speech.cue("")
 	mode=""
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	ui.queue_redraw()
@@ -459,20 +463,43 @@ func axis(a,b):
 
 func listen():
 	speaker=speaking_to
-	people[speaker].talking=true
 	people[speaker].walk_speed=0
 	line=0
 	mode="talk"
 	alert_time=0
-	conversation=voices[nearest].slice(1) if speaker==1 else SMALL_TALK[speaker]
+	scene_id=speech.script_data.districts[walks[nearest][0]] if speaker==1 else NAMES[speaker].to_lower()
+	conversation=speech.script_data.residents[scene_id]
+	speak_line()
 	var toward=people[speaker].position-player.position
 	talk_heading=atan2(-toward.x,-toward.z)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	ui.queue_redraw()
 
+func clear_mouths():
+	for actor in [player,people[speaker]]:
+		actor.face.set_shader_parameter("speech_open",0.0)
+
+func animate_speech(dt):
+	var actor=player if line==1 else people[speaker]
+	var levels=speech_levels.get(speech.clip,"")
+	var pos=speech.get_playback_position()*25 if speech.playing else -1.0
+	var amount=0.0
+	if pos>=0 and int(pos)+1<levels.length():
+		amount=lerpf(float(levels[int(pos)]),float(levels[int(pos)+1]),fposmod(pos,1.0))/9.0
+	actor.face.set_shader_parameter("speech_open",amount)
+	player.animate_gesture(dt)
+
+func speak_line():
+	reply_delay=.55
+	clear_mouths()
+	people[speaker].talking=line!=1
+	player.talking=line==1
+	speech.cue(speech.line_id(scene_id,line,player.identity))
+
 func advance_talk():
 	line+=1
 	if line>=conversation.size(): close_map()
+	else: speak_line()
 
 func _input(e):
 	if mode=="talk":
@@ -481,6 +508,12 @@ func _input(e):
 		elif e is InputEventKey and e.pressed and not e.echo:
 			match e.physical_keycode:
 				KEY_ESCAPE: close_map()
+				KEY_R:
+					reply_delay=.55
+					speech.replay()
+				KEY_P:
+					auto_reply=not auto_reply
+					reply_delay=.55
 				KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: advance_talk()
 		return
 	if mode=="map" and ui.map_input(e): return
@@ -548,6 +581,11 @@ func _physics_process(dt):
 		people[speaker].rotation.y=lerp_angle(people[speaker].rotation.y,talk_heading+PI,turn)
 		look=lerpf(look,-.09,turn)
 		player.animate(dt,0)
+		animate_speech(dt)
+		# A final line stays on screen until the player leaves.
+		if auto_reply and speech.enabled and not speech.playing and line<conversation.size()-1:
+			reply_delay-=dt
+			if reply_delay<=0: advance_talk()
 	if mode=="":
 		walk_residents(dt)
 		autosave_in-=dt

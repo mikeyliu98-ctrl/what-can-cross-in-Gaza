@@ -330,14 +330,19 @@ func draw_heading(here):
 		draw_polyline(PackedVector2Array([mark+edge+Vector2(0,-6),mark+edge*1.6,mark+edge+Vector2(0,6)]),amber,3,true)
 
 func draw_conversation():
-	box(0,665,1440,235,Color(.044,.064,.053,.94))
-	box(111,702,38,3,amber)
-	var name_label=city.NAMES[city.speaker].to_upper()
-	text(name_label+"    /    "+city.walks[city.nearest][0].to_upper(),166,711,23,amber,bold)
-	text("FICTIONAL CONVERSATION",1092,711,17,muted,bold)
-	draw_multiline_string(regular,Vector2(111,768),city.conversation[city.line],HORIZONTAL_ALIGNMENT_LEFT,1218,28,2,pale)
-	text("E or click    /    "+("Tell me more" if city.line==0 else "Say goodbye"),111,862,20,amber,bold)
-	text("Esc    /    Leave",1179,862,20,muted,bold)
+	box(0,635,1440,265,Color(.044,.064,.053,.94))
+	box(111,675,38,3,amber)
+	var who=city.player.identity.first_name() if city.line==1 else city.NAMES[city.speaker]
+	text(who.to_upper()+"    /    "+city.walks[city.nearest][0].to_upper(),166,684,23,amber,bold)
+	text("FICTIONAL CONVERSATION    /    %d OF 3"%(city.line+1),1020,684,17,muted,bold)
+	var row=city.conversation[city.line]
+	draw_string(city.speech.arabic_font,Vector2(111,745),row[0],HORIZONTAL_ALIGNMENT_RIGHT,1218,33,pale)
+	draw_multiline_string(regular,Vector2(111,795),row[1],HORIZONTAL_ALIGNMENT_LEFT,1218,27,2,pale)
+	text("E or click    /    "+["Reply","Listen","Say goodbye"][city.line],111,868,20,amber,bold)
+	if city.speech.enabled:
+		text("R    /    Replay voice",465,868,20,muted,bold)
+		text("P    /    Auto-advance "+("on" if city.auto_reply else "off"),796,868,20,muted,bold)
+	text("Esc    /    Leave",1179,868,20,muted,bold)
 
 func _draw():
 	if city==null: return

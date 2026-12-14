@@ -1,12 +1,333 @@
-[
-  ["The harbour", "See the blue paint on that boat? My uncle mixed the colour himself.", "The tin ran out halfway. One side was the sea, the other was the sky. You could always tell which way he was going."],
-  ["Al-Shati", "We mended our fishing nets in the shade between the houses.", "As children we had one job. Hold the line tight. We would walk backwards until someone called out that we’d gone far enough."],
-  ["Sheikh Radwan", "Every August the neighbours would bring round a bowl of figs.", "You had to send the bowl back full. My mother usually made rice pudding with a little orange blossom water."],
-  ["Rimal", "I once spent a whole afternoon here choosing a frame for a photograph.", "It was a picture of my parents before they met. Two portraits, side by side. The man at the shop cut the mount himself."],
-  ["City centre", "There was a stationer here who let you try every pen in the shop.", "He kept the scraps of paper. One day he showed me my own name in a child’s handwriting. I’d written it years before."],
-  ["Old City", "Do you smell the cardamom? It takes me back to the market on Thursday mornings.", "The grocer used to tuck a few pods into our bag of coffee. On the way home we could smell it through the paper."],
-  ["Shuja’iyya", "My grandmother baked bread for half the street on Fridays.", "She pressed a little pattern into each loaf with the teeth of a comb. We all knew which ones were ours."],
-  ["Zeitoun", "We used to have a race to see who could fill the first basket of olives.", "My little cousin always won. Then we realised his grandfather was slipping handfuls into the basket when our backs were turned."],
-  ["Tel al-Hawa", "A kite landed on our roof one summer. The tail was made of old exercise books.", "There was a name on one of the pages. My sister knew the family, so we took it back. They taught us to make our own."],
-  ["Eastern streets", "Do you know the song about the little bird? My father whistled it on his way home.", "We’d hear him before we saw him. Even now I sometimes find myself whistling the second part."]
-]
+{
+  "districts": {
+    "The harbour": "harbour",
+    "Al-Shati": "shati",
+    "Sheikh Radwan": "figs",
+    "Rimal": "rimal",
+    "City centre": "books",
+    "Old City": "market",
+    "Shuja’iyya": "bread",
+    "Zeitoun": "harvest",
+    "Tel al-Hawa": "kite",
+    "Eastern streets": "song"
+  },
+  "residents": {
+    "harbour": [
+      [
+        "سامعين صوت الموتور؟ هادا خالي.",
+        "Hear that engine? That’s my uncle."
+      ],
+      [
+        "وكيف عرفت من بعيد؟",
+        "How can you tell from here?"
+      ],
+      [
+        "بطفي مرتين قبل ما يوصل. هاي واحدة.",
+        "It cuts out twice before he gets in. There’s the first one."
+      ]
+    ],
+    "shati": [
+      [
+        "كنا نقعد هان نرقع شبك أبوي.",
+        "We’d sit here mending my dad’s nets."
+      ],
+      [
+        "وإنت كنت تعرف ترقع؟",
+        "You knew how to mend a net?"
+      ],
+      [
+        "أنا؟ لا، أنا كنت أفك العقد اللي عملتها.",
+        "Me? I’d just sit there undoing my own knots."
+      ]
+    ],
+    "figs": [
+      [
+        "جارتنا بعتت صحن تين. صار له أسبوع عنا.",
+        "Our neighbour sent over some figs. We’ve had the plate a week."
+      ],
+      [
+        "لسا عندكم الصحن؟",
+        "You still haven’t given it back?"
+      ],
+      [
+        "أمي بتقول عيب يرجع فاضي. مستنيينها تعمل رز بحليب.",
+        "Mum says it can’t go back empty. We’re waiting for her to make rice pudding."
+      ]
+    ],
+    "rimal": [
+      [
+        "في صورة عرس أختي، كلنا بنطلع على الباب.",
+        "In my sister’s wedding photo we’re all looking at the door."
+      ],
+      [
+        "مين اللي دخل؟",
+        "Who came in?"
+      ],
+      [
+        "ولا حدا. المصور قال وين العريس؟ وهو واقف جنبه.",
+        "Nobody. The photographer asked where the groom was. He was right beside him."
+      ]
+    ],
+    "books": [
+      [
+        "شريت نفس الرواية مرتين من هالمكتبة.",
+        "I bought the same novel twice at this bookshop."
+      ],
+      [
+        "يعني، نسيت إنها عندك؟",
+        "Forgot you had it?"
+      ],
+      [
+        "لا، أعرتها لصاحبي. هلقيت عنده النسختين.",
+        "No, I lent it to a friend. Now he’s got both copies."
+      ]
+    ],
+    "market": [
+      [
+        "وأنا صغير، ضعت في سوق الزاوية.",
+        "I got lost in Al-Zawiya market when I was little."
+      ],
+      [
+        "طيب، وين لقوك بالآخر؟",
+        "Where did they find you?"
+      ],
+      [
+        "عند بياع القرفة. أمي شمت ريحة بلوزتي وضحكت.",
+        "By the cinnamon stall. Mum smelled my shirt and burst out laughing."
+      ]
+    ],
+    "bread": [
+      [
+        "ستي كانت تعمل تلات نقط على كل رغيف.",
+        "My grandmother would put three dots on each loaf."
+      ],
+      [
+        "عشان تعرف خبزها عند الفرن؟",
+        "So she’d know which bread was hers at the bakery?"
+      ],
+      [
+        "آه، وخالتي برضه تلاتة. كل جمعة نفس الخناقة.",
+        "Yeah. My aunt did three too. Same argument every Friday."
+      ]
+    ],
+    "harvest": [
+      [
+        "يوم قطف الزيتون، إلي شغلة واحدة.",
+        "I get one job when we pick olives."
+      ],
+      [
+        "تفرش الشراشف؟",
+        "Spreading the sheets?"
+      ],
+      [
+        "لا، أعمل الشاي. مرة نسيت النعنع، لساتهم بحكوا فيها.",
+        "Making tea. I forgot the mint once. They still bring it up."
+      ]
+    ],
+    "kite": [
+      [
+        "مبارح نزلت طيارة ورق على سطحنا.",
+        "A kite landed on our roof yesterday."
+      ],
+      [
+        "عرفتوا لمين؟",
+        "Did you find out whose it was?"
+      ],
+      [
+        "الذيل من دفتر حساب. الاسم والصف، وعشرة من عشرة.",
+        "The tail was a maths page. Name, class, and ten out of ten."
+      ]
+    ],
+    "song": [
+      [
+        "أبوي كان يصفر وهو راجع من الشغل.",
+        "Dad used to whistle on his way home from work."
+      ],
+      [
+        "نفس اللحن كل يوم؟",
+        "Same tune every day?"
+      ],
+      [
+        "آه، نصه بس. أمي تكمله من الشباك.",
+        "Yeah, just half of it. Mum finished it from the window."
+      ]
+    ],
+    "samer": [
+      [
+        "قهوة؟ ضل في الترمس فنجان.",
+        "Coffee? There’s one cup left in the flask."
+      ],
+      [
+        "طيب، وإنت شربت؟",
+        "Have you had any?"
+      ],
+      [
+        "شربت أربعة. بكفيني، والله.",
+        "I’ve had four. I’m good, really."
+      ]
+    ],
+    "hanan": [
+      [
+        "شايفين هالسروة؟ أول شي طرزته.",
+        "See this cypress tree? First thing I ever embroidered."
+      ],
+      [
+        "قديش أخدت منك؟",
+        "How long did it take you?"
+      ],
+      [
+        "صيف بحاله. كنت أطرز سطر، وخالتي تفك سطر.",
+        "All summer. I’d stitch a row and my aunt would unpick it."
+      ]
+    ],
+    "omar": [
+      [
+        "استنوا شوي، ابني بصب الشاي.",
+        "Wait a second, my son’s pouring the tea."
+      ],
+      [
+        "صار يقدر يوصل للطاولة؟",
+        "He can reach the table now?"
+      ],
+      [
+        "جاب كرسي. هو طول، ولا الكرسي؟",
+        "He got a chair. I can’t tell which one’s grown."
+      ]
+    ],
+    "salma": [
+      [
+        "هالنعنع كان تلات ورقات في علبة جبنة.",
+        "That mint was three leaves in an old cheese tin."
+      ],
+      [
+        "كل هادا من تلات ورقات؟",
+        "All that from three leaves?"
+      ],
+      [
+        "آه، هلقيت بدي علبة تانية. بدكم شوي؟",
+        "Yeah, now I need another tin. Want some?"
+      ]
+    ],
+    "lina": [
+      [
+        "عندي كتاب إلك، بس فيه شخابيط.",
+        "I’ve got a book for you. It’s a bit scribbled in."
+      ],
+      [
+        "مين كتب عليه؟",
+        "Who wrote in it?"
+      ],
+      [
+        "أنا وأختي. كل ما نختلف، نكتب على الهامش.",
+        "Mine and my sister’s. Every time we disagreed we wrote in the margins."
+      ]
+    ]
+  },
+  "radio": {
+    "rana": [
+      "Rana",
+      "الدخان تعبنا. ما فيش غاز. بدنا خبز أو إشي جاهز.",
+      "The smoke’s getting to us. We’re out of gas. We need bread or something ready to eat."
+    ],
+    "sami": [
+      "Sami",
+      "من الصبح وأنا بزيد مية على العدس. إمتى راح توصلوا؟",
+      "I’ve been adding water to the lentils all morning. When will you get here?"
+    ],
+    "hala": [
+      "Hala",
+      "مبارح وزعنا آخر طرد. ممكن تخلوا لنا أربع طرود؟",
+      "We gave out the last parcel yesterday. Can you set four aside for us?"
+    ],
+    "noon": [
+      "Sami",
+      "طفي آخر بابور. حتى خزان المية فضي.",
+      "The last stove went out. Even the water tank’s empty."
+    ],
+    "north_yes": [
+      "Hala",
+      "هيني سامعاكم. فتح الطريق؟ طيب، إحنا هان.",
+      "I can hear you now. The road’s open? Okay, we’re here."
+    ],
+    "north_no": [
+      "Hala",
+      "يعني مش راح توصلوا؟ طيب، بلغوني لو تغير إشي.",
+      "So you won’t make it? Okay. Call me if anything changes."
+    ],
+    "border": [
+      "Dima",
+      "معكم ديما. ورق الشحنة معكم؟",
+      "It’s Dima. Have you got the papers for the load?"
+    ],
+    "denied": [
+      "Dima",
+      "رجعونا. خلوا الصناديق في الساحة لو سمحتوا.",
+      "They turned us back. Please leave the crates in the yard."
+    ],
+    "storage": [
+      "Dima",
+      "مشي الحال، الأكل دخل. لسا بنستنى رد عالشمال.",
+      "The food got through. We’re still waiting to hear about going north."
+    ],
+    "choice": [
+      "Dima",
+      "سامي سأل عنكم مرتين. معه للضهر بس.",
+      "Sami’s asked about you twice. He’s only got until noon."
+    ],
+    "checkpoint": [
+      "Dima",
+      "لحظة، خليني أرجع أسألهم عالشمال.",
+      "One second, let me ask again about heading north."
+    ],
+    "complete": [
+      "Dima",
+      "وصلني الوصل. يعطيكم العافية.",
+      "I’ve got the receipt. Thanks for your work."
+    ],
+    "evac_rana": [
+      "Rana",
+      "وقفوا التنزيل. جانا أمر إخلاء. الناس طالعة.",
+      "Stop unloading. We got an evacuation order. People are leaving."
+    ],
+    "evac_sami": [
+      "Sami",
+      "لا تنزلوا إشي. جانا أمر إخلاء. بدي أطفي النار.",
+      "Don’t unload anything. We got an evacuation order. I have to turn off the stove."
+    ],
+    "evac_hala": [
+      "Hala",
+      "خلوا الصناديق. إجانا أمر إخلاء. في ناس لسا هان.",
+      "Leave the crates. We got an evacuation order. Some people are still here."
+    ],
+    "moved_rana": [
+      "Rana",
+      "وصلوا عنا. معهم أطفال. ما بنقدر نطبخ.",
+      "They’re here. There are kids with them. We can’t cook here."
+    ],
+    "moved_hala": [
+      "Hala",
+      "هلقيت وصلوا. بدنا أكل جاهز إلهم كمان.",
+      "They just got here. We’ll need ready-to-eat food for them too."
+    ],
+    "suspended": [
+      "Dima",
+      "في ناس ضلوا هان. ما بنقدر نرجع نوزع.",
+      "Some people stayed. We can’t start handing out food again."
+    ],
+    "loss": [
+      "Dima",
+      "عادل رد علي. هو مصاب، بس صاحي.",
+      "Adel answered me. He’s hurt, but he’s conscious."
+    ],
+    "colleague": [
+      "Dima",
+      "عادل توفي. الصبح كان عندي، جاب قهوة.",
+      "Adel died. He was here this morning. He brought coffee."
+    ],
+    "player": [
+      "Dima",
+      "كنا بنحكي قبل التسليم بشوي. بدي دقيقة.",
+      "We were talking just before the handoff. Give me a minute."
+    ]
+  }
+}

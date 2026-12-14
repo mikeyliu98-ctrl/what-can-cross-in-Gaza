@@ -20,10 +20,12 @@ func _init(index = 0):
 	variant = data.variants[index]
 	for site in sites:
 		site.received = 0
+		site.voice = site.lead.to_lower()
 		if not site.has("time") or not site.has("line"):
 			site.time = "Unknown"
 			site.line = "No current report. Need remains on file."
 			site.access = "Unknown"
+			site.voice = ""
 	for kind in cargo:
 		for i in int(cargo[kind].count):
 			crates[kind + str(i+1)] = {"kind":kind,"state":"yard","slot":-1,"site":-1}
@@ -31,7 +33,8 @@ func _init(index = 0):
 func clock():
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
-func update(i, access, line):
+func update(i, access, line, voice):
+	sites[i].voice = voice
 	sites[i].access = access
 	sites[i].time = clock()
 	sites[i].line = line
@@ -39,7 +42,7 @@ func update(i, access, line):
 func advance(n):
 	minutes += n
 	if minutes >= 720 and sites[1].access == "Open":
-		update(1,"Closed","The water tank is empty and the last burner's out. Please hold the dry food.")
+		update(1,"Closed","The water tank is empty and the last burner's out. Please hold the dry food.","noon")
 		record.append("The kitchen ran out of water and fuel at noon.")
 
 func ids(state, kind = ""):
@@ -90,7 +93,7 @@ func inland():
 		return
 	advance(65)
 	var yes = variant.inland == "Open"
-	update(2,variant.inland,"Movement cleared. I can receive parcels here." if yes else "Movement denied at the inland checkpoint. We still need the parcels.")
+	update(2,variant.inland,"Movement cleared. I can receive parcels here." if yes else "Movement denied at the inland checkpoint. We still need the parcels.","north_yes" if yes else "north_no")
 	record.append("Inland movement " + ("authorized." if yes else "denied. North gardens remains out of reach."))
 
 func can_receive(i, id):
@@ -120,7 +123,7 @@ func disrupt(i):
 	affected = i
 	var site = sites[i]
 	if incident == "evacuation":
-		update(i,"On hold","An Israeli military evacuation order just reached us. Families are moving. Stop unloading.")
+		update(i,"On hold","An Israeli military evacuation order just reached us. Families are moving. Stop unloading.","evac_"+site.lead.to_lower())
 		record.append("Evacuation order at " + site.name + ". Handoff suspended.")
 		return
 	disabled = true
@@ -129,9 +132,9 @@ func disrupt(i):
 	record.append("An Israeli military airstrike disabled the truck and destroyed all food aboard.")
 	medical = "Adel is hurt but conscious. The crew survived. Other injuries remain unknown."
 	if incident == "truck":
-		update(i,"Open","We can take one parcel already on the ground. Then everyone must leave.")
+		update(i,"Open","We can take one parcel already on the ground. Then everyone must leave.","loss")
 	else:
-		update(i,"Closed","Dispatch has suspended all movement here. Withdraw.")
+		update(i,"Closed","Dispatch has suspended all movement here. Withdraw.",incident)
 		if incident == "player":
 			medical = coordinator+", our coordinator, died in the strike. We spoke just before the handoff. Other injuries are unknown."
 		elif incident == "colleague":
@@ -150,8 +153,8 @@ func verify():
 	if sites[src].kind == "R":
 		sites[src].need -= moved
 	sites[dest].need += 2 if src == 1 else maxi(1,moved)
-	update(src,"Closed","Some families remain. We cannot reopen the distribution point.")
-	update(dest,sites[dest].access,"Families have reached us. We need ready-to-eat food here, subject to access.")
+	update(src,"Closed","Some families remain. We cannot reopen the distribution point.","suspended")
+	update(dest,sites[dest].access,"Families have reached us. We need ready-to-eat food here, subject to access.","moved_"+sites[dest].lead.to_lower())
 	record.append("Reports verified. Families moved toward " + sites[dest].name + ". Some stayed behind.")
 
 func close():

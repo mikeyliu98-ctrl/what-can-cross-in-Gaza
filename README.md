@@ -10,6 +10,14 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
+## Arabic conversations
+
+The game includes 15 three-turn conversations in free roam and 21 dispatch and site messages, with 96 offline audio clips across the three playable characters. The dialogue uses colloquial Palestinian Arabic and shows both Arabic and English subtitles. The voices use regional synthetic speech models. A Gazan speaker has yet to review the accent. See the [published interviews, first-person essays and voice credits](data/DIALOGUE.md).
+
+- **Explore Gaza City** and walk up to a resident. Press **E** to talk. The first two turns advance after the voice finishes. **P** toggles automatic replies. **R** replays the line. Press **E** or click to continue, or **Esc** to leave.
+- **Start a shift** and choose **Voice notes** on the dispatch board. Use **1**, **2** or **3** to hear a specific site. Press **R** to replay a spoken message and **Esc** to return from voice notes.
+- Under **Effects & subtitles**, switch **Arabic voices** off for manual reading. Sound captions are a separate option.
+
 ## Gaza City edition
 
 Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Both modes use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
@@ -46,7 +54,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.2-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.3-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -85,6 +93,7 @@ Before distributing on macOS, validate launch, keyboard and trackpad input, audi
 Run after import. A failing assertion gives a nonzero exit status.
 
 ```sh
+godot --headless --script tests/dialogue.gd
 godot --headless --script tests/branches.gd
 godot --headless --fixed-fps 60 --script tests/cargo.gd
 godot --headless --fixed-fps 10 --script tests/route.gd
