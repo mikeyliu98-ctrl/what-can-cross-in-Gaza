@@ -372,6 +372,68 @@ func garden(center,d,side,kind):
 		quad(props,root-side*.1,root+side*.1,leaf+side*.04+d*.13,leaf+d*.13,tint*.87)
 		if j%8==0: slab(leaf,d*.052,UP*.054,side*.05,Color("cb7862"))
 
+func pavement_life(start,end,dir,out,width):
+	# Painted kerbs on main roads and everyday pavement clutter: shop
+	# generators for the power cuts, plastic chairs, gas bottles and bins.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(start)
+	var span=start.distance_to(end)
+	var kerb=-out*.88
+	if width>=8:
+		var paint=Color("d8c24a") if local_rng.randf()<.5 else Color("e8e4da")
+		var c=start+kerb+UP*.197
+		quad(props,c-out*.12,c+out*.12,c+out*.12+dir*span,c-out*.12+dir*span,Color("26282a"))
+		var t=.0
+		while t+1<span:
+			c=start+dir*t+kerb+UP*.199
+			quad(props,c-out*.121,c+out*.121,c+out*.121+dir,c-out*.121+dir,paint)
+			t+=2
+	if span<6: return
+	for n in mini(3,int(span/14)+1):
+		if local_rng.randf()>.75: continue
+		var p=start+dir*local_rng.randf_range(1.5,span-1.5)+out*.55+UP*.096
+		var kind=local_rng.randi()%5
+		if kind==0:
+			# Diesel generator with an exhaust stub.
+			var shell=[Color("4f6a3c"),Color("c9a531"),Color("8c3a2c")][local_rng.randi()%3]
+			slab(p+UP*.38,dir*.55,UP*.38,out*.36,shell)
+			slab(p+UP*.78,dir*.5,UP*.03,out*.32,shell*.8)
+			slab(p+UP*.95+dir*.38,dir*.04,UP*.2,out*.04,METAL)
+			slab(p+UP*.42+out*.365,dir*.3,UP*.16,out*.005,Color("2b2d2c"))
+			prop_collider(p,dir,.75,.8,1.12)
+		elif kind==1:
+			# Plastic table and chairs outside a shop.
+			var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
+			slab(p+UP*.7,dir*.38,UP*.02,out*.38,plastic)
+			slab(p+UP*.35,dir*.03,UP*.35,out*.03,plastic*.9)
+			for k in [-1,1]:
+				var c=p+dir*k*.75
+				slab(c+UP*.22,dir*.2,UP*.22,out*.2,plastic*.92)
+				slab(c+UP*.45,dir*.21,UP*.02,out*.21,plastic)
+				slab(c+UP*.72-dir*k*.2,dir*.02,UP*.27,out*.2,plastic)
+			prop_collider(p,dir,.8,.75,2.0)
+		elif kind==2:
+			# Cooking gas bottles waiting for a refill.
+			for k in local_rng.randi_range(2,5):
+				drum(p+dir*(k*.42-.8)+out*local_rng.randf_range(-.1,.1),.16,.6,[Color("3e6c9a"),Color("8a8f93"),Color("a64532")][local_rng.randi()%3],6)
+			prop_collider(p,dir,.4,.7,2.2)
+		elif kind==3:
+			# Municipal bin.
+			slab(p+UP*.55,dir*.75,UP*.5,out*.5,Color("3f5a43"))
+			slab(p+UP*1.08,dir*.78,UP*.04,out*.53,Color("344a37"))
+			for k in 3:
+				var bag=p+dir*local_rng.randf_range(-1.2,1.2)+out*local_rng.randf_range(-.1,.3)+UP*.18
+				slab(bag,dir*.2,UP*.18,out*.2,Color("1c1d1f"))
+			prop_collider(p,dir,1.05,1.1,1.6)
+		else:
+			# Crates of produce stacked outside a grocer.
+			for k in 3:
+				var crate=p+dir*(k-1)*.62
+				slab(crate+UP*.17,dir*.28,UP*.17,out*.22,Color("a77a45"))
+				var fruit=[Color("b45631"),Color("c89e4a"),Color("809045"),Color("8c2f3a")][local_rng.randi()%4]
+				slab(crate+UP*.36,dir*.25,UP*.03,out*.19,fruit)
+			prop_collider(p,dir,.5,.4,1.9)
+
 func street(row,index,scenery):
 	var width=row[0]
 	var y=.008+width*.001
@@ -401,6 +463,7 @@ func street(row,index,scenery):
 				var end=a+shoulder+dir*span[1]
 				quad(props,start-side,start+side,end+side,end-side,Color("897d69"))
 				slab((start+end)*.5-side*.88*s,dir*((span[1]-span[0])*.5),UP*.096,side*.12,Color("948771"))
+				pavement_life(start,end,dir,side*s,width)
 			if length>18 and rng.randf()<.75:
 				var offset=1.1+rng.randf_range(8.7 if s>0 else 3.0,length-5)
 				var palm=rng.randf()<.44
