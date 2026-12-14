@@ -142,6 +142,7 @@ func building(row):
 				if rng.randf()<.27:
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
+		wall_life(a,dir,outward,length,floors,i)
 		if rng.randf()<.28:
 			var drain=a+dir*.43+height*.5+outward*.12
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
@@ -154,6 +155,142 @@ func building(row):
 		vertex(props,points[j]+height,0,0)
 	if not distant and rng.randf()<.58:
 		slab(Vector3(centroid.x,.62,centroid.y)+height,Vector3.RIGHT*.66,UP*.66,Vector3.BACK*.69,METAL)
+	if not distant: rooftop(ring,points,centroid,height,floors,tone)
+
+func wall_life(a,dir,outward,length,floors,face):
+	# Split air conditioners and laundry racks under the windows. Their own
+	# seed keeps the rest of the facade unchanged.
+	if floors<2 or length<4: return
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(a)+face
+	var columns=maxi(1,roundi(length/3.3))
+	var cell=length/columns
+	for f in range(1,mini(floors,7)):
+		for c in columns:
+			var roll=local_rng.randf()
+			if roll>.32: continue
+			var u=a+dir*cell*(c+.5)+UP*3.1*f
+			if roll<.14:
+				var unit=u+dir*cell*.36+UP*.72+outward*.2
+				slab(unit,dir*.4,UP*.27,outward*.17,Color("dedbd2"))
+				slab(unit+outward*.172,dir*.14,UP*.14,outward*.005,Color("5d605e"))
+				slab(unit-UP*.32,dir*.36,UP*.02,outward*.18,METAL)
+			elif roll<.24:
+				var rack=u+UP*.78+outward*.32
+				slab(rack,dir*cell*.28,UP*.015,outward*.3,METAL)
+				for k in 4:
+					var hang=rack+dir*cell*.28*(k/1.5-1)+outward*local_rng.randf_range(-.15,.15)
+					var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("40403e")][local_rng.randi()%5]
+					quad(props,hang-dir*.16,hang+dir*.16,hang+dir*.16-UP*local_rng.randf_range(.4,.75),hang-dir*.16-UP*.55,cloth,1,1,outward)
+			else:
+				# Metal window grille.
+				var g=u+UP*1.6+outward*.06
+				for k in 5:
+					slab(g+dir*(k-2)*cell*.09,dir*.012,UP*.72,outward*.012,METAL)
+				slab(g,dir*cell*.2,UP*.012,outward*.012,METAL)
+
+func drum(base,radius,tall,tint,sides=8):
+	# An upright tank. Black plastic and white steel tanks crowd Gaza roofs.
+	for k in sides:
+		var a=Vector3(cos(k*TAU/sides),0,sin(k*TAU/sides))
+		var b=Vector3(cos((k+1)*TAU/sides),0,sin((k+1)*TAU/sides))
+		var shade=tint*(.82+.18*a.x)
+		quad(props,base+a*radius,base+b*radius,base+b*radius+UP*tall,base+a*radius+UP*tall,shade,1,1,(a+b).normalized())
+		props.set_color(tint*1.08)
+		props.set_normal(UP)
+		for v in [base+UP*tall,base+b*radius*.92+UP*(tall+.06),base+a*radius*.92+UP*(tall+.06)]:
+			vertex(props,v,0,0)
+		for v in [base+UP*(tall+.12),base+b*radius*.92+UP*(tall+.06),base+a*radius*.92+UP*(tall+.06)]:
+			vertex(props,v,0,0)
+
+func roof_spot(ring,centroid,local_rng,margin):
+	for attempt in 6:
+		var p=centroid+Vector2(local_rng.randf_range(-1,1),local_rng.randf_range(-1,1))*margin
+		if Geometry2D.is_point_in_polygon(p,ring):
+			var ok=true
+			for pt in ring:
+				if pt.distance_to(p)<1.2: ok=false
+			if ok: return p
+	return null
+
+func rooftop(ring,points,centroid,height,floors,tone):
+	# Rooftop life: water tanks, solar heaters, dishes, a stair hut and,
+	# on many homes, columns with exposed rebar left for the next floor.
+	var local_rng=RandomNumberGenerator.new()
+	local_rng.seed=hash(ring)+17
+	var radius=0.0
+	for pt in ring:
+		radius=maxf(radius,pt.distance_to(centroid))
+	var top=height.y-.08
+	var margin=minf(radius*.55,9.0)
+	if radius<2.5: return
+	for t in local_rng.randi_range(2,3+mini(5,int(radius/3))):
+		var spot=roof_spot(ring,centroid,local_rng,margin)
+		if spot==null: continue
+		var base=Vector3(spot.x,top,spot.y)
+		var kind=local_rng.randf()
+		if kind<.5:
+			# Plastic tanks on a little steel stand.
+			# Each flat keeps its own tank, so they stand in rows.
+			var count=local_rng.randi_range(1,4)
+			var row=Vector3.RIGHT if local_rng.randf()<.5 else Vector3.BACK
+			slab(base+row*(count-1)*.6+UP*.3,row*(count*.6+.05)+Vector3.ZERO,UP*.3,row.cross(UP)*.62,METAL)
+			for k in count:
+				var colour=[Color("1d1f22"),Color("2a2d33"),Color("d9d6cc"),Color("4f6f8f")][local_rng.randi()%4]
+				drum(base+row*k*1.2+UP*.6,.55,1.05,colour)
+		elif kind<.78:
+			# Solar water heater: tilted panel towards the south and a white tank.
+			var panel=base+UP*.5
+			var back=panel-Vector3.BACK*.9+UP*.45
+			var front=panel+Vector3.BACK*.9-UP*.35
+			quad(props,back-Vector3.RIGHT*.95,back+Vector3.RIGHT*.95,front+Vector3.RIGHT*.95,front-Vector3.RIGHT*.95,Color("1f2c3d"),1,1,(UP+Vector3.BACK*.5).normalized())
+			slab(back+UP*.28,Vector3.RIGHT*.98,UP*.24,Vector3.BACK*.24,Color("e2ded3"))
+			for side in [-1,1]:
+				slab(panel+Vector3.RIGHT*.9*side,Vector3.RIGHT*.03,UP*.5,Vector3.BACK*.03,METAL)
+		elif kind<.9:
+			# Satellite dish on a short mast.
+			slab(base+UP*.45,Vector3.RIGHT*.03,UP*.45,Vector3.BACK*.03,METAL)
+			var yaw=local_rng.randf()*TAU
+			var face=Vector3(sin(yaw),.55,cos(yaw)).normalized()
+			var r=face.cross(UP).normalized()*.42
+			var u=r.cross(face).normalized()*.42
+			var c=base+UP*.95
+			for k in 8:
+				var a=r*cos(k*TAU/8)+u*sin(k*TAU/8)
+				var b=r*cos((k+1)*TAU/8)+u*sin((k+1)*TAU/8)
+				quad(props,c,c,c+b-face*.08,c+a-face*.08,Color("cfccc4"),1,1,face)
+		else:
+			# Clothes line strung across the roof.
+			var dir=Vector3(local_rng.randf_range(-1,1),0,local_rng.randf_range(-1,1)).normalized()
+			for e in [-1,1]:
+				slab(base+dir*1.4*e+UP*.8,dir*.025,UP*.8,dir.cross(UP)*.025,METAL)
+			for k in 6:
+				var hang=base+dir*(-1.1+k*.44)+UP*1.55
+				var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("6b8f5a")][local_rng.randi()%5]
+				quad(props,hang-dir*.17,hang+dir*.17,hang+dir*.17-UP*local_rng.randf_range(.35,.7),hang-dir*.17-UP*.5,cloth,1,1,dir.cross(UP))
+	if floors>1 and local_rng.randf()<.55:
+		# Stairwell hut with a door.
+		var spot=roof_spot(ring,centroid,local_rng,margin*.5)
+		if spot!=null:
+			var hut=Vector3(spot.x,top,spot.y)
+			slab(hut+UP*1.2,Vector3.RIGHT*1.25,UP*1.2,Vector3.BACK*1.1,tone*.92)
+			slab(hut+UP*2.44,Vector3.RIGHT*1.35,UP*.06,Vector3.BACK*1.2,CONCRETE)
+			slab(hut+Vector3.BACK*1.11+UP*1.0,Vector3.RIGHT*.45,UP*1.0,Vector3.BACK*.02,Color("4a4a45"))
+	if local_rng.randf()<.38:
+		# Unfinished next floor: column stubs at the corners with rusty rebar.
+		var stub=local_rng.randf_range(.4,1.3)
+		for i in points.size():
+			var a=points[i-1]
+			var b=points[i]
+			var corner=Vector3(b.x,top,b.z)
+			var inward=(Vector3(centroid.x,top,centroid.y)-corner).normalized()*.25
+			if a.distance_to(b)<2.5: continue
+			slab(corner+inward+UP*stub*.5,Vector3.RIGHT*.17,UP*stub*.5,Vector3.BACK*.17,Color("8a8478"))
+			for k in 4:
+				var off=Vector3([-.1,.1][k%2],0,[-.1,.1][k/2])
+				var tip=corner+inward+off+UP*(stub+local_rng.randf_range(.5,1.1))
+				var bend=Vector3(local_rng.randf_range(-.15,.15),0,local_rng.randf_range(-.15,.15))
+				slab((corner+inward+off+UP*stub+tip+bend)*.5,Vector3.RIGHT*.012,(tip-corner-inward-off-UP*stub)*.5,Vector3.BACK*.012,Color("6b3a24"))
 
 func add_tree(p,palm,angle,size):
 	var tree=MeshInstance3D.new()
