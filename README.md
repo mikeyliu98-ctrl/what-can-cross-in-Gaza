@@ -18,6 +18,8 @@ Choose **Before Noon** for a fictional morning beginning at 09:50. **↑/↓** s
 
 Try four dry crates for Sami and four ready-to-eat crates for Hala. Take the same load twice and change just the answer to Dima’s call. Compare the three written replies and the log. The [campaign treatment and production plan](docs/before-noon.md) describes the playable chapter and four proposed follow-ups. The chapter adds written dialogue. Only the existing recorded lines have Arabic audio and bilingual subtitles.
 
+The [citywide campaign workplan](docs/campaign-workplan.html) maps the proposed chapters and includes an interactive timing example. Open the HTML file in a browser to compare incidents or print the plan. The preview runs separately from the game.
+
 ## Walk the city
 
 Choose **Explore Gaza City**. In the field journal, select a district and press **R** to start a short walk. Follow the blue line on the minimap or the compass at the top of the screen. Get out of the truck and press **E** at each stop to read a memory. The third page adds an illustrated keepsake to the journal. **R** pauses a walk. To continue, open the atlas with **M**, select the district and press **R** again. Completed walks can be replayed. Each story is original fiction.

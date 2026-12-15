@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In the Margin · A citywide campaign plan for What Can Cross?</title>
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url('../fonts/barlow-Barlow-Medium.ttf')}
+@font-face{font-family:Barlow;font-weight:700;src:url('../fonts/barlow-Barlow-Bold.ttf')}
+@font-face{font-family:Condensed;font-weight:700;src:url('../fonts/barlowcondensed-BarlowCondensed-Bold.ttf')}
+
+:root{--ink:#123b39;--paper:#fffaf0;--soft:#eee9dc;--line:#c9d2c8;--green:#066c5d;--amber:#ffbd66;--brick:#a04424;--muted:#48645f;--blue:#27607b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#dce1db;font:17px/1.39 Barlow,Arial,sans-serif}
+header{background:#0d302f;color:var(--paper);padding:12px 4vw;display:flex;justify-content:center;gap:12px;align-items:center;flex-wrap:wrap}
+header a{color:inherit;text-underline-offset:4px;padding:4px;font-size:15px}
+header a:hover{color:var(--amber)}
+button,select{cursor:pointer;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);padding:9px 13px;font:700 16px Barlow,Arial,sans-serif;border-radius:4px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #d18129;outline-offset:3px}
+button[aria-pressed=true],button.primary{color:#fff;background:var(--ink)}
+button:hover{box-shadow:inset 0 -3px 0 var(--amber)}
+.sheet{position:relative;background:var(--paper);width:min(100%,872px);min-height:1200px;margin:18px auto;padding:43px 55px 79px}
+.running,footer,.between,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.running,.eyebrow,footer,figcaption,.meta,th,.cap{font-size:.77em;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.running{border-bottom:1px solid var(--ink);padding-bottom:10px;margin-bottom:28px}
+.running span:last-child{color:var(--green)}
+footer{position:absolute;bottom:26px;left:55px;right:55px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+footer a{color:inherit}
+h1,h2,h3,p,figure,blockquote{margin:0}
+h1,h2,.big{font:700 60px/.99 Condensed,"Arial Narrow",Arial,sans-serif;letter-spacing:-.02em}
+h1{font-size:82px}
+h2{font-size:55px;margin-bottom:14px}
+h3{font-size:21px;line-height:1.15;margin-bottom:8px}
+.eyebrow,.cap{color:var(--green);display:block;margin-bottom:8px}
+.lead{font:21px/1.35 Georgia,serif;letter-spacing:-.02em;margin:12px 0 20px}
+em{font-family:Georgia,serif}
+.rule{margin:19px 0 15px;border-top:1px solid var(--line);padding-top:15px}
+.box{padding:18px 22px;background:#e6efe7;border-left:4px solid var(--green);margin:18px 0}
+.dark{color:var(--paper);background:var(--ink);border-color:var(--amber)}
+.dark .cap,.dark strong,.dark .eyebrow{color:var(--amber)}
+.small,figcaption,small{font-size:.88em;color:var(--muted);line-height:1.38}
+figcaption{font-size:12px;letter-spacing:.025em;margin-top:8px;text-transform:none;font-weight:400}
+grid,.grid,.metrics,.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:13px 0 15px;margin-top:17px}
+.metrics div{padding:0 12px;border-left:1px solid var(--line)}
+.metrics div:first-child{padding-left:0;border:0}
+.metrics b{display:block;color:var(--green);font:700 37px/1.15 Condensed,Arial,sans-serif;letter-spacing:-.02em}
+.metrics span{font-size:15px;line-height:1.28;display:block}
+.map{width:100%;display:block;background:var(--ink)}
+.map text{font-family:Barlow,Arial,sans-serif;fill:#fff6e3;font-weight:700;font-size:18px}
+.map .label{paint-order:stroke;stroke-width:6;stroke-linejoin:round;stroke:#143e3b}
+.map .minor{fill:#b5cbc1;font-weight:400;font-size:16px}
+.map .nr{font-size:16px;fill:var(--ink);text-anchor:middle}
+.map .region{font-size:11px;letter-spacing:.17em}
+.map .route{fill:none;stroke-width:4;stroke-linecap:round}
+.map .lineA{stroke:#ffc371}.map .lineB{stroke:#8be3ca;stroke-dasharray:10 9}
+.map .off{opacity:.23}
+.actions{justify-content:flex-start;flex-wrap:wrap;gap:8px}
+.switch{display:flex;gap:5px;margin:14px 0 9px;flex-wrap:wrap}
+.switch button{padding:7px 12px;font-size:15px}
+#caption{display:block;font-size:16px;font-weight:700;margin:5px 0}
+.chapter{display:grid;grid-template-columns:70px 1fr;gap:12px;padding:15px 0;border-top:1px solid var(--line)}
+.chapter .big{color:var(--green);font-size:49px}
+.chapter p+p{margin-top:5px}
+.chapter .cap{font-size:12px;letter-spacing:.07em;margin:0 0 5px}
+table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.32;margin:14px 0 20px}
+th{padding:10px;background:var(--ink);color:var(--paper);letter-spacing:.06em;text-align:left}
+td{vertical-align:top;padding:11px 10px;border-bottom:1px solid var(--line)}
+td:first-child{font-weight:bold;color:var(--green);width:22%}
+tbody tr:nth-child(even){background:#f3efe3}
+.half td:nth-child(2){width:39%}
+.card{padding:16px 18px;background:var(--soft)}
+.chips{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:13px 0 12px}
+.chips span{background:#a7d6c6;padding:10px 0;text-align:center;font-weight:700}
+.chips .dry{background:#f7ce97}
+.tight{font-size:16px}
+p+p{margin-top:8px}
+blockquote{border-left:3px solid var(--amber);padding-left:16px;font:italic 20px/1.35 Georgia,serif;margin:16px 0}
+.result{padding:18px;background:#e2eee5;margin-top:12px}
+.result h3{margin:0 0 7px}
+.result .actions{margin:14px 0}
+#outcome{border-top:1px solid #afc8b7;padding-top:12px;margin:14px 0 0}
+#seedline{font-size:14px;margin:10px 0 5px;color:var(--muted)}
+.dark small{color:#d8e6d9}
+code{font: .85em "Menlo",monospace;overflow-wrap:anywhere}
+ol,ul{padding-left:21px;margin:8px 0}
+li+li{margin-top:5px}
+a{color:var(--green)}
+.card .cap{color:var(--brick)}
+.schedule td:first-child{width:20%}
+.schedule td:nth-child(2){width:42%}
+label{display:inline-flex;gap:8px;align-items:center}
+.printonly{display:none}
+@media screen and (max-width:740px){
+ header{gap:4px 10px;padding:10px}
+ .sheet{padding:25px 5vw 21px;min-height:auto;margin:8px 0}
+ footer{position:static;margin-top:24px}
+ .running,footer{font-size:11px;letter-spacing:.04em}
+ .running{margin-bottom:20px}
+ h1{font-size:58px}h2{font-size:40px}.lead{font-size:19px}
+ .metrics b{font-size:29px}.metrics div{padding:0 7px}.metrics span{font-size:13px}
+ .chapter{grid-template-columns:36px 1fr;gap:8px}.chapter .big{font-size:32px}
+ .grid,.cards{grid-template-columns:1fr}
+ .chips{grid-template-columns:repeat(4,1fr)}
+ .box{padding:14px 15px}
+ .switch button{flex:1}
+ .between{align-items:flex-start;flex-wrap:wrap}
+ .mapwrap{overflow-x:auto}.map{min-width:570px}
+ table,thead,tbody,tr,th,td{display:block}
+ thead{position:absolute;left:-10000px}
+ td,td:first-child,.schedule td:nth-child(2),.half td:nth-child(2),.schedule td:first-child{width:100%;border:0;padding:5px 12px}
+ td:first-child{font-size:18px}
+ td:not(:first-child)::before{content:attr(data-head)" · ";font-size:13px;color:var(--muted);text-transform:uppercase;font-weight:bold}
+ tr{border-top:1px solid var(--line);padding:8px 0}
+ .actions button,.actions label{max-width:100%}select{max-width:94%}
+}
+@page{size:A4;margin:0}
+@media print{
+ html,body{background:white;margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ header,.noprint,footer a{display:none!important}.printonly{display:block}
+ .sheet{width:210mm;height:297mm;min-height:0;margin:0;break-after:page;padding:10.3mm 13mm 16mm;font-size:15.6px}
+ .sheet:last-child{break-after:auto}
+ footer{bottom:6.5mm;left:13mm;right:13mm}
+ .running{margin-bottom:21px}
+ h1{font-size:72px} h2{font-size:50px}
+ .lead{font-size:19px;margin:9px 0 17px}
+ .metrics b{font-size:32px}.metrics span{font-size:14px}
+ .chapter{padding:13px 0;grid-template-columns:58px 1fr}
+ .tight,table{font-size:14.8px}
+ .box{margin:15px 0;padding:15px 19px}
+ td{padding:10px} .card{padding:13px}
+ .map .off{opacity:1}#caption{display:none}
+}
+@media print{
+ .sheet{font-size:14.5px;line-height:1.28;padding:10mm 11mm 15mm}
+ .sheet:first-child{padding-left:13mm;padding-right:13mm;font-size:16px;line-height:1.39}
+ #try{padding-left:13mm;padding-right:13mm;font-size:15.5px;line-height:1.35}
+ .sheet footer{left:11mm;right:11mm}
+ .sheet:first-child footer,#try footer{left:13mm;right:13mm}
+ .chapter{padding:10px 0;grid-template-columns:47px 1fr}
+ h2{font-size:47px;margin-bottom:12px}
+ h3{font-size:19px;margin-bottom:6px}
+ .lead{font-size:18.5px;line-height:1.31}
+ .box{padding:12px 16px;margin:12px 0}
+ .cap{margin-bottom:5px}
+ table,.tight{font-size:14.1px;line-height:1.26}
+ td{padding:8px 9px}
+ .card{padding:12px 15px}
+ li+li{margin-top:5px}
+ .chapter .big{font-size:42px}
+ .chapter .cap{font-size:11.5px}
+ #story .chapter{padding:10px 0}
+ .chapter p+p{margin-top:4px}
+ .map{height:auto}
+}
+@media print{
+ #events .metrics{margin-top:5px;padding:8px 0}
+ #events .metrics span{font-size:13.6px}
+ #events td{padding:7px 8px}
+ #events table{margin:11px 0 15px}
+ #events .rule{padding-top:8px;margin-top:8px}
+ #events ol{margin-bottom:0}
+}
+</style></head>
+<body>
+<header id="index"><a href="#city">City map</a><a href="#story">Story</a><a href="#try">Try a run</a><a href="#events">Incidents</a><a href="#travel">Travel</a><a href="#craft">Direction</a><a href="#build">Workplan</a><a href="#tests">Review</a><button type="button" onclick="window.print()">Print plan</button></header>
+<main>
+<section class="sheet" id="city">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>01 &nbsp; / &nbsp; Direction</span></div>
+<h1>In the Margin</h1>
+<p class="lead">One assignment at a time, spread across Gaza City. Keep the story clear while the people you meet and the decisions you face change on each run.</p>
+<figure>
+<div class="mapwrap" tabindex="0" aria-label="Scroll the district diagram horizontally on a small screen">
+<svg viewBox="0 0 840 605" role="img" aria-labelledby="mapTitle mapDesc" class="map" xmlns="http://www.w3.org/2000/svg">
+<title id="mapTitle">Proposed campaign geography</title>
+<desc id="mapDesc">From the staging yard, the player can choose either Sami at City centre or Hala in Sheikh Radwan, then meet Rana in Rimal. Later chapters use the Old City, Zeitoun, Shuja’iyya and the Eastern streets. Three other districts hold optional scenes.</desc>
+<defs><pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#41615a" stroke-width=".58"/></pattern>
+<path id="shore" d="M375 -2 L298 106 285 117 281 131 259 152 249 166 216 163 236 185 222 201 213 208 188 205 175 185 201 152 181 164 172 194 182 212 178 243 99 357 -2 486"/>
+</defs>
+<rect width="840" height="605" fill="#143e3b"/><rect width="840" height="605" fill="url(#grid)"/>
+<path d="M375 0L298 106 285 117 281 131 259 152 249 166 216 163 236 185 222 201 213 208 188 205 175 185 201 152 181 164 172 194 182 212 178 243 99 357 0 486V0Z" fill="#0b292c"/>
+<use href="#shore" stroke="#669589" stroke-width="2.4" fill="none"/>
+<g transform="translate(30 34)">
+<text class="region">PROPOSED LOCATIONS</text>
+<path class="route lineA" d="M0 31H32"/><text x="44" y="37">Leave now</text>
+<path class="route lineB" d="M0 59H32"/><text x="44" y="65">Wait for the call</text>
+<circle cx="7" cy="93" r="6" fill="#fffae9"/><text x="23" y="99">Later chapter</text>
+<circle cx="7" cy="122" r="6" stroke="#bbd2c7" stroke-width="2" fill="none"/><text x="23" y="128" class="minor">Optional scene</text></g>
+<g fill="none" stroke="#b3c5b5" stroke-width="2.4" stroke-dasharray="3 7">
+<path d="M328 240Q350 304 436 356L514 425Q429 445 378 546Q557 566 648 443"/>
+</g>
+<g class="route lineA" id="routeEarly"><path d="M653 345Q547 385 436 356Q414 276 328 240"/><path d="M546 370l-11 -7 11 -7M398 289l-12 -3 3 12"/></g>
+<g class="route lineB" id="routeLate"><path d="M653 345Q643 199 545 115Q406 112 328 240"/><path d="M630 223l-12 -7 -3 14M426 136l-13 12 16 1" stroke-dasharray="none"/></g>
+<g fill="none" stroke="#bad1c5" stroke-width="2.3">
+<circle cx="337" cy="64" r="6"/><circle cx="224" cy="240" r="6"/><circle cx="96" cy="493" r="6"/>
+</g>
+<g class="label"><text class="minor" x="352" y="69">Al-Shati · Blue thread</text><text class="minor" x="155" y="273">Harbour · Radio</text><text class="minor" x="110" y="499">Tel al-Hawa · Kite</text></g>
+<circle cx="653" cy="345" r="13" fill="#fff5df" stroke="#143e3b" stroke-width="4"/><text x="675" y="351" class="label">Staging yard</text>
+<g stroke="#143e3b" stroke-width="3">
+<circle cx="436" cy="356" r="17" fill="#ffc371"/><circle cx="545" cy="115" r="17" fill="#8be3ca"/><circle cx="328" cy="240" r="17" fill="#fff5df"/>
+</g>
+<text class="nr" x="436" y="361">S</text><text class="nr" x="545" y="120">H</text><text class="nr" x="328" y="245">R</text>
+<g class="label">
+<text x="572" y="111">Hala · North gardens</text><text class="minor" x="572" y="132">Sheikh Radwan</text>
+<text x="410" y="358" text-anchor="end">Sami · Olive kitchen</text><text class="minor" x="410" text-anchor="end" y="379">City centre</text>
+<text x="356" y="227">Rana · Cedar shelter</text><text class="minor" x="356" y="248">Rimal</text>
+</g>
+<g fill="#fff5df"><circle cx="514" cy="425" r="8"/><circle cx="378" cy="546" r="8"/><circle cx="648" cy="443" r="8"/><circle cx="678" cy="294" r="8"/></g>
+<g class="label"><text x="514" y="405" text-anchor="middle">Old City</text><text class="minor" x="514" y="454" text-anchor="middle">The awning</text>
+<text x="365" y="551" text-anchor="end">Zeitoun</text><text class="minor" x="365" y="571" text-anchor="end">The kitchen</text>
+<text x="667" y="449">Shuja’iyya</text><text class="minor" x="667" y="469">The van</text>
+<text x="677" y="257" text-anchor="middle">Eastern streets</text><text class="minor" x="677" y="278" text-anchor="middle">Nabil’s counter</text>
+</g>
+<g transform="translate(810,30)"><text text-anchor="middle" class="region">N</text><path d="M0 10L8 32L0 27L-8 32Z" fill="#fffbec"/></g>
+<text x="810" y="575" class="region" text-anchor="end">STORY DIAGRAM  /  FICTIONAL SITES</text>
+</svg>
+
+</div>
+<figcaption>District sketch using the game’s January 2023 map © OpenStreetMap contributors, ODbL 1.0. Lines show story connections. All delivery sites are fictional. No current access or travel information.</figcaption>
+</figure>
+<div class="switch noprint" aria-label="Highlight a proposed branch">
+<button id="both" aria-pressed="true" onclick="highlight('both')">Both paths</button>
+<button id="early" aria-pressed="false" onclick="highlight('early')">Leave for Sami</button>
+<button id="late" aria-pressed="false" onclick="highlight('late')">Wait for Hala</button>
+</div>
+<span id="caption" aria-live="polite">Follow one call across town. Both paths lead to Rana’s register.</span>
+<p class="small" style="margin-top:12px"><b>Placement rule</b> &nbsp; Keep the people and chapter order fixed. On a replay, vary one meeting place within the destination district, such as a covered courtyard or a shopfront. Use only tested pairs with equivalent travel costs. Reveal the choice before departure and keep it across saves.</p>
+<div class="metrics">
+<div><b>400 m</b><span>Current dispatch corridor. Six stops and one slight bend.</span></div>
+<div><b>638 m</b><span>Approximate range of the starting tank under the current rules.</span></div>
+<div><b>5 chapters</b><span>Seven district anchors plus the yard, with three optional districts.</span></div>
+</div>
+<p class="small rule"><b>Production decision</b> &nbsp; Prove one morning and one consequence the next day before expanding. This plan builds on beta 4. The scattered sites, new encounters and four later chapters are proposals.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>01 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="story">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>02 &nbsp; / &nbsp; Story and progression</span></div>
+<h2>Who still needs an answer?</h2>
+<p class="lead">At the yard, Dima writes three names in a notebook. Five chapters later, a coffee seller turns the book around and asks why your own name is missing.</p>
+<div class="box dark"><span class="cap">The rule for the entire campaign</span>Show one clear task. Replace the old marker when the destination changes. Let the player choose how to get there and carry that decision into tomorrow.</div>
+<div class="chapter"><span class="big">01</span><div><span class="cap">Before Noon · 12–16 min · Drive and negotiate</span><h3>Get an answer to all three partners.</h3>
+<p>Pack once. Leave for Sami in the city centre or wait for Hala in Sheikh Radwan. Finish with Rana in Rimal. If she cannot use the load, call her from the truck.</p>
+<p><b>What survives</b> &nbsp; Record promises, receipts and held stock separately.</p></div></div>
+<div class="chapter"><span class="big">02</span><div><span class="cap">Two Bus Tickets · 10–14 min · Walk and investigate</span><h3>Find out whether the second courtyard exists.</h3>
+<p>Align the torn awning on two bus tickets. Find the matching shop in the Old City. Take the runner to the known door now or verify the second entrance first and delay the first visit until evening.</p>
+<p><b>Callback</b> &nbsp; Rana’s marks or Hala’s corrections change the clue. The grocer can help if neither is available.</p></div></div>
+<div class="chapter"><span class="big">03</span><div><span class="cap">One More Bowl · 12–16 min · Listen and coordinate</span><h3>Choose the van’s last trip.</h3>
+<p>Recognise a dented lid by its rattle in a Zeitoun kitchen. If yesterday’s pump stopped first, Sami is cooking in someone else’s room. Send hot pots out now or bring two cooks back from Shuja’iyya. Both choices leave work unfinished.</p>
+<p><b>Callback</b> &nbsp; Return to a stack of empty bowls or a second cooking station.</p></div></div>
+<div class="chapter"><span class="big">04</span><div><span class="cap">Outside the Frame · 10–13 min · Observe and compose</span><h3>Return a memory to its owner.</h3>
+<p>In Rimal, a camera opens a January 2023 memory. Frame the fountain without the visitor or write her description. Lend the book to the runner or take the page to her sister yourself.</p>
+<p><b>Callback</b> &nbsp; If the book travels, reconstruct the list with Dima from voice notes or captions. The photo stays private.</p></div></div>
+<div class="chapter"><span class="big">05</span><div><span class="cap">Coffee for Two · 10–15 min · Return and decide</span><h3>Make the call you have been putting off.</h3>
+<p>Follow the tap of a spoon to Nabil’s counter on the Eastern streets. Take one promise in person. Dima handles the other calls. If all are resolved, thank a helper. Nabil adds your names and coffee orders in the margin. Return control there.</p></div></div>
+<p class="small"><b>Target length</b> &nbsp; 54–74 minutes plus free exploration. Only the original local version of Before Noon is playable today. Later scenes draw on existing journal objects.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>02 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="try">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>03 &nbsp; / &nbsp; Play the decision on paper</span></div>
+<h2>The same load, two mornings</h2>
+<p class="lead">“My sister’s got a day of her own. Just tell me if I should keep her here.”</p>
+<p class="small">Hala · proposed line. <span class="noprint">This is an interactive planning example with a fixed load.</span><span class="printonly">The example assumes direct trips with one planned load.</span></p>
+<div class="chips" aria-label="Two ready crates for Rana, three dry for Sami, three ready for Hala">
+<span>Rana</span><span>Rana</span><span class="dry">Sami</span><span class="dry">Sami</span><span class="dry">Sami</span><span>Hala</span><span>Hala</span><span>Hala</span>
+</div>
+<p class="tight">Five ready-to-eat crates, three dry. The crew packs once. At the desk, the planned quantity is selected and the player can revise it. The spare sixth ready crate at the yard cannot fit on this truck.</p>
+<table class="half">
+<thead><tr><th>Fixed beat</th><th>Leave now</th><th>Wait 65 minutes</th></tr></thead>
+<tbody><tr><td>09:50 &nbsp; Yard</td><td>Choose quantities. Hear the three voices while packing.</td><td>Same load and same information before the decision.</td></tr>
+<tr><td>10:34 &nbsp; Call</td><td>After 19 minutes of travel and 25 for entry, drive 31 minutes.</td><td>Hala can stay. Leave at 11:39. Allow 65 minutes for the trip.</td></tr>
+<tr><td>First visit</td><td>11:05 at Sami’s. Three signatures finish at 11:20. Hala has left.</td><td>12:44 at Hala’s. The pump is off. Three signatures finish at 12:59.</td></tr>
+<tr><td>Rana’s page</td><td>Give up to five. Call Hala and explain the change of plan.</td><td>Give Rana the remaining two. Carry three sealed dry crates forward as held stock.</td></tr></tbody>
+</table>
+<div class="box dark"><span class="cap">Why waiting is a real choice</span>Leaving feeds the kitchen now. Waiting gives Hala time to annotate an address and reserves dry stock for tomorrow’s borrowed kitchen. That stock is still held until a future receipt. Both paths lead to Rana. Neither earns a score.</div>
+<div class="noprint">
+<div class="between"><div class="actions"><button id="leave" aria-pressed="true" onclick="choose(false)">Leave now</button><button id="wait" aria-pressed="false" onclick="choose(true)">Wait for Hala</button></div><button id="roll" onclick="redraw()">Draw another morning ↻</button></div>
+<label class="small" style="margin-top:12px"><input id="detour" type="checkbox" onchange="stress=this.checked;draw()">Test a voluntary 40-minute detour to Sami · arrival 11:45</label>
+<p id="seedline"></p>
+<div class="result" aria-live="polite">
+<span class="cap" id="location"></span><h3 id="event"></h3><p id="prompt"></p>
+<div class="actions" id="choices"></div>
+<div id="outcome"></div></div>
+<p class="small" style="margin-top:10px">Try both paths with the same draw. A new morning deliberately requests a fresh draw. Real saves would preserve the original offer. This example covers the first visit only.</p>
+</div>
+<div class="printonly">
+<h3>Sample interruption · Two slips, one doorstep</h3>
+<p>Suppose the player arrives at 11:45 after an announced detour. The runner holds out two slips with different spellings. “Before I go back up those stairs, can you check something?”</p>
+<div class="grid" style="margin-top:12px">
+<div class="card"><span class="cap">Check now · 5 minutes</span>Two dry crates can still be signed. The third stays aboard. Tomorrow’s ticket has a circled awning.</div>
+<div class="card"><span class="cap">Keep signing · No delay</span>All three signatures fit. Tomorrow, visit both doors or ask the grocer to check the second name.</div>
+</div>
+<p class="small rule">Match this against the early, unhurried visit. At 11:05 the same five minutes cost no signature. Unless another real cost exists, save this offer for later. The HTML edition lets you draw and compare mornings.</p>
+</div>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>03 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="events">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>04 &nbsp; / &nbsp; Random incidents</span></div>
+<h2>Surprise with a way through</h2>
+<p class="lead">Let the player spot a problem before a prompt explains it. Keep the destination in sight and give them a way to continue.</p>
+<div class="metrics">
+<div><b>0 or 1</b><span>Consequential incident per chapter. Start with a 70% chance to offer one.</span></div>
+<div><b>150 sec</b><span>Minimum active play between interruptions. Protect the opening and final reply.</span></div>
+<div><b>0 or 1</b><span>Quiet street moment. No compulsory interaction, task marker or reward.</span></div>
+</div>
+<table class="half">
+<thead><tr><th>Situation</th><th>Player action</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Two slips<br><small>Olive · late</small></td><td>Compare two addresses for five minutes or keep signing. Offer only when a signature is at stake.</td><td>Preview the lost signature. Tomorrow’s ticket has a circled awning or both doors need checking.</td></tr>
+<tr><td>The last seat<br><small>Olive · early</small></td><td>A runner and a cook want the last passenger seat. Choose a companion or leave it empty.</td><td>Gain a market companion, a kitchen introduction or a moment with Dima. Keep a solo clue.</td></tr>
+<tr><td>A fourth parcel<br><small>North · spare stock</small></td><td>Hala asks to change three ready crates to four. Show Rana’s remaining share, then let the player amend the manifest once.</td><td>Rana gets one instead of two. If the driver keeps the split, Hala marks her unfilled request.</td></tr>
+<tr><td>The borrowed book<br><small>North · notes</small></td><td>Wait ten minutes while Hala copies addresses, or leave her Dima’s page.</td><td>Keep the page for Cedar or hear Rana read the corrections aloud.</td></tr>
+<tr><td>Cart at the door<br><small>Market · on foot</small></td><td>Ask the seller to move the cart, or find the striped side door. Check both routes first.</td><td>Learn the grocer’s nickname or spot a torn poster through the second entrance. Either clue works.</td></tr>
+<tr><td>Blue thread<br><small>Quiet · optional</small></td><td>A neighbour winds thread between two chairs. Stay for the joke or walk on.</td><td>No delay or extra icon. Other districts can use a radio or kite. Quiet chapters are valid.</td></tr>
+</tbody></table>
+<h3>How the game picks an incident</h3>
+<ol class="tight">
+<li>At chapter start, save the seed, revision, quiet flag and shuffled candidate IDs for each branch. Suppress the last two incidents seen.</li>
+<li>Try the first safe arrival and one later window. Check access, time, stock, people, choices and reachability. Keep the saved order.</li>
+<li>Offer only while parked or on foot. Avoid speech, carrying, signatures and scripted beats. If both windows fail, skip.</li>
+<li>Save before display. Apply cost and callback together once. Restore the main objective. A map visit, U-turn or reload cannot redraw the event.</li>
+</ol>
+<p class="small rule"><b>Boundary</b> &nbsp; Keep authored emergencies in separate shifts. No random death, erased receipt or surprise loss of a promised route.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>04 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="travel">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>05 &nbsp; / &nbsp; Route, time and interaction</span></div>
+<h2>Make the city worth crossing</h2>
+<p class="lead">Let the player take the interesting turns and decide who drives the distance in between.</p>
+<div class="box"><span class="cap">Measured constraint · beta 4</span>
+<p>The six locations sit at 0, 90, 177, 246, 335 and 400 game metres. The single change of direction is about 5.6°. Fuel lasts 30 ÷ 0.047 ≈ 638 m. The current clock charges 220 game minutes for one kilometre.</p>
+<p>The city centre journal pin is 2.17 km from the yard even in a straight line. At the truck’s current top speed of 9.5 m/s, that is at least 3 min 49 sec of driving before turns. A distant pin alone would break the shift.</p></div>
+<h3>The first twelve minutes · target player time</h3>
+<table><thead><tr><th>Elapsed</th><th>What the player does</th><th>What the game handles</th></tr></thead>
+<tbody>
+<tr><td>0:00–0:45</td><td>Listen to a voice, choose a split and see who loses a crate when the truck fills.</td><td>Pack and strap once. Keep the manual option. Start with no compulsory tutorial text.</td></tr>
+<tr><td>0:45–2:30</td><td>Drive the opening approach, stop and present the load.</td><td>Collapse the routine storage and transfer screens into one visible update. Keep the 25-minute cost.</td></tr>
+<tr><td>2:30–3:30</td><td>Answer Dima. See both times of arrival and the person who will be unavailable.</td><td>Record the choice, then show a single destination and a street-level landmark.</td></tr>
+<tr><td>3:30–6:00</td><td>Steer through the meaningful turn. Ask Adel to drive the middle distance or keep driving.</td><td>Stream the destination. Return control on a clear approach with room to brake. The full drive is longer in real time.</td></tr>
+<tr><td>6:00–9:00</td><td>Park, recognise the partner and decide what to leave. A contextual incident may change the offer.</td><td>Preview the other partner’s balance. The crew stops on the first invalid receipt. Never charge for unaccepted stock.</td></tr>
+<tr><td>9:00–12:00+</td><td>Visit Rana or call if empty. Read the reply. Choose a question to follow up tomorrow.</td><td>Write the signed quantities and unresolved promise to the notebook. Give control back on the same street.</td></tr>
+</tbody></table>
+<h3>Time and fuel rules for the new campaign</h3>
+<p>Quote each leg before departure. Charge its authored minutes at departure, midpoint and arrival using cumulative fractions of 25%, 75% and 100%, rounded down. Advance only the unpaid difference. Adel’s ride crosses the same milestones. Reading, pausing and replaying lines are free.</p>
+<p>Budget fuel for the longest valid sequence plus 25%. Quote voluntary detours and retain a direct route. A wrong turn gets recovery guidance. Exploring during a leg has no hidden fuel or time cost.</p>
+<p class="small rule"><b>Keep Classic intact</b> &nbsp; Existing single shifts retain distance-based consumption. The comparison above uses straight-line game distances. Candidate roads, turns and parking bays still need driving tests.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>05 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="craft">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>06 &nbsp; / &nbsp; Art, sound and interaction</span></div>
+<h2>Start at Rana’s table</h2>
+<p class="lead">Walk from the truck to a curtained doorway. A corner of the curtain catches on the frame. Rana clears it with her elbow because both hands are full. The player can tell someone works here.</p>
+<div class="box dark"><span class="cap">First scene to take to final quality</span>Walk from the bay through the door to the desk. Turn around. The light, boxes, writing and Rana’s position must still make sense from the other direction.</div>
+<div class="cards">
+<div class="card"><span class="cap">01 &nbsp; / &nbsp; Arrive</span><h3>Recognise a place</h3><p>Rana gets worn canvas, the scrape of a chair and a chipped green door. Sami gets striped shade, tiled walls and the sound of the spoon. Hala gets a trellis, jasmine and paper moving in the breeze.</p></div>
+<div class="card"><span class="cap">02 &nbsp; / &nbsp; Approach</span><h3>Give the player room</h3><p>Keep the camera over the shoulder. Fade the marker at the door. Give one action for the handle. Match the hinge, collision, hand contact and sound.</p></div>
+<div class="card"><span class="cap">03 &nbsp; / &nbsp; Negotiate</span><h3>Act before speaking</h3><p>Rana counts the stack, then looks at the player. Keep her face, hands and register clear of the buttons. Let her glance back at the stack when the player revises the amount. Use a short insert only after commitment.</p></div>
+<div class="card"><span class="cap">04 &nbsp; / &nbsp; Return</span><h3>Leave visible evidence</h3><p>Rana marks one line per receipt. Sami’s steam stops at noon. Hala’s sister clears a space for a fourth parcel. On a later visit, reconstruct the scene from signed amounts and the saved time.</p></div>
+</div>
+<blockquote>“Keep the pencil. I’ve got another.”<br>Rana checks behind her ear. “I had another.”</blockquote>
+<h3>Review the scene in motion</h3>
+<ul>
+<li><b>People.</b> Use close-up head and hand detail only where it reads. Check feet, wrists, eye contact, breathing and gesture timing with the audio muted. Review appearance, everyday work and language with paid local advisers.</li>
+<li><b>Materials.</b> Add edge wear where people touch surfaces, uneven plaster near the floor and seams on the curtain. Use soft contact shadows and local glass reflections. Keep matte fabric and plaster matte. Reserve expensive water reflections for the memory scene.</li>
+<li><b>Sound.</b> Direct an original Palestinian Arabic performance. Carry the room sound across cuts. Test speaker labels, Arabic and English captions, manual advance, a visual alternative to sound puzzles, replay and reduced camera movement. Never require hearing a particular accent to progress.</li>
+<li><b>Control.</b> Every shot can be skipped. Restore the exact interaction, camera and inventory state. Support keyboard and trackpad. No button presses during a shot should accidentally accept the next choice.</li>
+</ul>
+<p class="small rule"><b>Expand only after review</b> &nbsp; Capture the same doorway from outside, inside and the desk in Air and Quality. Compare normal speed, slow movement and a return visit. Reject visible clipping, hovering hands, disappearing props and distracting shimmer.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>06 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="build">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>07 &nbsp; / &nbsp; Build order and ownership</span></div>
+<h2>Prove one morning first</h2>
+<p class="lead">Fund the opening drive, two genuinely different outcomes and the first minute of tomorrow. Expand only when that works in playtests.</p>
+<div class="box"><span class="cap">Planning assumption · six two-week sprints</span>One gameplay engineer, one world and rendering specialist and one designer working with part-time QA, animation, audio and Palestinian cultural advisers. The 12-week target covers a polished pilot and a decision about expansion. Re-estimate after the route test. It is not a full-game release date.</div>
+<table class="schedule">
+<thead><tr><th>When / lead</th><th>Work in dependency order</th><th>Evidence required to continue</th></tr></thead>
+<tbody>
+<tr><td>01 · Weeks 1–2<br><small>Design + world</small></td><td>Record the existing run. Watch five first-time players. Drive candidate approaches to the three proposed districts in an untextured test. Check both parking directions, dismounts, doorways and walk-back space.</td><td>Two complete paths to the same closing scene. One usable arrival plus a recovery position per site. Move a blocked bay before dressing it. Test replay variants later.</td></tr>
+<tr><td>02 · Weeks 3–4<br><small>Gameplay</small></td><td>Replace campaign stop indices with stable IDs. Add travel costs, saved progress, a single objective and the optional ride with Adel. Keep the existing six-stop route for old shifts.</td><td>Take each branch by full drive and assisted ride. Match fuel, time, cargo and next objective. Reload before and after the midpoint.</td></tr>
+<tr><td>03 · Weeks 5–6<br><small>Design + gameplay</small></td><td>Build the decision at 10:34, one-tap transfer, direct handoff, the closing call and the first ticket clue. Track the promise separately from the receipt. Preserve manual play.</td><td>Same load, different replies and tomorrow’s different clue. Complete a run with only dry cargo, only ready food and a partial load.</td></tr>
+<tr><td>04 · Weeks 7–8<br><small>Gameplay + QA</small></td><td>Add the saved encounter order, the four partner incidents and one ambient moment. Ship a quiet setting. Test every incident alone before mixing them.</td><td>All offers have a cost preview, decline or alternative, visible result and clean return. No rerolls, repeated charges or stuck objectives.</td></tr>
+<tr><td>05 · Weeks 9–10<br><small>World + performance</small></td><td>Finish Cedar’s approach and pencil exchange. Give Olive and North distinctive arrivals. Integrate the reviewed lines, captions and sound cues. Stream the next area during travel.</td><td>Review the scene at eye level. Measure a ten-minute loop on an M4 Air. Fix streaming stalls and low-scale flicker before adding more detail.</td></tr>
+<tr><td>06 · Weeks 11–12<br><small>Design + QA</small></td><td>Run two fresh cohorts. Observe the first playthrough and unprompted replay. Fix the two most common failures and rerun the affected tests against the exported build.</td><td>Pass the review on page 8. If one path dominates, rewrite its payoff before expanding. If travel drags, shorten it before adding incidents.</td></tr>
+</tbody></table>
+<h3>Scope if the pilot passes</h3>
+<p>Build the rest of Two Bus Tickets, then One More Bowl. Fund the dated memory only after the scene transition is proven. Finish at Nabil’s counter. Add alternate meeting places and optional visits last. If capacity shrinks, cut extra locations and variations first. Protect both main outcomes, save integrity and the companion callback.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>07 &nbsp; / &nbsp; 08</span></footer></section>
+<section class="sheet" id="tests">
+<div class="running"><span>What Can Cross? &nbsp; / &nbsp; Design review</span><span>08 &nbsp; / &nbsp; Technical and player review</span></div>
+<h2>How to tell if it works</h2>
+<p class="lead">Can players find the next stop, explain the trade and imagine the other outcome?</p>
+<h3>Engineering handoff</h3>
+<table class="tight">
+<thead><tr><th>System</th><th>Implementation contract</th></tr></thead>
+<tbody>
+<tr><td>Map and arrival</td><td><code>dispatch_route.gd</code>, <code>atlas.gd</code>, <code>interface.gd</code> and <code>dispatch_sites.gd</code> share an active stop ID, parking pose, walk-in threshold, fallback and objective. Use separate tested vehicle paths. The current pedestrian graph lacks truck clearance. Stream local sets with <code>city.gd</code>.</td></tr>
+<tr><td>Time and cargo</td><td>In <code>mission.gd</code>, select either legacy metre costs or campaign leg costs. Use <code>ledger.gd</code> and <code>dispatch_manifest.gd</code> for every receipt. After each signature, check access again. Keep new encounters separate from the legacy interruption field.</td></tr>
+<tr><td>Continuity</td><td>Version <code>shift_save.gd</code>. Save chapter, leg, paid progress, seed, deck version, pending offer, applied IDs and promises. At completion, write a durable outcome keyed by run ID before clearing the shift. Preserve format 1 saves on their original route and leave the exploration journal untouched.</td></tr>
+<tr><td>Art and memory</td><td>Reuse <code>data/trails.json</code> and <code>data/voices.json</code>. The detailed hospital demo is separate. Prototype a dated vignette in the city or budget an explicit, reversible scene transition. Restore the exact street, time and cargo after the memory.</td></tr>
+</tbody></table>
+<h3>Proposed release checks</h3>
+<ul class="tight">
+<li><b>Automated.</b> Exercise all 116 valid nonempty load splits across both calls, both travel modes and 100 seeds each. That is 46,400 lightweight state runs. Force every eligible event and its fallback separately. Check unique item IDs, conserved totals, one active objective and an available exit.</li>
+<li><b>Boundaries.</b> Confirm that a signature can begin at 11:55 or 11:59 and cannot begin at 12:00. Reload immediately before an offer, after acceptance and after a receipt. Test duplicate input, an interrupted save, reversed driving, skipping and revisiting. Validate selected routes with real controls at 10, 30 and 60 simulated FPS.</li>
+<li><b>Human playtests.</b> Two groups of five, with at least one Arabic-first session and one reduced-motion session. Target 8/10 who can choose a load in 45 seconds and explain the trade before committing, 8/10 who find the next stop unaided and 7/10 who recall a changed detail tomorrow. Treat 9/10 choosing the same side as a design review trigger.</li>
+<li><b>M4 Air.</b> Compare identical ten-minute drives, cold and warm, using the same display and power settings. Target 95th-percentile frame times of ≤18.5 ms on Air and ≤33.3 ms on a proposed 30 FPS quality profile. Log internal scale, peak memory, worst stall and cold start. Reject repeated stalls over 100 ms once warm.</li>
+</ul>
+<div class="box dark tight"><span class="cap">Evidence and limits</span>On beta 4, <code>tests/before_noon.gd</code> passed 83 checks at each of three simulation rates. <code>tests/manifest.gd</code> passed 124. Existing direct arrivals were 11:05 and 12:44 with four dry and four ready crates. The new locations, encounter model, player targets and Mac performance remain unverified.</div>
+<p class="small">Reference build c980c74 · Godot 4.6 · See <code>docs/before-noon.md</code>, <code>docs/city-review.md</code> and <code>data/README.md</code> for the original treatment, existing benchmarks and historical map credits.</p>
+<footer><span>In the Margin &nbsp; / &nbsp; Campaign plan</span><a href="#index">Contents ↑</a><span>08 &nbsp; / &nbsp; 08</span></footer></section>
+</main>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+function highlight(mode){
+ for(const id of ['early','late','both'])byId(id).setAttribute('aria-pressed',mode===id);
+ byId('routeEarly').classList.toggle('off',mode==='late');
+ byId('routeLate').classList.toggle('off',mode==='early');
+ byId('caption').textContent={early:'Leave now. Reach Sami in the city centre, then redirect ready food to Rana.',late:'Wait. Reach Hala in Sheikh Radwan, then bring the remaining food to Rana.',both:'Follow one call across town. Both paths lead to Rana’s register.'}[mode];
+}
+for(const table of document.querySelectorAll('table')){
+ const labels=Array.from(table.querySelectorAll('th'),h=>h.textContent);
+ for(const row of table.tBodies[0].rows)Array.from(row.cells).forEach((td,i)=>td.dataset.head=labels[i]);
+}
+let wait=false,seed=214,stress=false;
+function choose(late){
+ wait=late;
+ byId('leave').setAttribute('aria-pressed',!wait);
+ byId('wait').setAttribute('aria-pressed',wait);
+ byId('detour').disabled=wait;
+ byId('detour').checked=!wait&&stress;
+ draw();
+}
+function redraw(){seed++;draw()}
+function stamp(mins){return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')}
+function pick(n){
+ let x=Math.imul(n,0x9e3779b9);
+ x=Math.imul(x^(x>>>16),0x85ebca6b);
+ return (x^(x>>>13))>>>0
+}
+function draw(){
+ const arrival=wait?764:665+(stress?40:0);
+ const roll=pick(seed);
+ const quiet=roll%100>=70;
+ const which=quiet?'none':wait?(Math.floor(roll/100)%2?'parcel':'book'):stress?'slips':'seat';
+ byId('location').textContent=stamp(arrival)+'   /   '+(wait?'North gardens':'Olive kitchen');
+ byId('seedline').textContent='Sample '+seed+'   ·   '+(quiet?'Quiet chapter':'One safe offer')+'   ·   Change the call to compare the same draw.';
+ const option=(label,reply,delay=0,amount=3)=>({label,reply,delay,amount});
+ const events={
+ none:['An uninterrupted visit','You hear the scrape of a chair as the desk is cleared. Confirm the planned delivery.',[option('Sign the planned amount','The next scene opens with the signed quantities.')]],
+ slips:['Two slips, one doorstep','The runner is holding two versions of an address. Checking now takes five minutes. Only two signatures will fit instead of three.',[option('Check now · 2 fit','One dry crate remains. Tomorrow’s second courtyard is circled.',5),option('Sign first · 3 fit','Tomorrow you will check both doors with the grocer.')]],
+ seat:['The last seat','A runner and a cook both need a lift. Who gets the last passenger seat on the way back? Each option costs the same time.',[option('The runner','The runner walks you to the awning tomorrow.'),option('The cook','A familiar voice greets you in the kitchen.'),option('Neither','Dima shares a memory. The grocer can still help you tomorrow.')]],
+ parcel:['A fourth parcel','Hala asks for one extra crate. A fourth signature takes five more minutes. Rana would get one instead of two.',[option('Give four · +5 min','Rana marks one line. She asks who should get the call back.',0,4),option('Keep the split','Hala writes down the unfilled request. Rana gets her two.')]],
+ book:['The borrowed book','Hala can copy the amended addresses in ten minutes. Alternatively, leave her Dima’s copy and reconstruct that page from voice notes at Cedar.',[option('Wait for a copy · +10 min','You have the corrected page in hand at Cedar.',10),option('Leave the page','At Cedar you hear Rana read the corrections aloud.')]]
+ };
+ const [name,prompt,options]=events[which];
+ byId('event').textContent=name;
+ byId('prompt').textContent=prompt;
+ const controls=byId('choices');
+ controls.replaceChildren();
+ const outcome=byId('outcome');
+ outcome.textContent='Select an answer to see the receipt, the balance and the next scene.';
+ options.forEach(o=>{
+  const button=document.createElement('button');
+  button.textContent=o.label;
+  button.setAttribute('aria-pressed','false');
+  button.onclick=()=>{
+   for(const b of controls.children)b.setAttribute('aria-pressed',b===button);
+   let time=arrival+o.delay,signed=0;
+   while(signed<o.amount&&(wait||time<720)){signed++;time+=5}
+   const ready=5-(wait?signed:0),dry=3-(wait?0:signed);
+   const report=document.createElement('b');
+   report.textContent=stamp(time)+'  ·  '+signed+' signed by '+(wait?'Hala':'Sami')+'  ·  '+ready+' ready and '+dry+' dry left on board.';
+   outcome.replaceChildren(report,document.createElement('br'),document.createTextNode(o.reply+' Next, check in with Rana.'));
+  };
+  controls.append(button);
+ });
+}
+choose(false)
+</script></body></html>
