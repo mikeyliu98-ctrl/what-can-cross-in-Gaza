@@ -85,7 +85,7 @@ func drive():
 		if c.point(c.player.position).distance_to(j.trip.SHOP)<3.1: break
 	key(KEY_W,false)
 	press(KEY_E)
-	if not check(j.stage=="align" and game.city==null,"Grocery interaction restores the depot"): return
+	if not check(j.stage=="align" and game.city==c and c.mode=="map","Grocery pauses without reloading the city"): return
 	await settle()
 	check(j.offset==1,"Yesterday’s circled awning gives an easier clue")
 	press(KEY_ENTER)
@@ -98,7 +98,7 @@ func drive():
 	press(KEY_DOWN)
 	press(KEY_ENTER)
 	await settle()
-	check(j.stage=="receipt" and j.record.choice=="verify","Check the other address")
+	check(j.stage=="gate" and j.record.choice=="verify" and game.city==c and c.mounted,"Check the other address")
 	check(j.persist(game) and j.record.choice=="verify","Retrying close leaves the decision intact")
 	press(KEY_ESCAPE)
 	check(game.page=="title","Return from chapter two")

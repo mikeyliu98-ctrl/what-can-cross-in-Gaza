@@ -598,7 +598,12 @@ func stream(p,immediate=false,background=false):
 			if baked and resource==null and background and state_ok and distance>24.:
 				if ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
 					loading_block=path
-					return
+					# Godot 4.6's dummy renderer can race if the worker and
+					# foreground both allocate mesh RIDs. Keep asynchronous
+					# streaming on every graphical backend.
+					if DisplayServer.get_name()!="headless": return
+					resource=take_loaded_block()
+					if resource!=null: streamed_bakes+=1
 			pending_data=read_tile(key)
 			if baked:
 				pending=StreetCache.read(key,world.wartime,resource)
@@ -1430,6 +1435,9 @@ func _physics_process(dt):
 	marker.position=pos(goal,marker.position.y)
 	marker.visible=show_hud and here.distance_to(goal)>(2. if guide.active>=0 else 6.) and here.distance_to(goal)<110
 	update_nearest(here)
+	if mounted and shift_game and shift_game.page=="tickets":
+		if shift_game.campaign.cab_view(camera,truck,shift_game.journal.trip.hood_view,Input.is_physical_key_pressed(KEY_Q)):
+			return
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
 	var eye=pivot+basis_view.z*(8.6 if mounted else camera_distance)+basis_view.x*(0 if mounted else .62)+UP*(2.1 if mounted else .26)

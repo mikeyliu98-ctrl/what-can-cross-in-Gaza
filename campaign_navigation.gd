@@ -140,13 +140,15 @@ static func guidance(game) -> String:
 static func draw_guide(ui):
 	var game=ui.game
 	if not enabled(game) or not game.driving: return
-	var cue=trace(game)
+	draw_road(ui,trace(game),game.cam)
+
+static func draw_road(ui,cue:Directions,cam:Camera3D):
 	if cue.away>OFF_ROUTE or cue.remaining()<20.: return
 	var end=cue.meters[-1]-5.
 	if cue.next_bend!=-1:
 		end=minf(end,cue.meters[cue.next_bend]-3.)
 		var d=cue.meters[cue.next_bend]-cue.along
-		if d<65.: turn_sign(ui,cue,d)
+		if d<65.: turn_sign(ui,cue,d,cam)
 	for i in 3:
 		# The cab roof obscures the first twenty metres of centreline.
 		var s=cue.along+24.+16.*i
@@ -157,8 +159,8 @@ static func draw_guide(ui):
 		var chevron=PackedVector2Array()
 		for p in [center+side-heading,center+heading*2.7,center-side-heading]:
 			var road=Vector3(p.x,.38,p.y)
-			if game.cam.is_position_behind(road): return
-			var screen=game.cam.unproject_position(road)
+			if cam.is_position_behind(road): return
+			var screen=cam.unproject_position(road)
 			if not Rect2(40,120,1360,660).has_point(screen): return
 			chevron.append(screen)
 		var alpha=.83-.19*i
@@ -167,10 +169,9 @@ static func draw_guide(ui):
 
 # A single silent cue remains at the junction when the last road mark
 # disappears under the cab. Keep the driver's view ahead uncluttered.
-static func turn_sign(ui,cue,distance_m):
+static func turn_sign(ui,cue,distance_m,cam):
 	var point=cue.path[cue.next_bend]
 	var world=Vector3(point.x,2.4,point.y)
-	var cam=ui.game.cam
 	if cam.is_position_behind(world): return
 	var center=cam.unproject_position(world)
 	if not Rect2(46,156,1348,566).has_point(center): return

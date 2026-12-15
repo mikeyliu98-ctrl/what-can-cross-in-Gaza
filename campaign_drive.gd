@@ -29,6 +29,19 @@ var assist_used=false
 var steer=0.
 var once_parked=false
 
+# Keep the truck cameras identical on both mornings. The caller places
+# its own chase camera if neither alternative is active.
+static func cab_view(cam,truck,hood:bool,rear:bool)->bool:
+	if rear:
+		cam.fov=78.
+		cam.position=truck.to_global(Vector3(0,2.99,-1.4))
+		cam.look_at(truck.to_global(Vector3(0,.35,11.)))
+	elif hood:
+		cam.fov=71.
+		cam.position=truck.to_global(Vector3(0,2.52,-3.69))
+		cam.look_at(truck.to_global(Vector3(0,.92,-17)))
+	return rear or hood
+
 func begin(g):
 	active=true
 	g.route.enable_campaign()

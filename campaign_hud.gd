@@ -181,7 +181,7 @@ static func ending(ui):
 		ui.txt("%d / %d"%[s.received,s.need],x,615,42,LIGHT,ui.title)
 	var reply=g.events.callback()
 	ui.txt(reply if reply else "Three replies in Dima’s notebook.",144,681,24,LIGHT)
-	ui.btn("tickets","Day 2    /    Drive to the market",141,729,423,65,true)
+	ui.btn("tickets","Day 2    /    "+g.journal.next_stop(),141,729,423,65,true)
 	ui.btn("notebook","Read replies",579,729,219,65)
 	ui.btn("roam","Explore the city",813,729,260,65)
 	ui.btn("restart","Menu",1088,729,205,65)

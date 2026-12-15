@@ -102,7 +102,8 @@ static func draw(ui,journal):
 		note.signed[2],note.promised[2],note.held.R,note.held.D],66,839,19,Color("b4d2c8"))
 	ui.rect(966,56,408,790,ui.paper)
 	ui.rect(966,56,408,6,ui.pop)
-	ui.txt("THE GROCER    /    08:15",998,123,18,MINT,ui.bold)
+	var speaker="THE RUNNER    /    DAY 2" if stage=="receipt" else "THE GROCER    /    08:15"
+	ui.txt(speaker,998,123,18,MINT,ui.bold)
 	if stage=="align":
 		ui.txt("MATCH THE STRIPES",997,193,44,ui.ink,ui.title)
 		ui.paragraph("“Same shop. Can you line up the awning?”",998,252,336,25)
@@ -116,19 +117,26 @@ static func draw(ui,journal):
 	elif stage=="choose":
 		ui.txt("TWO GATES",997,193,52,ui.ink,ui.title)
 		ui.paragraph("“The runner is leaving. Which gate first?”",998,259,336,25)
-		ui.btn("ticket_visit","Visit the red gate",998,372,345,62,true)
+		ui.btn("ticket_visit","01    Red gate     ·     140 m",998,372,345,62,true)
 		ui.paragraph("Deliver now. Check the second address tomorrow.",998,466,335,21,ui.grey,3)
-		ui.btn("ticket_verify","Check the green gate",998,539,345,62)
-		ui.paragraph("Confirm both homes. The first visit moves to this evening.",998,637,335,21,ui.grey,3)
+		ui.btn("ticket_verify","02    Green gate   ·   254 m",998,539,345,62)
+		ui.paragraph("Confirm both homes. Wait until 18:00 to deliver.",998,637,335,21,ui.grey,3)
 		if journal.hint: ui.paragraph(journal.hint,998,705,335,20,ORANGE,2)
 	else:
 		var visit=note.choice=="visit"
 		ui.txt("RED GATE" if visit else "GREEN GATE",997,193,54,ORANGE if visit else MINT,ui.title)
 		ui.paragraph("“We got here in time. Keep that other ticket.”" if visit else "“Two entrances. Two families. I’ll go back at six.”",998,260,336,26)
 		ui.rect(998,373,345,121,Color("e4ebdf"))
-		ui.txt("SAVED    /    THE RUNNER",1016,413,17,MINT,ui.bold)
+		var seal=Vector2(268 if visit else 685,587)
+		var ink=ORANGE if visit else MINT
+		ui.draw_set_transform(seal,-.095)
+		ui.draw_rect(Rect2(-66,-20,132,40),TICKET)
+		ui.draw_rect(Rect2(-66,-20,132,40),ink,false,2.,true)
+		ui.txt("DELIVERED" if visit else "VERIFIED",-47 if visit else -39,7,20,ink,ui.bold)
+		ui.draw_set_transform(Vector2.ZERO)
+		ui.txt("VISIT SAVED",1016,413,17,MINT,ui.bold)
 		ui.paragraph("Check gate two tomorrow." if visit else "First visit due at 18:00.",1016,454,309,22,ui.ink,2)
 		ui.btn("ticket_back","Return",998,595,345,62,true)
-		ui.btn("ticket_drive","Drive again",998,674,345,62)
+		ui.btn("ticket_drive","Replay this drive",998,674,345,62)
 		return
 	ui.btn("ticket_back","Return    /    Esc",998,754,345,58)

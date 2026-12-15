@@ -10,7 +10,7 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · 1.10.0 beta 2
+## Before Noon · 1.10.0 beta 3
 
 Select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
@@ -30,7 +30,18 @@ A distant airstrike can appear once on a full drive. Keep driving or pull over. 
 
 At a delivery, **←/→** changes the amount and **Return** confirms. The crew stops when the kitchen closes. **F** lets you walk instead. You can play without moving a single crate by hand. Watch for a crossing cart or a short decision at a stop. **Effects & subtitles → Quiet drive** turns off both. The new decisions use short on-screen prompts. Existing Arabic audio and bilingual subtitles remain available.
 
-On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up two illustrated tickets and decide what to do about the second address. Your first morning affects the clue. Taking 40 minutes to verify the address before driving to Sami matches the tickets in advance. **H** helps with the sketch. **Tab** skips the market drive. This preview ends with the runner’s answer. The notebook and full replies are optional.
+On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up two illustrated tickets and decide what to do about the second address. Your first morning affects the clue. Taking 40 minutes to verify the address before driving to Sami matches the tickets in advance. **H** helps with the sketch. **Tab** skips the market drive.
+
+**Two Bus Tickets** now continues on the same streets. At the grocery, pick the promise you can keep.
+
+| Choice | Behind the wheel | Consequence |
+|---|---|---|
+| 01 · Red gate | Drive 140 m west and deliver the parcel. | The second address waits until tomorrow. |
+| 02 · Green gate | Drive 254 m east, turn left and check the two household plates. | Both homes are confirmed. The first delivery waits until 18:00. |
+
+Use **Space** to brake, **F** to park and **E** on foot to knock. **R** restarts this leg. **Tab** takes you to the doorstep and leaves the visit to you. The gate number matches the ticket. Press **Return** to see the receipt. The later appointments remain in the notebook as future commitments.
+
+Your choice saves before departure. Use **Esc** to leave and **Two Bus Tickets** on the title screen to resume at the grocery with the same destination. A decision from beta 2 also unlocks the new drive. After you knock, the saved receipt lets you replay the drive without making another delivery. Starting and completing a different morning replaces the previous campaign record.
 
 Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
 
@@ -187,7 +198,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.2-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.2-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.3-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.3-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -243,13 +254,13 @@ Before distributing on macOS, validate launch, keyboard and trackpad input, audi
 
 Run after import. A failing assertion gives a nonzero exit status.
 
-The steering test drives both branches under keyboard input and checks actual parking. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
+The steering test drives both branches under keyboard input and checks actual parking. The gate driving test steers both Day 2 routes, switches cameras, parks, walks and knocks. The visit test also covers legacy decisions, interrupted writes, replay and resuming a saved route. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
 
 ```sh
 for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
 done
-for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal campaign_navigation cedar skyline_event street_reaction distant_rumble; do
+for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done
 ```

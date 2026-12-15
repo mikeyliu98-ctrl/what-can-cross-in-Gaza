@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.9.0 beta 4** · Chapter 1, direct loading, adjustable handoffs, the morning call, site close-ups and three closing replies. **Proposed** · Chapters 2–5, continuity between days, new performances and the visual production work below. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 3** · The first shift and both Day 2 visits take place on the shared city streets. Chapters 3–5 and the new performances below are proposals. Aim for 60–80 minutes across five chapters with free exploration between them.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -61,15 +61,26 @@ For a different dilemma, take **two for Rana, two for Sami and four for Hala**. 
 
 The chapter ends on three messages and the signed quantities. The log remains available. The next chapter should begin with the call the player most wants to put off.
 
-## Four chapters to build next
+## Chapter 2 · Two bus tickets
 
-### 2 · Two bus tickets  /  12 minutes
+The first version cut straight from a decision to the runner’s answer. Both buttons felt the same because the player never saw either household. Each choice now sends the truck down a different road, and the player completes the visit at the door.
 
-Rana asks whether two differently described courtyards are the same place. Someone drew the street across the backs of two bus tickets. Walk into the market, rotate the tickets until the halves of the striped awning meet, then look up and find the corresponding shop. The answer is also available by listening to the shopkeeper describe the sign.
+The grocer’s striped awning joins two halves of a drawing. Match the tickets using **W/S**, or ask the grocer with **H**. Time spent checking an address on the first morning can solve the sketch in advance. Giving the runner a lift leaves a punched ticket behind the gate.
 
-**Decision** · There is time for one visit before a runner leaves. Ask the grocer to check the second entrance, or take the runner to the first courtyard now. Checking confirms a second household and delays the first visit until evening. Going now gets a parcel to the first door and leaves the second address pencilled in for tomorrow. The player sees both windows before choosing.
+| Promise | Road | What the player sees | What remains to do |
+|---|---|---|---|
+| Deliver now | 140 m west | A round 01 above a red door. A parcel lands on the bench as the resident looks over. | Come back tomorrow to check the second address. |
+| Check both homes | 254 m east, then a tight left | A diamond 02 above a green door. A second household plate appears below the first. | Bring the parcel at 18:00. |
 
-**Consequence** · If Rana was short yesterday, she has already walked to the first door. She lends you her annotated copy and asks you to check the other one. If she was fully supplied, she can join you and point out where the awning used to hang. The same choice now has different information. The runner returns in Chapter 4.
+The choice saves before departure. The visit saves separately when the player knocks. A quit between the two resumes the selected drive. The saved receipt can replay the trip. The next appointment is still a written promise. The doorway scene ends on the pavement, and the interior behind the leaves is a shallow set.
+
+## Priorities after the two visits
+
+1. **Keep the appointment.** Begin the next drive with the unfinished errand from the ticket. At six, the player should recognise the red door in evening light. On the other branch, the next morning should open on a second stop. A good test is whether two returning players take different first actions without reading the notebook.
+2. **Give the next stop a familiar face.** The two replies currently use short English text. Record the resident and runner in Palestinian Arabic with local review, animate an actual handoff and repeat a recognisable detail from the earlier visit. Test recognition with the HUD hidden, then check that the task is still clear on mute.
+3. **Measure a complete M4 drive.** The hospital benchmark samples four fixed scenes. Include the grocery-to-gate turn, door and return drive when profiling the city. Log the longest stall and actual render scale at the same time as frame rate. Prioritise fixes at the intersection and on the close-up before adding more blocks.
+
+## Proposed follow-up chapters
 
 ### 3 · One more bowl  /  12–15 minutes
 
@@ -118,7 +129,7 @@ Use one small set of facts across chapters. Carry forward each person’s planne
 | 1 · Test the morning | Watch five new players attempt the chapter without coaching. Track the first decision, confusion over the shared food stock and the first voluntary replay. | Four of five can choose a load within 45 seconds of gaining control, explain the 65-minute cost before committing, and name someone affected afterward. Rework any choice everyone considers obvious. |
 | 2 · One lived-in block | Start with Cedar and the walk from the truck to its table. Add worn fabric seams, chipped edges, accumulated dust along wall bases, threshold shadows, a working door, cloth motion and authored lighting. Replace the stiffest face and hand poses first. | Compare the same camera at parking, eye level, the table and inside the door. Hands touch props, feet stay planted, the eyeline follows the speaker and the background survives a slow pan. Review on Air before expanding. |
 | 3 · Performance and sound | Record a Palestinian Arabic read-through with consenting performers and a Gazan language adviser. Give Dima the pencil gesture, Sami a distinct stirring rhythm and Hala a glance toward her sister. Mix location sound under every cut. | A listener can identify each place with the screen hidden. With sound muted, bilingual captions, replay and a visual clue carry every decision. Skipping and reduced motion preserve the same state. |
-| 4 · Build continuity | Implement the ticket scene first. Save the list of promises independently of the active truck. Test both outcomes on a fresh game and after a restart. Then add the kitchen, photograph and counter. | Each chapter changes at least one later playable scene. Returning to the atlas, restoring an old save and replaying the story preserve the player’s previous discoveries. |
+| 4 · Build continuity | Carry the saved gate choice into the next drive. Test the outstanding promise after a restart. Then add the kitchen, photograph and counter. | Each chapter changes at least one later playable scene. Returning to the atlas, restoring an old save and replaying the story preserve the player’s previous discoveries. |
 | 5 · Whole city | Expand the proven art kit one block at a time. Stream interiors when approaching a door. Batch repeated props, simplify distant roofs, budget shadows near faces and use local reflection probes on glass. Reserve expensive water reflections for the fountain close-up. | Repeat a ten-minute drive, walk and indoor loop on an M4 Air. Compare cold start, longest stall, 95th-percentile frame time, memory, actual render scale and identically framed images. |
 
 **Mac targets to test** · Aim for a 95th-percentile frame time at or below 18.5 ms on Air and 33.3 ms on a 30 FPS quality setting. Record internal resolution as well as output size. The earlier hospital run reached 60 FPS at only 32–35% linear 3D scale. Inspect hair, signs, foliage shimmer and thin wires in motion. A sharp, stable picture matters as much as the counter. The new chapter has not yet been measured on the Mac.

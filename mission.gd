@@ -706,15 +706,8 @@ func camera_pose():
 		cam.look_at(truck.to_global(Vector3(-2,3.5,-5)))
 	elif driving:
 		cam.fov=61.+(4.*smoothstep(4.,14.,absf(speed)) if campaign.active else 0.)
-		if campaign.active and page=="" and Input.is_physical_key_pressed(KEY_Q):
-			cam.fov=78.
-			cam.position=truck.to_global(Vector3(0,2.99,-1.4))
-			cam.look_at(truck.to_global(Vector3(0,.35,11.)))
-			return
-		if campaign.active and campaign.hood_view and page!="passage":
-			cam.fov=71.
-			cam.position=truck.to_global(Vector3(0,2.52,-3.69))
-			cam.look_at(truck.to_global(Vector3(0,.92,-17)))
+		if campaign.active and campaign.cab_view(cam,truck,
+				campaign.hood_view and page!="passage",page=="" and Input.is_physical_key_pressed(KEY_Q)):
 			return
 		var pivot=truck.position+Vector3.UP*2.7
 		var lift=events.chase_lift() if campaign.active else 0.
@@ -1079,7 +1072,7 @@ func _input(e):
 	if page=="tickets" and journal.input(self,e):
 		get_tree().root.set_input_as_handled()
 		return
-	if city and city.mode not in ["shift","brief"]: return
+	if city and page!="tickets" and city.mode not in ["shift","brief"]: return
 	if page=="passage" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		action("skip_ride")
