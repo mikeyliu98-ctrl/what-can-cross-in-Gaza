@@ -69,6 +69,8 @@ func _draw():
 		focus=0
 	match last:
 		"title": opening()
+		"loading_film": loading_film()
+		"arrival","signed","handoff": visit()
 		"city_load":
 			rect(0,0,1440,900,ink)
 			txt("EXPLORATION    /    GAZA CITY",108,516,21,pop,bold)
@@ -90,6 +92,7 @@ func _draw():
 			match last:
 				"board": board()
 				"plan": planner()
+				"letters": letters()
 				"debrief": debrief()
 				"sources": history()
 				_: dialog()
@@ -106,9 +109,10 @@ func opening():
 	txt("G A Z A     /     F I E L D    J O U R N A L",141,92,17,amber,bold)
 	txt("WHAT CAN",79,218,122,pale,title)
 	txt("CROSS?",78,355,165,pale,title)
-	paragraph("You’re "+game.player.identity.first_name()+", a Palestinian aid coordinator. Take a fictional shift inspired by 2024–2025 reporting or explore the same streets freely.",86,412,498,22,pale)
+	paragraph("You’re "+game.player.identity.first_name()+", a Palestinian aid coordinator. Three people are waiting for your truck. Who gets a call before noon?",86,412,498,22,pale)
 	var buttons_list=[
-		["start","One truck, three requests","STORY"],
+		["chapter","Before Noon","STORY"],
+		["start","Single shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]],
 		["explore","Explore Gaza City","FREE ROAM"],
 		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
@@ -116,20 +120,20 @@ func opening():
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
 	if game.checkpoint.saved:
 		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])
-	var height=40 if game.checkpoint.saved else 46
+	var height=35 if game.checkpoint.saved else 40
 	for i in buttons_list.size():
 		var y=478+i*height
 		var r=Rect2(84,y,503,height-1)
 		var sel=focus==i or r.has_point(mouse)
 		if sel:
-			rect(84,y,503,45,Color(.89,.84,.69,.1))
+			rect(84,y,503,height-1,Color(.89,.84,.69,.1))
 			rect(84,y+5,3,height-10,amber)
 		txt(buttons_list[i][1],105,y+height/2+9,26,pale if sel else light,bold)
 		draw_string(bold,Vector2(406,y+height/2+7),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
 		actions.append([buttons_list[i][0],r])
 	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
 	paragraph(LIGHT,86,855,990,17,light)
-	txt("08:00    /    STAGING YARD",1137,853,20,pale,bold)
+	txt(("09:50" if focus<actions.size() and actions[focus][0]=="chapter" else "08:00")+"    /    STAGING YARD",1137,853,20,pale,bold)
 
 func character_menu():
 	var who=game.player.identity
@@ -289,10 +293,11 @@ func draw_marks():
 func board():
 	rect(55,35,1330,830,paper)
 	rect(55,35,1330,102,ink)
-	txt("DISPATCH BOARD",89,106,56,paper,title)
-	txt("SHIFT  %02d    /    %s    /    %.1f L"%[game.shift+1,b.clock(),game.fuel],484,98,23,pop,bold)
-	# Keep Return on the primary play action even with selectable requests.
-	btn("play","Resume shift" if b.minutes>480 or b.ids("truck") else "Begin loading",89,776,316,61,true)
+	txt("BEFORE NOON" if game.chapter else "DISPATCH BOARD",89,106,56,paper,title)
+	txt(("STORY" if game.chapter else "SHIFT  %02d"%(game.shift+1))+"    /    %s    /    %.1f L"%[b.clock(),game.fuel],484,98,23,pop,bold)
+	var ready=game.Manifest.at_yard(game) and not b.ids("truck")
+	if ready: btn("plan","Choose load   /   P",89,776,316,61,true)
+	else: btn("play","Resume shift",89,776,316,61,true)
 	btn("notes","Voice notes    /    Keys  1–3",1046,58,306,56)
 	var dest=game.target_stop()
 	txt("CITY MAP     /     TAB",90,178,19,grey,bold)
@@ -331,7 +336,9 @@ func board():
 	txt("Entry   ·   "+b.entry+"        Inland   ·   "+b.sites[2].access,650,689,20,teal,bold)
 	paragraph("WASD   Move or steer     E   Lift or place     Q   Drop     R   Rotate     G   Dolly\nB   Second crate     Z   Recover     T   Straps     F   Drive or park     H   Receipt",650,720,702,19,grey,2)
 	btn("settings","Effects & subtitles",426,776,253,61)
-	if b.entry=="Pending": btn("plan","Plan load",699,776,195,61)
+	if ready: btn("play","Load by hand",699,776,195,61)
+	elif b.entry=="Pending": btn("plan","Load   /   P",699,776,195,61)
+	elif game.Manifest.available(game,game.site_here())>0: btn("handoff","Hand over",699,776,195,61)
 	btn("save_shift","Save shift   /   S",914,776,212,61)
 	btn("finish","End shift",1146,776,206,61)
 
@@ -351,7 +358,7 @@ func hud():
 	var delta=game.route.stop(stop)-truck
 	var meters=roundi(delta.length())
 	var loc=STOPS[stop].to_upper()+"    /    %d m"%meters
-	var task="E   Lift a crate, then stand beside the bed and press E to load"
+	var task="M   Dispatch   /   P   Choose load on the board      ·      E   Lift or load by hand"
 	if game.driving:
 		show_map(Rect2(32,132,296,210),truck)
 		rect(32,342,296,30,PLATE)
@@ -400,6 +407,8 @@ func hud():
 		elif pick!="":
 			task="E   Lift   "+pick+"   ·   "+b.cargo[pick[0]].name
 			key_marker(game.bodies[pick].global_position+Vector3.UP*.45,"E")
+		if i>=0 and game.Manifest.available(game,i)>0 and not game.carried:
+			task="H   Choose delivery amount     /     F   Drive     /     M   Check remaining requests"
 		if game.dolly and game.carried.size()<2:
 			task+="     /     B   Add   ·   40 kg max"
 	rect(32,30,469,90,PLATE)
@@ -438,17 +447,20 @@ func card(heading,body,buttons,tag="DIMA     /     DISPATCH"):
 	paragraph(body,369,y+166,697,24)
 	if extra:
 		var top=y+242
-		rect(369,top,702,149,ink)
-		txt(spoken[0].to_upper()+"     /     ARABIC",388,top+29,17,pop,bold)
-		if game.speech.enabled: txt("R    /    REPLAY",949,top+29,17,paper,bold)
-		var arabic=game.speech.arabic_font
-		var point_size=26
-		while point_size>16 and arabic.get_string_size(spoken[1],HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x>660:
-			point_size-=1
-		draw_string(arabic,Vector2(388,top+72),spoken[1],HORIZONTAL_ALIGNMENT_RIGHT,662,point_size,paper)
-		paragraph(spoken[2],388,top+107,662,21,paper,2)
+		subtitles(spoken,369,top)
 	for i in buttons.size():
 		btn(buttons[i][0],buttons[i][1],369,y+251+extra+i*67,702,56,i==0)
+
+func subtitles(spoken,x,top):
+	rect(x,top,702,149,ink)
+	txt(spoken[0].to_upper()+"     /     ARABIC",x+19,top+29,17,pop,bold)
+	if game.speech.enabled: txt("R    /    REPLAY",x+580,top+29,17,paper,bold)
+	var arabic=game.speech.arabic_font
+	var point_size=26
+	while point_size>16 and arabic.get_string_size(spoken[1],HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x>660:
+		point_size-=1
+	draw_string(arabic,Vector2(x+19,top+72),spoken[1],HORIZONTAL_ALIGNMENT_RIGHT,662,point_size,paper)
+	paragraph(spoken[2],x+19,top+107,662,21,paper,2)
 
 func dialog():
 	match last:
@@ -462,32 +474,20 @@ func dialog():
 			var previous=game.checkpoint.describe() if game.checkpoint.saved else "UNREADABLE SAVE"
 			card("REPLACE SAVED SHIFT?","This device keeps one shift at a time. Replacing it removes the earlier checkpoint. The city journal stays intact.",[["board","Keep previous save"],["replace_shift","Replace with current shift"]],previous)
 		"brief":
-			var options=[["start","Open dispatch board"],["shift","Change shift     /     %02d of %02d"%[game.shift+1,b.data.variants.size()]],["settings","Effects & subtitles"],["cancel_shift","Return to the street" if game.city.brief_from_street else "Return to the city map"]]
+			var options=[["start","Open dispatch board"],["chapter","Before Noon     /     Story chapter"],["shift","Change shift     /     %02d of %02d"%[game.shift+1,b.data.variants.size()]],["settings","Effects & subtitles"],["cancel_shift","Return to the street" if game.city.brief_from_street else "Return to the city map"]]
 			if game.checkpoint.saved:
 				options[0][1]="Start new shift"
 				options.push_front(["continue_shift","Continue    /    "+game.checkpoint.describe()])
 			card("ONE TRUCK, THREE REQUESTS","Take a fictional aid shift on the city streets. This story includes displacement, sudden strikes and non-graphic deaths. Adjust effects before starting.",options,"GAZA CITY    /    STORY")
 		"note":
 			var site=b.sites[game.note_site]
-			card(site.name.to_upper(),site.line,[["next_note","Next message    /    "+b.sites[(game.note_site+1)%3].lead],["board","Return to dispatch    /    Esc"]],"VOICE NOTE   %d OF 3    /    %s    /    %s"%[game.note_site+1,site.time,site.access.to_upper()])
+			card(site.name.to_upper(),site.line,[["next_note","Next message    /    "+b.sites[(game.note_site+1)%3].lead],[game.note_back,"Return to load    /    Esc" if game.note_back=="plan" else "Return to dispatch    /    Esc"]],"VOICE NOTE   %d OF 3    /    %s    /    %s"%[game.note_site+1,site.time,site.access.to_upper()])
 		"settings":
 			var buttons=[]
 			for k in game.options:
 				buttons.append([k,k+"     /     "+("On" if game.options[k] else "Off")])
 			buttons.append(["back","Return"])
 			card("EFFECTS & SUBTITLES","Arabic voices are synthetic. Spoken lines have Arabic and English subtitles. Sound captions describe effects. Dispatch reports stay visible.",buttons,"PREFERENCES")
-		"arrival":
-			var s=b.sites[game.arrived]
-			var available=b.ids("truck",s.kind).size()
-			var count=mini(s.need-s.received,available)
-			var opts=[["board","Check the other requests"]]
-			var reply=s.line
-			if s.access=="Open" and count>0:
-				reply="I can take %d %s crates from this load. "%[count,b.cargo[s.kind].name.to_lower()]+s.line
-				opts.push_front(["play","Release straps with T, then bring food to the square"])
-			elif s.access=="Open":
-				reply="I have no further use for this load. Please check with the other sites."
-			card(s.name.to_upper()+"    /    "+s.access.to_upper(),reply,opts,s.lead.to_upper()+"    /    "+s.job.to_upper())
 		"border":
 			card("CARGO CROSSING","Manifest    /    %d ready-to-eat    ·    %d dry.\nFood entry is pending. The inland checkpoint requires a separate movement decision."%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Present manifest   /   25 min"],["hold","Hold outside and close shift"]])
 		"wait":
@@ -497,6 +497,9 @@ func dialog():
 		"storage":
 			card("FOOD CLEARED FOR ENTRY","Crossing storage now holds "+", ".join(b.ids("storage"))+". The receiving crew will move the load to the Gaza side. Inland movement remains pending.",[["transfer","Accept transfer into the holding yard"]])
 		"choice":
+			if game.chapter:
+				window_choice()
+				return
 			card("WHERE SHOULD WE GO?","Rana and Sami can receive food now. Hala’s request is urgent, but movement north is pending. Holding for a reply costs 65 minutes. Sami’s kitchen closes at noon.",[["play","Leave now for a cleared site"],["inland","Hold for the inland decision   /   65 min"]])
 		"checkpoint":
 			card("INLAND CHECKPOINT","We have permission to bring food into Gaza. We still need permission to move north.",[["inland","Request inland movement   /   65 min"],["play","Return to a cleared site"],["hold","Hold in the yard and close shift"]])
@@ -508,6 +511,13 @@ func dialog():
 				if s.access=="Open" and s.need>s.received and b.ids("truck",s.kind):
 					opts.push_front(["board","Read confirmed alternatives and choose a stop"])
 					break
+			if game.chapter:
+				if not b.ids("truck","R"):
+					card("NO MATCHING FOOD","Hala can receive parcels, but the truck only has dry ingredients. Sami’s pump will stop before you can reach him.",[["board","Check the other requests"],["hold","Hold the food and close shift"]],"DIMA    /    "+b.clock())
+					return
+				opts.push_front(["drive_on","Drive on to "+STOPS[game.target_stop()]])
+				card("HALA IS WAITING","“I’ve got someone to cover the radio. We’ll be by the jasmine.” The wait has cost 65 minutes. Sami’s kitchen will be closed by the time you arrive.",opts,"NORTH GARDENS    /    "+b.clock())
+				return
 			card("INLAND MOVEMENT "+("CLEARED" if yes else "DENIED"),b.sites[2].line+" Cargo entry remains cleared. Choose an open site on the board.",opts)
 		"evac":
 			var s=b.sites[b.affected]
@@ -524,7 +534,7 @@ func dialog():
 		"dispatch":
 			card("MOVEMENT STOPPED",b.medical+" I’ve logged %d confirmed receipts. I’m closing the route."%b.ids("received").size(),[["finish","Record the shift as Dima"]],"DIMA    /    DISPATCHER’S ACCOUNT")
 		"closing":
-			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["sources","Read the sources"],["credits","Credits"],["roam","Explore the city"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
+			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["sources","Read the sources"],["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["credits","Credits"],["roam","Explore the city"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
 		"credits":
 			card("WHAT CAN CROSS?","Map © OpenStreetMap contributors (ODbL). MakeHuman and Poly Haven assets. WFP mark © WFP. Fictional dialogue. Synthetic Arabic by Piper (Kareem and ClArTTS). See data/DIALOGUE.md for sources.",[["closing","Return"]],"CREDITS")
 
@@ -548,7 +558,7 @@ func debrief():
 	txt("Held    /    %d at the yard     ·     %d aboard     ·     %d awaiting receipt or in transit"%[b.ids("yard").size(),b.ids("truck").size(),b.held_count()-b.ids("yard").size()-b.ids("truck").size()],150,502,21,grey)
 	paragraph(" ".join(b.record) if b.record else "The team closed the shift at the staging yard.",150,550,1110,23,ink,4)
 	paragraph(b.medical,150,683,1110,23,ink,3)
-	btn("closing","Continue",149,755,318,60,true)
+	btn("letters" if game.chapter else "closing","Last messages" if game.chapter else "Continue",149,755,318,60,true)
 	btn("sources","Read the sources",485,755,275,60)
 	btn("roam","Explore the city",783,755,295,60)
 
@@ -563,25 +573,203 @@ func history():
 		txt(s[2],385,y+21,23,ink,bold)
 		paragraph(s[3],385,y+51,900,20)
 		btn("source"+str(i),s[1],126,y+37,186,46)
-	btn("closing","To closing screen",125,780,300,58,true)
+	btn("letters" if game.chapter else "closing","Last messages" if game.chapter else "To closing screen",125,780,300,58,true)
 	btn("debrief","Back to debrief",440,780,243)
 
 
+func loading_film():
+	var t=game.film.elapsed
+	rect(0,0,1440,104,Color("071312"))
+	rect(0,796,1440,104,Color("071312"))
+	txt("GAZA CITY    /    "+b.clock(),78,64,20,pop,bold)
+	txt("Skip    /    Space",1190,64,20,paper,bold)
+	rect(0,897,1440*t/game.film.DURATION,3,pop)
+	if game.chapter:
+		txt("DIMA",80,858,21,pop,bold)
+		txt("Write their names down first. Leave room for what they say.",193,858,28,paper)
+	else:
+		txt("STAGING YARD",80,858,21,pop,bold)
+		txt("%d %s secured. The crew checks the straps."%[b.ids("truck").size(),"crate" if b.ids("truck").size()==1 else "crates"],300,858,27,paper)
+
 func planner():
-	rect(145,79,1150,741,paper)
-	txt("LOAD PLAN",201,175,62,ink,title)
-	txt("%d / 8    POSITIONS"%(game.goal("R")+game.goal("D")),974,164,26,teal,bold)
-	paragraph("Set aside food for each partner. This is a working plan. You still load the crates yourself and can change the split if access changes.",201,225,1000,23)
+	var total=game.goal("R")+game.goal("D")
+	actions.append([]) # Reserve first focus for the launch button.
+	var selected=game.plan_row
+	var warn=game.Manifest.problem(game)
+	rect(66,56,1308,788,paper)
+	rect(876,56,498,788,ink)
+	rect(66,56,84,7,pop)
+	txt(("CHAPTER  01" if game.chapter else "DISPATCH")+"      /      "+b.clock()+"      /      STAGING YARD",112,119,19,teal,bold)
+	txt("BEFORE NOON" if game.chapter else "CHOOSE THE LOAD",109,194,71,ink,title)
+	paragraph("“I’ve got all three on the line. What do I tell them?”  —  Dima" if game.chapter else "Choose how much to take for each stop. The crew will repack the truck.",113,241,725,23,grey,2)
 	for i in 3:
 		var s=b.sites[i]
-		var y=295+i*99
-		rect(200,y,1032,90,soft)
-		txt(s.name,221,y+38,26,ink,bold)
-		txt(s.access.to_upper(),221,y+67,19,teal if s.access=="Open" else red,bold)
-		txt("%d × %s requested"%[s.need,b.cargo[s.kind].name],520,y+54,22)
-		btn("less"+str(i),"−",973,y+16,64)
-		txt(game.plan[i],1077,y+55,28,ink,bold)
-		btn("add"+str(i),"+",1140,y+16,64)
-	txt("Reserve at yard    /    %d ready-to-eat    ·    %d dry"%[b.cargo.R.count-game.goal("R"),b.cargo.D.count-game.goal("D")],201,639,24,teal,bold)
-	txt(game.planning_note,201,682,22,red)
-	btn("board","Return to dispatch",200,716,360,60,true)
+		var y=285+i*131
+		var tint=teal if s.kind=="R" else red
+		var active=selected==i
+		rect(110,y,720,119,Color("e1ece3") if active else soft)
+		rect(110,y,5,119,tint if active else Color("cdcbbd"))
+		txt(s.lead+"    /    "+s.name,138,y+37,26,ink,bold)
+		txt(["No water for cooking","The pump stops at noon","Waiting for clearance"][i],138,y+69,21,grey)
+		txt("%d  ×  %s"%[s.need,b.cargo[s.kind].name],138,y+98,19,tint,bold)
+		txt("Voice  "+str(i+1),505,y+36,18,teal,bold)
+		actions.append(["voice"+str(i),Rect2(120,y+2,488,114)])
+		if focus==actions.size()-1 or actions[-1][1].has_point(mouse): rect(505,y+41,62,2,teal)
+		for j in 2:
+			var r=Rect2(622+125*j,y+29,61,61)
+			var hot=focus==actions.size() or r.has_point(mouse)
+			draw_rect(r,teal if hot else ink)
+			txt("+" if j else "−",r.position.x+20,y+69,29,pop if hot else paper,bold)
+			actions.append([("add" if j else "less")+str(i),r])
+		txt(str(game.plan[i]),706,y+72,33,ink,bold)
+	txt("Up / Down    Select     ·     Left / Right    Change     ·     1–3    Listen",112,716,19,grey)
+	btn("board","Dispatch    /    Esc",111,751,300,58)
+	btn("play","Handle crates by hand",429,751,400,58)
+	txt("TRUCK    /    %d OF 8"%total,921,121,23,pop,bold)
+	var requested=0
+	for site in b.sites: requested+=site.need
+	txt("%d crates still requested."%(requested-total),921,173,25,paper,bold)
+	var seat=0
+	for k in 8:
+		while seat<3 and k>=sum_plan(seat): seat+=1
+		var x=921+102*(k%4)
+		var y=204+98*(k/4)
+		var r=Rect2(x,y,93,89)
+		draw_rect(r,Color("315555"))
+		if seat<3:
+			var s=b.sites[seat]
+			draw_rect(r,Color("87d2bc") if s.kind=="R" else Color("edb683"))
+			txt(b.cargo[s.kind].label,x+12,y+36,19,ink,bold)
+			txt(s.lead,x+12,y+65,19,ink)
+		else:
+			txt("0"+str(k+1),x+35,y+52,18,Color("a7c3bb"),bold)
+	for i in 2:
+		var kind="R" if i==0 else "D"
+		var y=440+i*46
+		txt(b.cargo[kind].name,921,y,22,paper)
+		txt("%d / %d"%[game.goal(kind),b.cargo[kind].count],1238,y,22,paper,bold)
+	rect(921,515,400,1,Color("45706a"))
+	var hint="Rana and Hala share six ready-to-eat crates. You can change their split on arrival."
+	if game.chapter: hint="Waiting for Hala’s reply takes 65 minutes. If you wait, you’ll miss the kitchen. If you leave, Hala can’t meet you."
+	if b.ids("truck"): hint="Confirming replaces the current load with this split."
+	paragraph(hint,921,558,400,22,paper,5)
+	paragraph(game.planning_note if game.planning_note else warn,921,692,399,19,pop,2)
+	var launch=Rect2(921,751,400,58)
+	draw_rect(launch,pop if not warn else Color("adc1b4"))
+	txt("Load and drive     /     Enter",946,788,23,ink,bold)
+	if launch.has_point(mouse) or focus==0: draw_rect(launch.grow(4),paper,false,2)
+	actions[0]=["load_plan",launch]
+
+func sum_plan(i):
+	var n=0
+	for j in i+1: n+=game.plan[j]
+	return n
+
+func visit():
+	var site=b.sites[game.arrived]
+	var left=site.need-site.received
+	var available=game.Manifest.available(game,game.arrived)
+	var aboard=b.ids("truck",site.kind).size()
+	var opts=[]
+	var reply=""
+	var heading=site.name.to_upper()
+	var tag=site.lead.to_upper()+"    /    "+site.job.to_upper()
+	rect(0,0,1440,64,PLATE)
+	txt(b.clock()+"     /     "+heading,54,42,20,pop,bold)
+	rect(0,836,1440,64,PLATE)
+	txt("%d  /  %d  signed     ·     %d  %s aboard"%[site.received,site.need,aboard,b.cargo[site.kind].name.to_lower()],54,877,22,paper,bold)
+	if last=="handoff":
+		handoff(site,available,aboard)
+		return
+	if last=="arrival":
+		heading=site.lead.to_upper()
+		tag=site.job.to_upper()+"    /    "+site.access.to_upper()
+		reply=site.line
+		opts.append(["board","Check the other requests"])
+		if site.access=="Open" and mini(left,aboard)>0:
+			opts.push_front(["play","Handle crates by hand"])
+			if available: opts.push_front(["handoff","Choose how much to give"])
+		else:
+			if site.access=="Open":
+				reply="We signed for everything. Thank you." if left==0 else "We can only use "+b.cargo[site.kind].name.to_lower()+" crates. Check with the others."
+			opts.append(["play","Return to the truck"])
+		var spoken=game.speech.radio_text()
+		if spoken: subtitles(spoken,54,642)
+	else:
+		heading="%d OF %d SIGNED"%[game.just_signed,game.give_count]
+		reply=[
+			"“Leave me that pencil, would you? This one barely writes.”",
+			"“Put those by the stove, please. Wait. Take a bowl for the road.”",
+			"“Watch the jasmine. My sister’s been growing that since it was a cutting.”"
+		][game.arrived]
+		if game.just_signed<game.give_count: reply="The kitchen closed at noon. Unsigned crates stayed aboard."
+		if game.target_stop()!=game.route.SITES[game.arrived]:
+			opts.append(["drive_on","Drive on to "+STOPS[game.target_stop()]])
+		if available: opts.append(["handoff","Offer more to "+site.lead])
+		opts.append(["board","Review requests"])
+		opts.append(["finish","End shift"])
+	var top=450-(286+68*opts.size())*.5
+	rect(901,top,483,900-top*2,paper)
+	rect(901,top,82,7,pop)
+	txt(tag,941,top+54,19,teal,bold)
+	txt(heading,939,top+123,57,ink,title)
+	paragraph(reply,941,top+168,404,24,ink,4)
+	for i in opts.size():
+		btn(opts[i][0],opts[i][1],941,top+255+68*i,403,58,i==0)
+
+func handoff(s,limit,aboard):
+	var amount=game.give_count
+	rect(889,118,495,664,paper)
+	rect(889,118,82,7,pop)
+	txt(s.lead.to_upper()+"     /     "+b.cargo[s.kind].name.to_upper(),927,174,20,teal,bold)
+	txt("HOW MUCH CAN STAY?",925,239,45,ink,title)
+	txt("%d still needed    ·    %d aboard"%[s.need-s.received,aboard],927,284,24,grey)
+	btn("send_load","Hand over %d    /    Enter"%amount,927,604,419,62,true)
+	btn("give_less","−",927,320,58,60)
+	btn("give_more","+",1288,320,58,60)
+	for n in limit:
+		rect(1000+n*55,325,48,50,teal if n<amount else Color("e1dfce"))
+		txt(str(n+1),1018+n*55,358,22,paper if n<amount else grey,bold)
+	txt("Left / Right    Change    ·    %d min to sign"%(amount*5),927,424,21,grey)
+	var warning=""
+	if game.Manifest.reserved_short(game)>0:
+		warning="%s would be %d short of your plan."%[b.sites[2-game.arrived].lead,game.Manifest.reserved_short(game)]
+	if game.arrived==1 and b.minutes+5*(amount-1)>=720:
+		warning="The pump stops at noon. Any unsigned crates will stay on board."
+	var after="After signing, %d %s will be left on the truck."%[aboard-amount,"matching crate" if aboard-amount==1 else "matching crates"]
+	paragraph(warning if warning else after,927,492,410,24,red if warning else teal,4)
+	btn("play","Step back   /   Esc",927,680,419,62)
+
+func window_choice():
+	rect(213,125,1014,650,paper)
+	rect(213,125,1014,8,pop)
+	txt("DIMA     /     "+b.clock()+"     /     AFTER THE TRANSFER",279,202,20,teal,bold)
+	txt("SHE’S STILL ON THE LINE",276,285,65,ink,title)
+	paragraph("“Hala’s sister is here to take over the radio. I can keep Hala with us for the clearance call, but she can’t come back later.”",279,349,865,26,ink,3)
+	var dry=b.ids("truck","D").size()
+	var ready=b.ids("truck","R").size()
+	txt("On board     /     %d ready-to-eat     ·     %d dry"%( [ready,dry] ),279,465,22,teal,bold)
+	btn("leave_now","Leave now    /    Hala can’t receive today",278,504,881,66,true)
+	btn("call_hala","Stay on the line    /    65 min    ·    miss Sami’s kitchen",278,585,881,66)
+	var hint="Rana can receive ready-to-eat crates on either route."
+	if not dry: hint="No dry ingredients aboard. Sami can’t use this load."
+	elif not ready: hint="No ready-to-eat food aboard. Hala and Rana can’t use dry goods."
+	elif b.minutes>=720: hint="It’s already noon. Sami’s kitchen has closed."
+	paragraph(hint,279,710,880,21,grey,2)
+
+func letters():
+	rect(135,64,1170,772,paper)
+	rect(135,64,1170,9,pop)
+	txt("BEFORE NOON     /     "+b.clock()+"     /     DIMA’S NOTEBOOK",197,138,20,teal,bold)
+	txt("IN THE MARGIN",194,213,65,ink,title)
+	paragraph("Adel turns the page. Three names in pencil. You write the replies beside them.",197,261,1030,23,grey,2)
+	for i in 3:
+		var s=b.sites[i]
+		var y=318+i*126
+		rect(197,y-14,1046,1,Color("cccab8"))
+		txt(s.lead,197,y+24,29,teal,bold)
+		txt("%d of %d signed"%[s.received,s.need],197,y+58,19,grey)
+		paragraph(game.Morning.message(game,i),419,y+27,810,25,ink,3)
+	btn("debrief","Read the shift log",197,717,342,63,true)
+	btn("roam","Explore the city",555,717,331,63)
+	btn("restart","Main menu",902,717,340,63)

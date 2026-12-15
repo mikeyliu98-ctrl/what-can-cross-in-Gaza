@@ -1354,7 +1354,7 @@ func _physics_process(dt):
 		engine.stop()
 	if mode=="brief": return
 	if mode=="shift":
-		if shift_game.page in ["","board"]:
+		if shift_game.page in ["","board","loading_film","plan"]:
 			stream(point(previous),false,true)
 			lighting.update(self,previous,dt)
 			if social_cell!=cell: place_people()

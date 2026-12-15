@@ -29,6 +29,14 @@ var straps
 var bodies = {}
 var carried = []
 var held_angles={}
+const Manifest=preload("res://dispatch_manifest.gd")
+const Morning=preload("res://before_noon.gd")
+var film=preload("res://dispatch_film.gd").new()
+var chapter=false
+var give_count=0
+var just_signed=0
+var plan_row=0
+var note_back="board"
 var plan = [0,0,0]
 var planning_note = ""
 var arrived = -1
@@ -145,6 +153,7 @@ func start_dispatch(resuming=false):
 		add_child(city)
 		adopt_city()
 	book=Ledger.new(shift)
+	if chapter: book.minutes=Morning.START
 	book.coordinator=player.identity.first_name()
 	truck.transform=route.frame(0.)
 	truck.visible=true
@@ -207,8 +216,12 @@ func select_stop(index):
 	chosen_stop=index
 	ui.queue_redraw()
 
-func next_request():
-	for i in [0,1,2]:
+func next_request(skip=-1):
+	var order=[0,1,2]
+	if skip>=0:
+		order.erase(skip)
+		order.append(skip)
+	for i in order:
 		var site=book.sites[i]
 		if site.received<site.need and site.access in ["Open","Pending"] and book.ids("truck",site.kind):
 			chosen_stop=route.SITES[i]
@@ -395,21 +408,25 @@ func receipt():
 		tell("Stand inside the marked receiving square.")
 		return
 	for id in book.ids("zone"):
-		if bodies[id].position.distance_to(zone(i))<3.35 and book.confirm(i,id):
-			hide_crate(id)
-			var s = book.sites[i]
-			tell(s.lead+"  /  Received "+id+". "+("The first pot is on." if i==1 else "I’ve signed the receipt."))
-			if s.received>=s.need or not book.ids("truck",s.kind): next_request()
-			if book.incident_due():
-				if book.variant.event=="evacuation":
-					book.disrupt(i)
-					page="evac"
-				else:
-					begin_strike(i)
-			elif s.received>=s.need:
-				page="complete"
-			return
+		if bodies[id].position.distance_to(zone(i))<3.35 and confirm_crate(i,id): return
 	tell("No suitable food here awaiting receipt. Check access and cargo type.")
+
+func confirm_crate(i,id):
+	if not book.confirm(i,id): return false
+	hide_crate(id)
+	var s=book.sites[i]
+	if page!="handoff":
+		tell(s.lead+"  /  Received "+id+". "+("The first pot is on." if i==1 else "I’ve signed the receipt."))
+	if s.received>=s.need or not book.ids("truck",s.kind): next_request()
+	if book.incident_due():
+		if book.variant.event=="evacuation":
+			book.disrupt(i)
+			page="evac"
+		else:
+			begin_strike(i)
+	elif s.received>=s.need:
+		page="complete"
+	return true
 
 func hide_crate(id):
 	bodies[id].visible=false
@@ -612,6 +629,19 @@ func camera_pose():
 	elif page=="title" or (page=="settings" and back=="title"):
 		cam.position=Vector3(-8.6+sin(elapsed*.13)*.25,2.1,-10.7)
 		cam.look_at(Vector3(2.4,1.75,-2.3))
+	elif page in ["arrival","handoff","signed"] and arrived>=0 and sites_root:
+		# Keep the receiving crew and the table visible beside the choice.
+		var station=route.frame(route.DISTANCES[route.SITES[arrived]])
+		if page=="signed":
+			# Cut on the signature to the marked register, the pot, or the
+			# table of parcels. Menu time never advances the shift clock.
+			var eyes=[Vector3(7.98,1.52,1.35),Vector3(7.67,1.38,.26),Vector3(5.83,1.48,-1.24)]
+			var targets=[Vector3(8.91,.934,1.44),Vector3(9.,.94,.52),Vector3(9.,1.25,-.27)]
+			cam.position=station*eyes[arrived]
+			cam.look_at(station*targets[arrived])
+		else:
+			cam.position=station*Vector3(4.27,1.66,-.16)
+			cam.look_at(station*Vector3(9.,1.,.96))
 	elif strike>=0:
 		var j = Vector3.ZERO
 		if options["Camera shake"] and strike>0.88 and strike<1.6:
@@ -646,6 +676,7 @@ func camera_pose():
 		cam.look_at(target-truck.basis.z*.85)
 
 func voice_for_page():
+	if chapter and page=="choice": return ""
 	match page:
 		"note": return book.sites[note_site].voice
 		"arrival": return book.sites[arrived].voice
@@ -712,13 +743,15 @@ func _physics_process(dt):
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	sync_speech()
 	if sites_root: sites_root.update(truck.position if driving else player.position,book,dt)
-	if page!="brief" and not (city and city.mode=="brief"): camera_pose()
+	if page=="loading_film":
+		if film.tick(self,dt): action("skip_film")
+	elif page!="brief" and not (city and city.mode=="brief"): camera_pose()
 	ui.queue_redraw()
 
 func finish():
 	book.close()
 	checkpoint.clear_finished()
-	page="debrief"
+	page="letters" if chapter else "debrief"
 
 func action(key):
 	match key:
@@ -743,8 +776,36 @@ func action(key):
 				ui.queue_redraw()
 			else: get_tree().change_scene_to_file(loading_scene)
 			return
+		"chapter":
+			if page not in ["title","brief"]: return
+			shift=Morning.VARIANT
+			chapter=true
+			start_dispatch()
+			action("plan")
 		"start":
 			start_dispatch()
+		"load_plan":
+			if page=="plan" and Manifest.pack(self):
+				page="loading_film"
+				fade=0.
+				film.begin(self)
+		"skip_film":
+			if page=="loading_film":
+				film.finish(self)
+				page=""
+				camera_pose()
+		"handoff":
+			if page in ["","arrival","signed","board"]: Manifest.offer(self)
+		"give_more","give_less":
+			if page=="handoff":
+				give_count=clampi(give_count+(1 if key=="give_more" else -1),1,Manifest.available(self,arrived))
+		"send_load":
+			Manifest.sign(self)
+		"drive_on":
+			page=""
+			if not driving: drive_toggle()
+		"call_hala","leave_now":
+			Morning.choose(self,key=="call_hala")
 		"continue_shift":
 			if page not in ["title","brief"]: return
 			checkpoint.refresh()
@@ -769,7 +830,13 @@ func action(key):
 			select_stop(int(key.right(1)))
 		"shift":
 			shift=(shift+1)%book.data.variants.size()
+			if page=="title": ui.focus=2 if checkpoint.saved else 1
+		"voice0","voice1","voice2":
+			note_site=int(key.right(1))
+			note_back=page
+			page="note"
 		"notes":
+			note_back=page
 			note_site=0
 			page="note"
 		"next_note":
@@ -782,7 +849,11 @@ func action(key):
 		"play":
 			page=""
 			fade=0
-		"board","debrief","credits","sources","closing","plan":
+		"plan":
+			if book.entry=="Pending" and (page=="board" or (page=="note" and note_back=="plan")):
+				planning_note=""
+				page="plan"
+		"board","debrief","credits","sources","closing","letters":
 			page=key
 		"present","inland","check":
 			pending=key
@@ -854,7 +925,9 @@ func action(key):
 				links.call(FALLBACK)
 		_:
 			if key.begins_with("add") or key.begins_with("less"):
-				adjust(int(key.right(1)),1 if key.begins_with("add") else -1)
+				plan_row=int(key.right(1))
+				adjust(plan_row,1 if key.begins_with("add") else -1)
+				ui.focus=0
 			elif key in options:
 				options[key]=not options[key]
 				cfg.set_value("effects",key,options[key])
@@ -865,6 +938,10 @@ func action(key):
 
 func _input(e):
 	if city and city.mode not in ["shift","brief"]: return
+	if page=="loading_film" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		action("skip_film")
+		return
 	if city and e is InputEventKey and e.pressed and not e.echo:
 		if page=="brief" and e.physical_keycode==KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -903,11 +980,27 @@ func _input(e):
 	var k=e.physical_keycode
 	if city: get_viewport().set_input_as_handled()
 	if page!="":
-		if page in ["board","note"] and k in [KEY_1,KEY_2,KEY_3]:
+		if page=="loading_film":
+			if k in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE]: action("skip_film")
+		elif page=="plan" and k in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_MINUS,KEY_EQUAL,KEY_PLUS,KEY_KP_ADD,KEY_KP_SUBTRACT]:
+			ui.focus=0
+			if k in [KEY_UP,KEY_DOWN]:
+				plan_row=posmod(plan_row+(1 if k==KEY_DOWN else -1),3)
+			else:
+				adjust(plan_row,-1 if k in [KEY_LEFT,KEY_MINUS,KEY_KP_SUBTRACT] else 1)
+		elif page=="handoff" and k in [KEY_LEFT,KEY_RIGHT]:
+			ui.focus=0
+			action("give_less" if k==KEY_LEFT else "give_more")
+		elif page=="handoff" and k==KEY_ESCAPE:
+			action("play")
+		elif page=="board" and k==KEY_P:
+			action("plan")
+		elif page in ["board","plan","note"] and k in [KEY_1,KEY_2,KEY_3]:
+			if page!="note": note_back=page
 			note_site=k-KEY_1
 			page="note"
 		elif k==KEY_ESCAPE and page=="note":
-			page="board"
+			page=note_back
 		elif k==KEY_R:
 			speech.replay()
 		elif k==KEY_ESCAPE and page=="profile":
@@ -942,7 +1035,9 @@ func _input(e):
 			for id in carried:
 				held_angles[id]+=PI/2
 		KEY_H:
-			if not driving: receipt()
+			if not driving:
+				if not book.ids("zone") and Manifest.available(self,site_here())>0: action("handoff")
+				else: receipt()
 		KEY_Z:
 			if not driving:
 				for id in bodies:

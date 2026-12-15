@@ -10,7 +10,15 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Walk the city in 1.9.0 beta 3
+## Before Noon · 1.9.0 beta 4
+
+Dima has three people on the line. You have eight spaces for fourteen requests. At noon Sami loses his kitchen pump. Hala needs you to wait for a reply. Rana can use whatever ready-to-eat food you can spare.
+
+Choose **Before Noon** for a fictional morning beginning at 09:50. **↑/↓** selects a partner and **←/→** changes the quantity. **1–3** plays a message. **Esc** returns to the load. Press **Enter** to have the crew pack, secure and depart. **Space** skips the opening shot. At a stop, park with **F**, choose the quantity to hand over and confirm with **Enter**. A signature takes five game minutes. The crew stops if access changes.
+
+Try four dry crates for Sami and four ready-to-eat crates for Hala. Take the same load twice and change just the answer to Dima’s call. Compare the three written replies and the log. The [campaign treatment and production plan](docs/before-noon.md) describes the playable chapter and four proposed follow-ups. The chapter adds written dialogue. Only the existing recorded lines have Arabic audio and bilingual subtitles.
+
+## Walk the city
 
 Choose **Explore Gaza City**. In the field journal, select a district and press **R** to start a short walk. Follow the blue line on the minimap or the compass at the top of the screen. Get out of the truck and press **E** at each stop to read a memory. The third page adds an illustrated keepsake to the journal. **R** pauses a walk. To continue, open the atlas with **M**, select the district and press **R** again. Completed walks can be replayed. Each story is original fiction.
 
@@ -22,7 +30,7 @@ Listen for surf near the coast and for the change in footfalls between asphalt, 
 
 ## Play a story shift in Gaza City
 
-Choose **One truck, three requests** to start at the staging yard, or press **D** on the free-roam atlas. You can also walk to the bilingual dispatch board at the yard and press **Enter**. Try **shift 07** for an uninterrupted trip to all three partners.
+Choose **Single shift** to start an independent shift at the yard. Press **D** on the free-roam atlas to choose between dispatch and **Before Noon**. You can also walk to the bilingual dispatch board at the yard and press **Enter**. Try **shift 07** for an uninterrupted trip to all three partners.
 
 The player, truck, camera, street geometry and people live in the same city throughout the shift. Follow the short marked route or take side streets. The city still streams as you go. The clock and fuel budget apply to detours. On foot with empty hands and the dolly put away, press **Enter** near a resident or door. Leave the conversation or interior with **Esc**.
 
@@ -97,7 +105,7 @@ The six visits include the Great Omari Mosque, Church of Saint Porphyrius, Qasr 
 The game includes 15 three-turn conversations in free roam and 21 dispatch and site messages, with 96 offline audio clips across the three playable characters. The dialogue uses colloquial Palestinian Arabic and shows both Arabic and English subtitles. The voices use regional synthetic speech models. A Gazan speaker has yet to review the accent. See the [published interviews, first-person essays and voice credits](data/DIALOGUE.md).
 
 - **Explore Gaza City** and walk up to a resident. Press **E** to talk. The first two turns advance after the voice finishes. **P** toggles automatic replies. **R** replays the line. Press **E** or click to continue, or **Esc** to leave.
-- Choose **One truck, three requests**, then **Voice notes** on the dispatch board. Use **1**, **2** or **3** to hear a specific site. Press **R** to replay a spoken message and **Esc** to return from voice notes.
+- Choose **Single shift**, then **Voice notes** on the dispatch board. Use **1**, **2** or **3** to hear a specific site. Press **R** to replay a spoken message and **Esc** to return from voice notes.
 - Under **Effects & subtitles**, switch **Arabic voices** off to mute the recordings. Use **P** in conversation for manual reading. Sound captions are a separate option.
 
 ## Performance on Mac
@@ -161,14 +169,14 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.9.0-beta.3-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.3-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.9.0-beta.4-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.4-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
-1. Read the dispatch board. **Plan load** is a scratchpad for comparing allocations. The truck manifest only changes when you physically move food. Six teal R crates and six orange D crates are available. The eight positions cannot fill every request.
-2. Walk to a crate, press **E**, walk alongside the flatbed and press **E** again. Load several, use **T** beside the bed, then **F**. You can walk around either side to reach individual crates.
+1. In **Single shift**, press **P** at the yard to choose quantities. Six ready-to-eat and six dry crates are available. The flatbed holds eight. Confirming replaces any manual load with the selected quantities. Leave the planner with **Esc** to review dispatch.
+2. **Load and drive** puts the crew to work. For optional manual play, choose **Handle crates by hand**. Press **E** to lift a crate and **E** again beside the flatbed. Use **T** to secure the load and **F** to enter.
 3. Follow the rotating minimap to cargo entry. Hold **Space** to brake, then park with **F**. Present the manifest and accept the transfer if cleared. The crew moves cargo through storage to the receiving side. A separate inland request is necessary for North gardens. Waits can be skipped, with their full time cost.
-4. Drive toward a confirmed partner. Brake before the yellow parking area, then park within 8 m of the stop. Check that the partner can accept your cargo. Release the straps and carry matching crates to the colored **RECEIVE** square on the right. Stage each with **E** and sign one receipt per **H**. Return loose or unconfirmed cargo to the truck before leaving.
+4. Park with **F** within 8 m of a confirmed stop. **Choose how much to give** offers the planned quantity. Change it with **←/→** and sign with **Enter**. You can also release the straps and carry matching crates to the marked square on the right. Stage each with **E** and sign one receipt per **H**. Return loose or unconfirmed cargo before leaving.
 5. The clock advances with road travel, waiting and receipts. Check the kitchen's noon cutoff. Check updated requests after disruptions. Steer through the bend and turn around or reverse to revisit earlier stops. Use **M → End shift** to close voluntarily. Read the debrief, sources and epilogue.
 
 | Controls | Action |
@@ -179,7 +187,7 @@ For the Mac build, extract `WhatCanCross-1.9.0-beta.3-macOS-AppleSilicon.zip` (M
 | G / B | Toggle dolly with empty hands / take a second nearby crate up to 40 kg total |
 | T / F | Toggle straps near the bed / enter or park the truck |
 | Space | Brake while driving |
-| H | Ask the site lead to record one receipt |
+| H | Sign a staged receipt or choose a quantity beside a parked load |
 | Z | Recover loose crates and restore bed positions while on foot, preserving IDs and receipts |
 | Shift / V | Run with empty hands / switch walking camera |
 | Enter on foot | Talk to a nearby resident or enter a marked door with the dolly stowed |
@@ -218,6 +226,8 @@ Before distributing on macOS, validate launch, keyboard and trackpad input, audi
 Run after import. A failing assertion gives a nonzero exit status.
 
 ```sh
+godot --headless --fixed-fps 60 --script tests/before_noon.gd
+godot --headless --fixed-fps 60 --script tests/manifest.gd
 godot --headless --script tests/dialogue.gd
 godot --headless --script tests/branches.gd
 godot --headless --fixed-fps 60 --script tests/cargo.gd

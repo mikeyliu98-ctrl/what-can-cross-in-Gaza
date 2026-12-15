@@ -23,6 +23,7 @@ func refresh():
 func describe():
 	if saved.is_empty(): return ""
 	var mins=saved.book.minutes
+	if saved.get("chapter",false): return "BEFORE NOON   ·   %02d:%02d"%[mins/60,mins%60]
 	return "SHIFT %02d   ·   %02d:%02d"%[saved.shift+1,mins/60,mins%60]
 
 func owned():
@@ -49,6 +50,8 @@ func valid(d):
 	if d.id.length()!=32 or not d.id.is_valid_hex_number(false): return false
 	if not d.has_all(SHIFT) or not d.get("book") is Dictionary or not d.book.has_all(BOOK): return false
 	if not d.shift is int or d.shift<0 or d.shift>=Ledger.new().data.variants.size(): return false
+	if not d.get("chapter",false) is bool: return false
+	if d.get("chapter",false) and d.shift!=preload("res://before_noon.gd").VARIANT: return false
 	if not d.arrived is int or d.arrived< -1 or d.arrived>2: return false
 	if not d.chosen_stop is int or d.chosen_stop<0 or d.chosen_stop>5: return false
 	if not d.get("profile") is Array or d.profile.size()!=3: return false
@@ -107,7 +110,7 @@ func valid_pose(p):
 func write(game):
 	var profile=game.player.identity
 	if run_id.is_empty(): run_id=Crypto.new().generate_random_bytes(16).hex_encode()
-	var data={"format":FORMAT,"id":run_id,"profile":[profile.gender,profile.style,profile.tone],
+	var data={"format":FORMAT,"chapter":game.chapter,"id":run_id,"profile":[profile.gender,profile.style,profile.tone],
 		"truck":game.truck.transform,"player":game.player.transform,"cargo":{},"book":{}}
 	for k in SHIFT: data[k]=game.get(k)
 	for k in BOOK: data.book[k]=game.book.get(k)
@@ -140,6 +143,7 @@ func restore_manifest(game):
 	# fractional clock progress so resuming can't undo part of a minute.
 	var data=saved.duplicate(true)
 	run_id=data.id
+	game.chapter=data.get("chapter",false)
 	for k in SHIFT: game.set(k,data[k])
 	for k in BOOK: game.book.set(k,data.book[k])
 	game.book.data.sites=game.book.sites

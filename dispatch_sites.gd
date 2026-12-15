@@ -15,6 +15,7 @@ var world
 var sections=[]
 var staff=[]
 var arms=[]
+var stock=[]
 var cook
 var steam
 var cube=BoxMesh.new()
@@ -60,6 +61,10 @@ func build(city,route,book):
 			1,4: gate(section,i==1)
 			_: station(section,route.SITES.find(i),book)
 		flush(section)
+		if i in route.SITES:
+			var destination=route.SITES.find(i)
+			stockpile(section,book,destination)
+			if destination==1: vessels(section)
 	var handover=world.group(self)
 	handover.transform=route.frame(route.HANDOVER)
 	sections.append(handover)
@@ -71,11 +76,11 @@ func box(x,y,z,w,h,d,tint,tilt=0.):
 	var axes=Basis(Vector3.RIGHT,tilt).scaled_local(Vector3(w,h,d))
 	pieces.append([Transform3D(axes,Vector3(x,y,z)),Color(tint)])
 
-func flush(parent):
+func flush(parent,shape=null):
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.use_colors=true
-	mm.mesh=cube
+	mm.mesh=cube if shape==null else shape
 	mm.instance_count=pieces.size()
 	for i in pieces.size():
 		mm.set_instance_transform(i,pieces[i][0])
@@ -84,6 +89,7 @@ func flush(parent):
 	draw.multimesh=mm
 	parent.add_child(draw)
 	pieces.clear()
+	return draw
 
 func bay(x,z,w,d,color):
 	for side in [-1,1]:
@@ -128,13 +134,17 @@ func attendant(parent,p,yaw,variant,gender,style,worker,task=""):
 	staff.append(actor)
 	return actor
 
-func canopy(x,width,color):
-	# A shallow pitched cloth roof with a contrasting, scalloped valance.
+func posts(x,width,color=STEEL):
 	for side in [-1,1]:
 		for z in [-2.46,2.52]:
 			var post=x+side*(width*.5-.15)
-			box(post,1.35,z,.066,2.7,.066,STEEL)
+			box(post,1.35,z,.084,2.7,.084,color)
 			box(post,.14,z,.23,.27,.23,"80766b")
+
+func canopy(x,width,color):
+	# A shallow pitched cloth roof with a contrasting, scalloped valance.
+	posts(x,width)
+	for side in [-1,1]:
 		box(x,2.94,side*1.36,width,.058,2.8,CREAM,side*.19)
 		box(x,2.72,side*2.69,width,.095,.1,STEEL)
 	for j in 14:
@@ -176,44 +186,221 @@ func gate(parent,entry):
 	flush(arm)
 	attendant(parent,Vector3(4.05,.04,-2.8),1.96,6 if entry else 7,1,0,true)
 
+# Each signed receipt adds a strapped carton behind the right-of-way.
+# One draw per stack, with no additional physics bodies.
+func stockpile(parent,book,i):
+	var site=book.sites[i]
+	var cargo=book.cargo[site.kind]
+	var count=int(cargo.count)
+	for n in count:
+		var y=(.81 if i==2 else .47)+.56*floor(n/2.)
+		var z=-2.03+.78*(n%2)
+		box(9.,y,z,.74,.53,.74,"c99257")
+		box(9.,y+.245,z,.75,.046,.75,"e8bc83")
+		box(9.,y,z,.752,.22,.752,cargo.color)
+		for side in [-1,1]:
+			box(9.,y,z+side*.26,.764,.55,.047,"ffdfad")
+		box(8.62,y,z,.015,.122,.22,CREAM)
+		box(8.61,y+.018,z,.01,.025,.16,STEEL)
+		if i==0: box(8.83+n*.049,.949,1.176,.021,.009,.021,BLUE)
+	var draw=flush(parent)
+	draw.visibility_range_end=48.
+	draw.visibility_range_end_margin=3.
+	var mm=draw.multimesh
+	var stride=mm.instance_count/count
+	mm.visible_instance_count=stride*site.received
+	stock.append({"mesh":mm,"stride":stride})
+
+func vessels(parent):
+	# All parts of the stockpot and enamel bowls share one cylindrical
+	# mesh. The batch dimensions are diameter, height, diameter.
+	var shape=CylinderMesh.new()
+	shape.radial_segments=18
+	shape.top_radius=.5
+	shape.bottom_radius=.5
+	shape.height=1.
+	shape.material=cube.material
+	box(9.,.758,.18,.49,.31,.49,"909e9f")
+	box(9.,.928,.18,.52,.036,.52,"bdc6bd")
+	box(9.,.95,.18,.456,.012,.456,"995630")
+	# Low, irregular pools of oil and lentils catch the sunlight during
+	# the receipt cut. A fixed sequence keeps them still across saves.
+	for n in 58:
+		var t=n*2.39996
+		var r=.204*sqrt((n+.5)/58.)
+		var d=.007+.012*pow(sin(n*1.35),2.)
+		box(9.+sin(t)*r,.957,.18+cos(t)*r,d,.003+.003*(n%2),d*1.24,
+			["da9938","a65a25","c57b29","dab567","6c562a"][n%5])
+	for side in [-1,1]:
+		for j in 2:
+			box(9.+side*.201,.888,.18+.028*side+.065*j,.023,.014,.023,"545857")
+	for j in 3:
+		box(9.,.643+.052*j,.70,.244,.092,.244,"e8ddbe")
+		box(9.,.688+.052*j,.70,.282,.014,.282,"375b65")
+	box(9.,.801,.70,.252,.012,.252,"bfb699")
+	flush(parent,shape).visibility_range_end=48.
+
+func shelter(parent):
+	canopy(7.,5.25,SEA)
+	# A row of privacy screens clipped to the ridge rail.
+	var panels=Souq.new()
+	for j in 4:
+		var z=(j-1.5)*1.22
+		panels.place(Souq.CLOTH,Vector3(9.49,2.58,z),Vector3.LEFT,
+			Color(["bfa57d","24716b","bfa57d","974a3c"][j]),Vector3(1.19,2.37,1.))
+		for side in [-1,1]:
+			box(9.47,2.57,z+side*.46,.085,.15,.035,"af8256")
+	panels.build(parent)
+	# Folded blankets bound with cotton tape, high seams on the fold.
+	for j in 4:
+		var y=.973+j*.146
+		var z=.40+.026*(j%2)
+		var c=Color(["466067","d0b58a","925446","587c78"][j])
+		box(9.,y,z,.54,.14,.79,c)
+		box(8.726,y-.017,z,.012,.014,.78,c.darkened(.38))
+		for side in [-1,1]: box(9.,y,z+side*.24,.568,.148,.037,CREAM)
+	# Rana's register lies open next to Adel's pencil. The ink marks
+	# share the carton batch so they also survive revisits and reloads.
+	box(8.96,.908,1.29,.445,.016,.68,"6a4635")
+	for side in [-1,1]:
+		var z=1.29+side*.157
+		box(8.96,.928,z,.41,.026,.30,CREAM)
+		box(9.114,.944,z-.016,.011,.003,.201,"975740")
+		box(8.95,.942,z+.103,.336,.002,.003,"b0937e")
+		for j in 6:
+			var x=8.83+j*.049
+			box(x-.014,.942,z,.001,.001,.264,"b4aa93")
+			# Short strokes stand in for handwriting. No real names.
+			for k in 4:
+				box(x+.002*sin(j+k),.943,z+.054-k*.046,.004+.003*(k%2),.002,
+					.013+.006*((j+2*k+side+2)%5),"5f665e")
+	box(8.684,.912,1.25,.019,.02,.335,GOLD)
+	box(8.684,.912,1.406,.021,.022,.021,"909480")
+	box(8.684,.912,1.424,.019,.02,.018,"34302b")
+	box(8.684,.912,1.074,.013,.014,.019,"c69e68")
+	box(8.684,.912,1.061,.007,.008,.009,"322e26")
+
+func kitchen(parent):
+	posts(7.,5.25)
+	# A single-pitch striped awning and an open-backed kitchen rack.
+	for j in 14:
+		box(7.+(j-6.5)*.375,2.91,0.,.375,.06,5.46,
+			"9c422b" if j%2==0 else CREAM,-.085)
+		box(7.+(j-6.5)*.375,2.6,-2.69,.374,.18,.05,RUST if j%2==0 else CREAM)
+	for z in [-2.5,2.52]:
+		box(7.,2.87+z*.085,z,5.14,.11,.08,STEEL)
+		for x in [4.525,9.475]: box(x,2.56+z*.085,z,.084,.56,.084,STEEL)
+	box(9.47,1.31,.06,.085,2.61,.075,"755437")
+	# Patterned tile splashback, dark enough to see the rising steam.
+	box(9.46,1.09,1.23,.035,1.19,2.48,"244543")
+	for j in 11:
+		var z=.115+.224*j
+		box(9.43,1.39,z,.025,.21,.21,"48726a")
+		box(9.41,1.39,z,.022,.11,.11,"d8b27b",PI*.25)
+	for y in [1.71,2.25]:
+		box(9.36,y,1.23,.37,.056,2.54,"b28456")
+		box(9.18,y-.03,1.23,.045,.086,2.54,"78523b")
+	for j in 4:
+		var z=.34+j*.34
+		var h=[.27,.33,.23,.27][j]
+		box(9.35,1.735+h*.5,z,.255,h,.26,["3c5a5a","88604c","3c5a5a","536569"][j])
+		box(9.35,1.75+h,z,.27,.036,.275,CREAM)
+		box(9.212,1.75+h*.5,z,.02,.08,.15,CREAM)
+	var towels=Souq.new()
+	for j in 2:
+		towels.place(Souq.CLOTH,Vector3(9.21,1.69,1.80+j*.42),Vector3.LEFT,
+			Color("bd7749" if j==0 else "48807f"),Vector3(.38,.57,.45))
+	towels.build(parent)
+	box(9.,.59,.18,.71,.084,.65,STEEL)
+	box(8.64,.57,.18,.036,.134,.61,"455459")
+	for side in [-1,1]: box(8.606,.57,.18+side*.2,.04,.055,.055,"141c23")
+
+func gardens(parent):
+	# Slatted pergola, jasmine planted along the upper beam and a low
+	# timber trellis. Leave gaps to preserve both light and the view.
+	posts(7.,5.25,"725238")
+	for x in [4.52,9.48]:
+		box(x,2.68,0.,.15,.18,5.47,"6f4a32")
+	for j in 17:
+		box(7.,2.79,(j-8)*.33,5.25,.12,.17,"96704a" if j%2 else "b18a5c")
+	for j in 17:
+		box(9.5,1.06,(j-8)*.3,.04,1.97,.052,"735238")
+	for j in 7:
+		box(9.47,.36+j*.28,0.,.055,.052,4.92,"92663f")
+	var plants=Souq.new()
+	for j in 5:
+		plants.place(Souq.JASMINE,Vector3(9.44,2.71,j-2.),Vector3.LEFT)
+		plants.place(Souq.JASMINE,Vector3(5.+j,2.80,2.50),Vector3.BACK,Color("d9d4af"),Vector3.ONE*.85)
+	for z in [-1.76,-1.16,1.52,2.]:
+		plants.place(Souq.JASMINE,Vector3(9.46,2.05,z),Vector3.LEFT,Color("d4d7b3"),Vector3.ONE*.9)
+	plants.place(Souq.CLAY_POT,Vector3(9.,.9,.22),Vector3.LEFT,Color.WHITE,Vector3.ONE*.67)
+	plants.place(Souq.CLAY_POT,Vector3(9.,.9,.68),Vector3.LEFT,Color.WHITE,Vector3.ONE*1.13)
+	plants.place(Souq.JASMINE,Vector3(9.,1.16,.45),Vector3.LEFT,Color.WHITE,Vector3.ONE*.68)
+	plants.build(parent)
+
 func station(parent,i,book):
 	var site=book.sites[i]
 	var color=[SEA,RUST,BLUE][i]
 	bay(7.,0.,5.,5.,color)
-	canopy(7.,5.25,color)
+	for x in [4.95,9.05]:
+		box(x,2.99,2.71,.075,1.1,.09,STEEL)
+	box(9.48,2.61,.03,.095,.095,5.05,STEEL)
+	if i==2:
+		# Hala sets parcels on a low sorting table beside the jasmine.
+		box(9.,.494,-1.64,.86,.066,1.62,"976942")
+		for x in [8.7,9.3]:
+			for z in [-2.32,-.96]: box(x,.246,z,.084,.44,.084,"684b35")
+	else:
+		for x in [8.7,9.3]:
+			box(x,.095,-1.64,.106,.10,1.62,"805539")
+		for j in 7:
+			box(9.,.165,-2.33+j*.23,.87,.045,.192,"c1905b")
+	# A short-range, shadowless bounce keeps faces legible in the shade.
+	var bounce=OmniLight3D.new()
+	bounce.position=Vector3(7.25,1.93,-.20)
+	bounce.light_color=Color("ffe1bb")
+	bounce.light_energy=1.6
+	bounce.omni_range=3.8
+	bounce.distance_fade_enabled=true
+	bounce.distance_fade_begin=12.
+	bounce.distance_fade_length=6.
+	parent.add_child(bounce)
 	signboard(parent,7.,3.13,2.82,4.7,color,site.name.to_upper(),TITLES[i],.42)
 	floor_text(parent,"RECEIVE  /  "+site.kind,7.,1.85)
 	if i==1:
 		cook=attendant(parent,Vector3(9.1,.04,-.31),PI,6,1,2,false,"cook")
 	else:
-		attendant(parent,Vector3(8.82,.04,-1.23),2.1,2 if i==0 else 5,0,1,false)
+		attendant(parent,Vector3(8.82,.04,-.41),2.1,2 if i==0 else 5,0,1,false)
 	# Workbench along the far edge. Lower the kitchen stove to match
 	# the reach of the stirring animation, leaving the crate slots free.
 	var h=.56 if i==1 else .86
 	box(9.,h,.84,.73,.08,1.8,"b88b60")
 	for x in [8.72,9.28]:
 		for z in [.02,1.61]: box(x,h*.5,z,.065,h,.065,STEEL)
-	box(8.91,h+.064,1.27,.33,.045,.46,CREAM)
-	box(8.86,h+.093,1.27,.018,.016,.27,BLUE)
+	if i!=0:
+		box(8.91,h+.064,1.27,.33,.045,.46,CREAM)
+		box(8.86,h+.093,1.27,.018,.016,.27,BLUE)
 	match i:
-		0:
-			for j in 5:
-				box(9.,.984+j*.17,.38,.53,.162,.76,["698384","d0b58a","925446"][j%3])
-				box(9.,.984+j*.17,.22,.54,.17,.052,CREAM)
+		0: shelter(parent)
 		1:
-			world.cylinder(parent,9.,.758,.18,.245,.31,"909e9f",18)
-			world.cylinder(parent,9.,.928,.18,.26,.036,"bdc6bd",18)
-			world.cylinder(parent,9.,.95,.18,.228,.012,"995630",18)
+			kitchen(parent)
 			for side in [-1,1]: box(9.+side*.266,.87,.18,.09,.04,.16,STEEL)
 			steam=world.group(parent,Vector3(9.,1.,.18))
+			var fade=GradientTexture2D.new()
+			fade.gradient=Gradient.new()
+			fade.gradient.colors=PackedColorArray([Color.WHITE,Color(1.,1.,1.,0.)])
+			fade.fill=GradientTexture2D.FILL_RADIAL
+			fade.fill_from=Vector2(.5,.5)
+			fade.fill_to=Vector2(1.,.5)
 			var mist=StandardMaterial3D.new()
 			mist.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			mist.albedo_color=Color(1.,.98,.94,.13)
-			var puff=SphereMesh.new()
-			puff.radius=.089
-			puff.height=.24
-			puff.radial_segments=8
-			puff.rings=4
+			mist.albedo_texture=fade
+			mist.albedo_color=Color(1.,.98,.94,.27)
+			mist.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			mist.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+			mist.billboard_keep_scale=true
+			var puff=QuadMesh.new()
+			puff.size=Vector2(.32,.44)
 			puff.material=mist
 			for j in 3:
 				var draw=MeshInstance3D.new()
@@ -221,11 +408,7 @@ func station(parent,i,book):
 				draw.position=Vector3(.07*sin(j*4),j*.16,0.)
 				draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				steam.add_child(draw)
-		2:
-			var garden=Souq.new()
-			garden.place(Souq.CLAY_POT,Vector3(9.,.9,.35),Vector3.LEFT)
-			garden.place(Souq.JASMINE,Vector3(9.,1.16,.35),Vector3.LEFT,Color.WHITE,Vector3.ONE*.72)
-			garden.build(parent)
+		2: gardens(parent)
 
 func update(eye:Vector3,book,elapsed):
 	for section in sections:
@@ -237,8 +420,15 @@ func update(eye:Vector3,book,elapsed):
 	for i in arms.size():
 		var opened=book.entry=="Cleared" if i==0 else book.sites[2].access=="Open"
 		arms[i].rotation.z=move_toward(arms[i].rotation.z,1.51 if opened else 0.,elapsed*2.2)
-	var cooking=book.meals and book.minutes<720 and book.sites[1].access=="Open"
+	for i in stock.size():
+		var rack=stock[i]
+		var count=rack.stride*book.sites[i].received
+		if rack.mesh.visible_instance_count!=count: rack.mesh.visible_instance_count=count
+	# Sami has been stretching the last pot all morning. New supplies
+	# bring it up to a full simmer, but the stove still goes out at noon.
+	var cooking=book.minutes<720 and book.sites[1].access=="Open"
 	cook.activity="cook" if cooking else ""
 	steam.visible=cooking and cook.visible
 	if steam.visible:
+		steam.scale=Vector3.ONE if book.sites[1].received else Vector3.ONE*.58
 		steam.position.y=1.12+sin(cook.idle_time*3.)*.073

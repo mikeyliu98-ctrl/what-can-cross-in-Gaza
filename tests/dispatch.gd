@@ -106,6 +106,7 @@ func run():
 	await process_frame
 	game.shift=6
 	if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
+	press(KEY_DOWN) # Single shift, below the story chapter.
 	press(KEY_ENTER)
 	var city=game.city
 	var world=city.world

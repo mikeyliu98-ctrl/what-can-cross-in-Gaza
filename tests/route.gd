@@ -60,7 +60,7 @@ func run():
 	game.action("board")
 	await process_frame
 	await process_frame
-	press(KEY_ENTER)
+	press(KEY_ESCAPE) # Walk out to handle the crates by hand.
 	await snap("yard")
 	check(game.page=="","opening to yard")
 	for j in 3:
@@ -116,6 +116,8 @@ func run():
 	game.action("closing")
 	await snap("closing")
 	check(opened.is_empty(),"no automatic URL")
+	check(game.ui.actions[0][0]=="sources","default action stays inside the game")
+	press(KEY_DOWN)
 	press(KEY_ENTER)
 	check(opened==["https://donate.wfp.org/1243/donation/regular?campaign=5392"],"campaign selected")
 	game.action("sources")
