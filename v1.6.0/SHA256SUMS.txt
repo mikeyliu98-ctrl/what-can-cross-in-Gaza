@@ -1,0 +1,3 @@
+ecc471348fa6076a7888cad6612042a6b28265b557cb3e257d280eec63516fc5  WhatCanCross-1.6.0-macOS-AppleSilicon.zip
+da5911e8e2650f41073bc5458d13efc444534be0170a9ec9fa3c46af06e87e65  WhatCanCross-1.6.0-macOS-Intel.zip
+3dce7cacc3e201dc09afbe2fa17aa62660a0f598f36e91a73f92b9b4bf247a6e  WhatCanCross-1.6.0-source.zip
