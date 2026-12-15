@@ -30,3 +30,8 @@ Most street buildings in Gaza City are concrete blocks of flats with shops at gr
 ## Rendering
 
 The game uses Godot 4.6 in GL Compatibility mode. Each landmark is batched into a surface and streamed with a city tile. The atlas reads nearby footprints at high zoom. Directional shadows use four blended ranges. Local reflection probes capture nearby surfaces, and up to three nearby lamps illuminate the street. The bathhouse has a reflected camera view of the basin at 576 × 360. Its mesh reuses the room geometry and the reflected scene updates as the player moves. The sea uses wind-driven normals, sky lighting and a separate shoreline strip.
+
+## Modelled street facades
+
+Street-facing walls within about 80 metres of the player are rebuilt from a modelled kit of 3.3 metre bays, one per floor, instead of the painted flat facade. The kit follows the reinforced-concrete blocks of flats that make up most of Gaza City: rendered or stone-clad walls with the floor slab showing as a band, aluminium sliding windows set back in their reveals under roller-shutter boxes, iron grilles on lower floors, cantilevered balconies with solid pierced parapets or steel rails, balconies glazed in to make another room, rolling steel shop shutters and recessed stair entrances. Roofs carry rows of plastic water tanks on steel stands, solar water heaters, dishes and column stubs with starter bars left for the next floor. In wartime, bays are swapped by the building's damage level for blown-out windows with soot and nylon sheeting, shell holes with exposed rebar, balcony slabs hanging from their reinforcement and buckled shop shutters. The bay types are generic and do not reproduce specific buildings. `tools/blender/kit.py` builds the kit and `kit.gd` places it.
+
