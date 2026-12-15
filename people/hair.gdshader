@@ -1,40 +1,50 @@
 shader_type spatial;
-// Hair and beards: shells on the head whose vertex colour is a density,
-// cut into strands with a fine noise that runs along the hair.
-render_mode cull_back, depth_prepass_alpha;
-uniform vec3 colour : source_color = vec3(.06, .045, .04);
+// Short hair, longer locks and beards share a density-weighted shell.
+// The UVs stay fixed to the scalp when characters turn or speak.
+render_mode cull_disabled;
+uniform vec3 colour : source_color;
 uniform float grey = 0.;
+uniform bool beard = false;
 global uniform float war;
-varying vec4 dens;
-varying vec3 p;
-
+varying float density;
 void vertex() {
-	dens = COLOR;
-	p = VERTEX;
+	density = COLOR.r;
 }
-
-float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) {
+	vec3 v = fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+	v += dot(v,v.yzx+33.33);
+	return fract((v.x+v.y)*v.z);
+}
 float noise(vec2 q) {
-	vec2 i = floor(q), f = fract(q);
-	vec2 u = f * f * (3. - 2. * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+	vec2 i=floor(q), f=fract(q);
+	vec2 u=f*f*(3.-2.*f);
+	return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),u.x),u.y);
 }
-
 void fragment() {
-	// Strands: stretched noise in UV (the body's layout runs roughly along
-	// the head), so the hairline breaks up into single hairs.
-	vec2 dw = fwidth(UV) * vec2(5200., 900.);
-	float near = 1. - smoothstep(.3, 1., max(dw.x, dw.y));
-	float strand = mix(.5, noise(UV * vec2(5200., 900.)) * .7 + noise(UV * vec2(1800., 300.)) * .3, near);
-	float d = dens.r;
-	if (d * (.55 + .9 * strand) < .42) discard;
-	vec3 c = mix(colour, vec3(.62, .6, .57), grey * step(.45, hash(floor(UV * 3000.))));
-	c *= .75 + .5 * strand;
-	c = mix(c, c * vec3(1.15, 1.08, .95), war * .3);
-	ALBEDO = c;
-	ROUGHNESS = .48;
-	SPECULAR = .45;
-	ANISOTROPY = .6;
-	ANISOTROPY_FLOW = vec2(0., 1.);
-	BACKLIGHT = c * .4;
+	vec2 flow=UV.yx;
+	flow.x+=sin(35.*flow.y+15.*flow.x)*.003;
+	vec2 ds=fwidth(flow);
+	float near=1.-smoothstep(.00045,.003,max(ds.x,ds.y));
+	float locks=noise(flow*vec2(235.,68.));
+	float fine=noise(flow*(beard ? vec2(1870.,540.) : vec2(1630.,193.)));
+	float filament=mix(.5,fine,near);
+	// Break up the long polygon edges at the roots with smaller clumps.
+	// Keep their low frequencies visible when a beard is only pixels wide.
+	float tufts=noise(flow*vec2(554.,118.));
+	float d=density+(filament-.5)*.35+(locks-.5)*.28+(tufts-.5)*.34;
+	if (d<.24) discard;
+	vec3 base=colour;
+	if (grey>.0) {
+		float silver=smoothstep(.35,.68,.5*locks+.5*filament);
+		base=mix(base,vec3(.42,.398,.372),silver*grey);
+	}
+	vec3 c=base*(.53+.66*locks+.53*filament);
+	c*=mix(1.42,1.,smoothstep(.24,.80,d));
+	ALBEDO=c*(1.+war*vec3(.07,.04,-.01));
+	ROUGHNESS=.52+.16*(1.-filament);
+	SPECULAR=.23;
+	ANISOTROPY=.38;
+	ANISOTROPY_FLOW=vec2(1.,0.);
+	NORMAL_MAP=vec3(.5+.08*(locks-.5),.5+.18*(filament-.5),1.);
+	BACKLIGHT=c*.26;
 }

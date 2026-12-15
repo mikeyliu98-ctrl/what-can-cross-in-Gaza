@@ -30,6 +30,16 @@ static var info={}
 static var maps={}
 static var shaders={}
 static var mask_texture
+# A swatch from each diffuse map normalizes the source complexion.
+# Character selection still owns skin tone. Each face loads once on demand.
+const PORTRAITS={
+	"woman":["a","d19a7b"],
+	"man":["b","edb79c"],
+	"nonbinary":["c","e5b497"],
+	"elder_woman":["d","e1a888"],
+	"elder_man":["e","df9a73"]
+}
+static var portraits={}
 # The motion skeleton's rest: each bone's local rest rotation and its
 # parent's rest rotation in skeleton space.
 static var motion_rest={}
@@ -165,6 +175,14 @@ func material_for(slot,colours,hide):
 			m.shader=shader("skin")
 			if mask_texture==null: mask_texture=load("res://textures/people/skin_masks.png")
 			m.set_shader_parameter("masks",mask_texture)
+			var map=PORTRAITS[body_name]
+			if not portraits.has(body_name):
+				portraits[body_name]=load("res://textures/people/face_"+map[0]+".jpg")
+			m.set_shader_parameter("portrait",portraits[body_name])
+			m.set_shader_parameter("reference",Color(map[1]))
+			m.set_shader_parameter("cavities",preload("res://textures/people/face_ao.png"))
+			m.set_shader_parameter("detail",preload("res://textures/people/face_normal.jpg"))
+			m.set_shader_parameter("stubble",1. if "beard" in worn else 0.)
 			m.set_shader_parameter("complexion",colour)
 			m.set_shader_parameter("hide",hide)
 			m.set_shader_parameter("speech_open",0.)
@@ -178,12 +196,19 @@ func material_for(slot,colours,hide):
 			return m
 		"teeth":
 			var m=StandardMaterial3D.new()
-			m.albedo_color=Color("d8cfbc")
-			m.roughness=.3
+			# Shade the teeth for the occlusion from the lips.
+			m.albedo_color=Color("796761")
+			m.roughness=.64
 			return m
 		"lashes","agal":
 			var m=StandardMaterial3D.new()
 			m.albedo_color=Color("141110")
+			if slot=="lashes":
+				# The supplied lash planes are solid strips. Soften their
+				# silhouette against the eye instead of a black outline.
+				m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color=Color("251b18").darkened(.14)
+				m.albedo_color.a=.39
 			m.roughness=.6
 			m.cull_mode=BaseMaterial3D.CULL_DISABLED
 			return m
@@ -191,10 +216,12 @@ func material_for(slot,colours,hide):
 			var m=ShaderMaterial.new()
 			m.shader=shader("hair")
 			m.set_shader_parameter("colour",colour)
+			m.set_shader_parameter("beard",slot=="beard")
 			m.set_shader_parameter("grey",colours.get("grey",0.))
 			return m
 	var m=ShaderMaterial.new()
 	m.shader=shader("cloth")
+	m.set_shader_parameter("fabric_scan",preload("res://textures/fabric/weave.png"))
 	m.set_shader_parameter("dye",colour)
 	var pattern={"sweater":1,"trousers":2,"kufiya":3,"thobe":4,"vest":5,"shoes":6,"boots":6,"pack":7}.get(slot,0)
 	if slot=="trousers" and not colours.get("denim",true): pattern=0

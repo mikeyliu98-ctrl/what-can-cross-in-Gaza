@@ -4,6 +4,7 @@ shader_type spatial;
 // vertex colour carries a mask (red: embroidered panels or a reflective
 // band; green: hems and the kufiya's border) and baked occlusion in alpha.
 render_mode cull_disabled;
+#include "res://textures/fabric/weave.gdshaderinc"
 uniform vec3 dye : source_color = vec3(.5);
 uniform vec3 accent : source_color = vec3(.62, .09, .1);
 uniform vec3 accent2 : source_color = vec3(.08, .2, .12);
@@ -68,41 +69,46 @@ float motif(vec2 uv) {
 
 void fragment() {
 	vec2 uv = UV;
+	int textile=pattern==6?3:((pattern==7 || pattern==5)?2:(pattern==2?1:0));
+	vec4 scan=weave_sample(uv,textile);
+	float aa=max(.00028,max(fwidth(uv.x),fwidth(uv.y))*.54);
+	float near_detail=1.-smoothstep(.004,.016,aa);
 	float ao = mask.a;
 	vec3 c = dye;
-	float rough = .86;
+	float rough = scan.b;
 	float spec = .3;
 	float metal = 0.;
-	vec3 n = vec3(.5, .5, 1.);
+	vec3 n = vec3(.5+scan.rg*1.35,1.);
 	float fold = noise(uv * vec2(9., 3.)) * .5 + noise(uv * vec2(23., 11.)) * .5;
-	if (pattern == 0 || pattern == 4 || pattern == 3) {
-		float k = keep(uv, 290.);
-		float wx = sin(uv.x * 1800.), wy = sin(uv.y * 1800.);
-		n.xy += vec2(wx, wy) * .035 * k;
-		c *= 1. + .025 * wx * wy * k;
-	} else if (pattern == 1) {
+	if (pattern == 1) {
 		float k = keep(uv, 240.);
 		float rib = sin(uv.x * 900.);
 		float loopy = sin(uv.y * 1500. + abs(fract(uv.x * 143.) - .5) * 9.);
 		n.x += rib * .18 * keep(uv, 143.);
 		n.y += loopy * .08 * k;
 		c *= 1. + .08 * rib * keep(uv, 143.);
-		rough = .93;
+		rough = mix(scan.b,.94,.55);
 	} else if (pattern == 2) {
-		float k = keep(uv, 350.);
-		float tw = sin((uv.x + uv.y) * 2200.);
-		n.xy += vec2(tw, -tw) * .08 * k;
-		c = mix(c, c * vec3(1.25, 1.25, 1.15), .25 * (.5 + .5 * tw * k));
+		// A pressed outseam and twin rows of worn topstitching.
+		float edge=abs(abs(uv.x)-.25133);
+		float seam=1.-smoothstep(.001-aa,.003+aa,edge);
+		float yarn=1.-smoothstep(.00045-aa,.00068+aa,abs(edge-.005));
+		c=mix(c*(1.-.25*seam),vec3(.47,.33,.2),yarn*near_detail*running_stitch(uv.y,aa)*.73);
+		n.x+=.105*near_detail*seam;
 	} else if (pattern == 6) {
-		float grain = mix(.5, noise(uv * 900.), keep(uv, 900.));
-		n.xy += (vec2(grain, noise(uv * 900. + 7.)) - .5) * .2 * keep(uv, 900.);
-		rough = .5 + .25 * grain;
+		// Smoother burnished toes and a matt rubber sole.
+		float sole=smoothstep(.957,.973,uv.y);
+		c=mix(c,vec3(.026,.023,.021),sole*.82);
+		rough=mix(.17+.51*scan.b,.82,sole);
 		spec = .45;
 	} else if (pattern == 7) {
-		float k = keep(uv, 175.);
-		float wx = sin(uv.x * 1100.), wy = sin(uv.y * 1100.);
-		n.xy += vec2(wx, wy) * .1 * k;
-		rough = .9;
+		// Rounded bottom reinforcement and upper seam on the daypack.
+		float from_top=uv.y-band_y+.08;
+		float reinforcement=smoothstep(.316,.323,from_top);
+		float trim=1.-smoothstep(.001-aa,.002+aa,abs(abs(from_top-.185)-.126));
+		c*=1.-.33*reinforcement;
+		c=mix(c,vec3(.14,.213,.269),trim*near_detail*.6);
+		rough=mix(scan.b,.47,reinforcement);
 	}
 	if (pattern == 3) {
 		// The Palestinian kufiya: a black fishnet of fine lines over white
@@ -140,14 +146,36 @@ void fragment() {
 		c = mix(c, thread, panel * max(m, mask.g * border));
 		n.xy += panel * m * vec2(.15);
 	}
-	if (pattern == 5 && trunk && abs(uv.y - band_y) < .022) {
-		// Reflective band: pale grey, glossy, slightly retroreflective.
-		c = vec3(.74, .74, .7);
-		rough = .35;
-		spec = .6;
+	float hardware=0.;
+	if (pattern==5 && trunk) {
+		float edge=abs(uv.y-band_y);
+		float teeth=1.-smoothstep(.004-aa,.005+aa,abs(uv.x));
+		float tape=1.-smoothstep(.021-aa,.022+aa,edge);
+		float bound=1.-smoothstep(.001-aa,.002+aa,abs(edge-.018));
+		float thread=running_stitch(uv.x,aa);
+		c=mix(c,vec3(.62,.67,.67)*(1.-.35*bound*thread),tape);
+		float binding=1.-smoothstep(.011-aa,.014+aa,abs(uv.x));
+		c*=1.-.42*binding;
+		c=mix(c,vec3(.19,.217,.22)*(.6+running_stitch(uv.y,aa)),teeth);
+		hardware=max(teeth,tape);
+		rough=mix(rough,.31,hardware);
+		spec=mix(spec,.62,hardware);
+		metal=.55*teeth;
+	}
+	if (pattern<6 && pattern!=2 && pattern!=3) {
+		vec2 crease=tailoring(uv,chest_panel.x,waist_y);
+		n.y+=.59*crease.x*near_detail;
+		c*=mix(1.,crease.y,near_detail);
+		// Rolled cuff and double sewn hem. G is the artist's edge mask.
+		if (pattern!=5) {
+			float edge=abs(mask.g-.59);
+			float seam=1.-smoothstep(.021,.084,edge);
+			c*=1.-.185*mask.g-.225*seam*running_stitch(uv.x,aa)*near_detail;
+			n.y+=.061*seam*near_detail;
+		}
 	}
 	// Folds and wear.
-	c *= .9 + .14 * fold;
+	c *= mix(scan.a,1.,hardware)*(.82+.34*fold);
 	c *= mix(.45, 1., ao);
 	float grime = war * (.14 + .25 * smoothstep(1.1, .2, uv.y)) * (.7 + .3 * noise(uv * 40.));
 	c = mix(c, vec3(.47, .43, .37) * (.9 + .1 * fold), clamp(grime, 0., .5));
@@ -155,7 +183,8 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	METALLIC = metal;
-	NORMAL_MAP = n;
+	NORMAL_MAP = vec3(mix(n.xy,vec2(.5),hardware*.86),1.);
+	AO=mix(.63,1.,ao);
 	BACKLIGHT = c * sheen * .3;
 	RIM = sheen * .6;
 	RIM_TINT = .7;

@@ -412,7 +412,18 @@ func pack_pocket(anchor):
 	pocket.box(Vector3(-.103,.076,.034),.011,.036,.009,Color("b1aca1"),pocket.BRASS)
 	for side in [-1,1]:
 		pocket.box(Vector3(.118*side,0,.022),.006,.223,.008,Color("476479"))
-	pocket.bake().cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Raised woven binding and press-studs, all tucked behind the logo.
+	for side in [-1,1]:
+		pocket.box(Vector3(.091*side,-.098,.023),.027,.023,.006,Color("193447"))
+		pocket.box(Vector3(.091*side,-.098,.027),.011,.011,.003,Color("8b9292"),pocket.BRASS)
+	for tooth in range(-19,20):
+		pocket.box(Vector3(.0057*tooth,.094,.029),.0032,.004,.0015,Color("64717b"),pocket.BRASS)
+	var view=pocket.bake()
+	var canvas=ShaderMaterial.new()
+	canvas.shader=preload("res://textures/fabric/pocket.gdshader")
+	canvas.set_shader_parameter("fabric_scan",preload("res://textures/fabric/weave.png"))
+	view.material_override=canvas
+	view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	anchor.add_child(pocket)
 
 func palm(side):

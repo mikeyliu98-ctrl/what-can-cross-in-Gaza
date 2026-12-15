@@ -71,10 +71,10 @@ func _draw():
 		"city_load":
 			rect(0,0,1440,900,ink)
 			txt("EXPLORATION    /    GAZA CITY",108,516,21,pop,bold)
-			txt("Preparing the streets",105,602,68,paper,title)
+			txt("Al-Ahli Arab Hospital" if game.loading_scene==game.HOSPITAL_SCENE else "Preparing the streets",105,602,68,paper,title)
 			rect(108,650,1224,4,Color("405555"))
-			rect(108,650,1224*game.city_progress,4,pop)
-			txt("On the atlas, press O to walk through the Old City or G to change graphics.",108,707,24,paper)
+			rect(108,650,1224*game.city_progress*(.2 if game.loading_scene==game.HOSPITAL_SCENE else 1.),4,pop)
+			txt("An imagined visit to the Old City in January 2023." if game.loading_scene==game.HOSPITAL_SCENE else "On the atlas, press O to walk through the Old City or G to change graphics.",108,707,24,paper)
 		"profile": character_menu()
 		"": hud()
 		"impact":
@@ -109,18 +109,19 @@ func opening():
 	var buttons_list=[
 		["start","One truck, three requests","STORY"],
 		["explore","Explore Gaza City","FREE ROAM"],
+		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
 		["settings","Effects & subtitles",""],
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
 	for i in buttons_list.size():
-		var y=484+i*52
-		var r=Rect2(84,y,503,51)
+		var y=478+i*46
+		var r=Rect2(84,y,503,45)
 		var sel=focus==i or r.has_point(mouse)
 		if sel:
-			rect(84,y,503,51,Color(.89,.84,.69,.1))
-			rect(84,y+7,3,42,amber)
-		txt(buttons_list[i][1],105,y+37,26,pale if sel else light,bold)
-		draw_string(bold,Vector2(406,y+35),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
+			rect(84,y,503,45,Color(.89,.84,.69,.1))
+			rect(84,y+6,3,36,amber)
+		txt(buttons_list[i][1],105,y+32,26,pale if sel else light,bold)
+		draw_string(bold,Vector2(406,y+30),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
 		actions.append([buttons_list[i][0],r])
 	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
 	paragraph(LIGHT,86,855,990,17,light)

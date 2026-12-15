@@ -73,6 +73,8 @@ var audio = AudioStreamPlayer.new()
 var engine = AudioStreamPlayer.new()
 var cfg = ConfigFile.new()
 const CITY_SCENE="res://city.tscn"
+const HOSPITAL_SCENE="res://hospital/visit.tscn"
+var loading_scene=CITY_SCENE
 var city_progress=0.
 
 
@@ -489,15 +491,15 @@ func sync_speech():
 func _physics_process(dt):
 	if page=="city_load":
 		var fraction=[]
-		var state=ResourceLoader.load_threaded_get_status(CITY_SCENE,fraction)
+		var state=ResourceLoader.load_threaded_get_status(loading_scene,fraction)
 		if not fraction.is_empty(): city_progress=maxf(city_progress,fraction[0])
 		ui.queue_redraw()
 		if state==ResourceLoader.THREAD_LOAD_LOADED:
-			var scene=ResourceLoader.load_threaded_get(CITY_SCENE)
+			var scene=ResourceLoader.load_threaded_get(loading_scene)
 			if get_tree().change_scene_to_packed(scene)!=OK: page="title"
 		elif state!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			page="title"
-			push_error("Could not load the city scene")
+			push_error("Could not load "+loading_scene)
 		return
 	elapsed+=dt
 	if page=="profile" or page=="title": player.animate(dt,0)
@@ -545,12 +547,13 @@ func action(key):
 			player.identity.save()
 			player.rotation.y=0
 			page="title"
-		"explore":
+		"explore","hospital":
+			loading_scene=HOSPITAL_SCENE if key=="hospital" else CITY_SCENE
 			city_progress=0.
-			if ResourceLoader.load_threaded_request(CITY_SCENE)==OK:
+			if ResourceLoader.load_threaded_request(loading_scene)==OK:
 				page="city_load"
 				ui.queue_redraw()
-			else: get_tree().change_scene_to_file(CITY_SCENE)
+			else: get_tree().change_scene_to_file(loading_scene)
 			return
 		"start":
 			book=Ledger.new(shift)

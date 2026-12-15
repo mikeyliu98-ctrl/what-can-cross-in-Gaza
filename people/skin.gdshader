@@ -1,49 +1,65 @@
 shader_type spatial;
-// Skin of the rigged residents (figure.gd). The body's vertex colour marks
-// the skin each kind of garment covers (red tops, green legs, blue the
-// hijab or kufiya, alpha shoes); `hide` drops what the outfit hides, so no
-// skin can show through cloth as the body moves.
+// The four vertex channels describe which clothes cover this patch of
+// skin. Facial maps retain their original MakeHuman UV registration.
 render_mode cull_back;
 uniform vec3 complexion : source_color;
 uniform vec4 hide = vec4(0.);
 uniform float speech_open = 0.;
-uniform float flush = .5;
 uniform float brow_tint = .12;
+uniform float stubble = 0.;
 uniform sampler2D masks : hint_default_black, filter_linear_mipmap;
+uniform sampler2D portrait : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 reference : source_color;
+uniform sampler2D detail : filter_linear_mipmap, repeat_disable;
+uniform sampler2D cavities : filter_linear_mipmap, repeat_disable;
 global uniform float war;
 varying vec4 cover;
-varying vec3 local;
 
 void vertex() {
 	cover = COLOR;
-	local = VERTEX;
+	// Ease the covered temples under the scarf instead of exposing a
+	// hard cutoff as the head turns. Keep the facial silhouette intact.
+	VERTEX -= NORMAL*(.004*hide.z*cover.b);
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	vec2 u = f * f * (3. - 2. * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+float hash(vec2 p) {
+	vec3 v = fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+	v += dot(v,v.yzx+33.33);
+	return fract((v.x+v.y)*v.z);
 }
 
 void fragment() {
-	if (dot(cover, hide) > .5) discard;
-	vec4 m = texture(masks, UV);
-	vec3 c = complexion;
-	// Mottling and pores, larger blotches across the face and hands.
-	float blotch = noise(UV * 90.) * .6 + noise(UV * 260.) * .4;
-	float pores = noise(UV * 2400.);
-	c *= .94 + .1 * blotch;
-	// Warmth on the lips and the thin skin of the lids.
-	c = mix(c, c * vec3(.86, .56, .55), m.r * (.55 + .2 * flush));
-	c = mix(c, c * vec3(.78, .64, .62), m.g * .5);
-	c = mix(c, vec3(.86, .74, .68), m.b * .6);
-	c = mix(c, vec3(brow_tint, brow_tint * .78, brow_tint * .62), m.a * .92);
-	// Weeks of dust and too little water show on the skin in wartime.
-	c = mix(c, c * vec3(.86, .82, .76), war * .35);
+	if (dot(cover,hide)>.5+.24*hide.z*cover.b) discard;
+	vec4 mask = texture(masks,UV);
+	// A feathered transition restores the player's base tone at the neck.
+	vec2 p = (UV*4096.-vec2(2944.,1440.))/vec2(1152.,1344.);
+	vec2 edge = smoothstep(vec2(0.),vec2(.13,.04),min(p,1.-p));
+	float face = edge.x*edge.y;
+	vec3 albedo = texture(portrait,p).rgb;
+	vec3 relief = clamp(albedo/reference,vec3(.075),vec3(1.55));
+	vec3 c = complexion*mix(vec3(1.),relief,face*.96);
+	float cavity = mix(1.,texture(cavities,p).r,face);
+	c *= mix(vec3(.44,.30,.27),vec3(1.),cavity);
+	// Lash line, vermilion border, and a cooler shadow from shaved hair.
+	c *= mix(vec3(1.),vec3(.89,.73,.68),mask.g);
+	vec3 lip_rose = mix(c,vec3(dot(c,vec3(.36,.43,.21))),.16);
+	c = mix(c,lip_rose*vec3(1.,.86,.88),mask.r);
+	c = mix(c,vec3(.56,.39,.33),mask.b*.51);
+	float jaw = smoothstep(.47,.71,p.x)*(1.-smoothstep(.15,.36,abs(p.y-.5)));
+	c *= mix(vec3(1.),vec3(.7,.74,.78),face*jaw*stubble);
+	float footprint = max(fwidth(p.x),fwidth(p.y));
+	float close = 1.-smoothstep(.002,.01,footprint);
+	float grain = hash(floor(p*vec2(610.,870.)));
+	float brow = smoothstep(.18,.92,mask.a)*(.8+close*(grain-.5)*.24);
+	c = mix(c,vec3(1.,.72,.59)*max(.017,brow_tint*.21),brow);
+	c *= vec3(1.)-war*vec3(.055,.078,.096);
 	ALBEDO = c;
-	ROUGHNESS = mix(.52, .64, pores) + m.b * -.25 + m.r * -.08;
-	SPECULAR = .38;
-	SSS_STRENGTH = .32;
-	NORMAL_MAP = vec3(.5 + (noise(UV * 2400. + 3.) - .5) * .05, .5 + (pores - .5) * .05, 1.);
+	AO = cavity;
+	AO_LIGHT_AFFECT = .43;
+	ROUGHNESS = clamp(.57 + .08*(grain-.5)*close - .13*mask.r - .08*mask.b,.32,.72);
+	SPECULAR = .32;
+	SSS_STRENGTH = .19;
+	// Shared pore relief stays subtle over the animated lips and eyelids.
+	vec2 n = texture(detail,p).rg-.5;
+	NORMAL_MAP = vec3(.5+n*face*(.72-.33*mask.g),1.);
 }

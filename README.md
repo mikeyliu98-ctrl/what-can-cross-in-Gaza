@@ -10,6 +10,32 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
+## Al-Ahli Arab Hospital walking demo
+
+Choose **Al-Ahli Arab Hospital** on the title screen. Walk across the market street, through two sets of automatic glass doors and out to the fountain. The examination room and pharmacy open off the main hall. The garden is also accessible along the sides of the building. This is a fictional January 2023 visit. The setting is inspired by the Old City, with an invented plan, characters and conversations. The upper floor and shops across the street are exterior scenery. This is an independent work with no hospital affiliation.
+
+![Al-Ahli hospital in the game](docs/ahli-gate.png)
+
+**A postcard for Salma** is optional. Meet Rania at reception to the left of the front doors. In the garden, press **C** and frame the fountain, citrus trees or vine arbour. Use **Space** to take the photograph and **E** to keep it. Return to Rania to show her your picture. Each subject leads to a different memory. The five staff members have original Palestinian Arabic and English subtitles. These conversations are text only.
+
+| Controls | During the visit |
+| --- | --- |
+| WASD, Shift, mouse or arrows | Walk, run and look around |
+| E or Return | Speak with someone nearby and advance the conversation |
+| V, mouse wheel | First person or shoulder view, adjust distance |
+| C, + or −, Space | Camera outdoors, zoom, shutter |
+| E, R, S in the viewer | Keep a shot, retake it, save a PNG in **Pictures/What Can Cross** |
+| P, H | Review the latest photo, show or hide the HUD |
+| L | Morning, noon or golden hour |
+| G, I | Cycle graphics, show frame rate and resolution scale |
+| Esc | Back or pause. From pause use **Q** for the main menu or **M** for the city atlas |
+
+![Fountain and courtyard in golden hour](docs/ahli-courtyard.png)
+
+The visit also opens with **U** when Al-Ahli is selected on the atlas or its plaque appears while walking. It loads a separate block with no city tile streaming. Your saved city location and historical period stay intact. The optional errand and unsaved photos last for the current visit. Only **S** in the viewer writes a photo to disk.
+
+The scene uses a [Poly Haven HDR sky](textures/CREDITS.md), local reflection probes on Forward+ Balanced and Cinematic, and a mirrored camera shared by the polished floor and fountain. The Air profile skips the floor reflection. The water mirror has a smaller render target and lower update rate on Air. The character update combines [MakeHuman materials and Blender-baked facial occlusion](textures/people/CREDITS.md) with [four fabric scans](textures/fabric/CREDITS.md). The [terracotta plants](models/flora/CREDITS.md) use a simplified public model. The [wheelchair](tools/blender/wheelchair.py) and [staff scarf fitting](tools/blender/hospital_scarf.py) were made in Blender for this scene. All runtime assets are included and work offline.
+
 ## Visit the Old City
 
 **Quick start** — Choose **Explore Gaza City** and press **O** on the atlas to start outside Qissariya Gold Market. If wartime damage is active, press **Y** to restore the January 2023 interpretation. Press **B** at the doorway, walk up to Marwan on the right, and press **E** to talk. Offer to help find the necklace link. Look toward the tea glass on his work shelf and use **E** to inspect it. The errand is optional.
@@ -44,13 +70,13 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 | Balanced (default) | 82 m | 252 m | Adaptive 3D scale, ambient occlusion, glow, local reflections |
 | Cinematic | 114 m | 335 m | Four shadow splits, indirect lighting, volumetric fog, screen-space reflections and 2× MSAA |
 
-Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The Mac downloads include six prebuilt January blocks covering the Old City approaches. The other streets and the wartime layer generate on demand. The full source ZIP includes nine prebuilt blocks in each era.
+Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The Mac downloads include four prebuilt January blocks covering the Old City approaches. The other streets and the wartime layer generate on demand. The full source ZIP includes nine prebuilt blocks in each era.
 
 The implementation uses Godot’s [background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html), [visibility ranges](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html) and [resolution scaling](https://docs.godotengine.org/en/stable/tutorials/3d/resolution_scaling.html). The adaptive profiles use FSR 1 on Forward+. A Mac game can also use [MetalFX](https://developer.apple.com/metal/) for upscaling. This project has no custom MetalFX integration.
 
 ## Gaza City edition
 
-Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Both modes use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
+Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Story, free roam and the hospital visit use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
 
 **Explore Gaza City** opens an atlas. Choose a journal stop with the mouse or arrow keys, or click a street to set a waypoint. Press Enter to travel there. Press M to keep your current position and walk toward the amber marker. Distances are straight-line estimates. The north-up minimap shows nearby streets, your heading and your parked truck.
 
@@ -90,7 +116,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.6.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.6.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.7.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.7.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -122,7 +148,7 @@ mkdir -p ../build
 godot --headless --import
 godot --rendering-method gl_compatibility --audio-driver Dummy --script tools/bake_city.gd
 godot --headless --import
-godot --headless --export-release macOS ../build/WhatCanCross-1.6.0-macOS.zip
+godot --headless --export-release macOS ../build/WhatCanCross-1.7.0-macOS.zip
 ```
 
 The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
@@ -134,7 +160,7 @@ godot --headless --export-release "Mac downloads" ../build/WhatCanCross-download
 python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build
 ```
 
-This second preset keeps six prebuilt January blocks. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
+This second preset keeps four prebuilt January blocks. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -154,11 +180,12 @@ godot --headless --fixed-fps 60 --script tests/people.gd
 godot --headless --fixed-fps 60 --script tests/places.gd
 godot --headless --fixed-fps 60 --script tests/visitors.gd
 godot --headless --fixed-fps 60 --script tests/old_town.gd
+godot --headless --fixed-fps 60 --script tests/hospital.gd
 godot --headless --script tests/streaming.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
 
-The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The architecture check walks to the six doors, verifies interiors, collisions, both market exits, lighting and saves, and checks switching between historical and wartime layers. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
+The hospital check walks the building, verifies conversations, completes the postcard and checks that a stored city save survives. With a graphical display it also verifies the photo capture and fountain reflection. The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The architecture check walks to the six doors, verifies interiors, collisions, both market exits, lighting and saves, and checks switching between historical and wartime layers. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
 
 ## Reproducible shifts
 
