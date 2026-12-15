@@ -21,7 +21,12 @@ float random(vec2 p) {
 	return fract((v.x+v.y)*v.z);
 }
 
+// Walls flagged by block.gd (style +16) are rebuilt from the modelled
+// building kit (kit.gd) within its draw range, so the flat wall steps aside.
+const float KIT_NEAR=82.;
+
 void fragment() {
+	if(UV2.y>15.5 && length(VERTEX)<KIT_NEAR) discard;
 	vec2 cell=fract(UV);
 	vec2 local=abs(cell-vec2(.5,.52));
 	vec2 id=floor(UV)+floor(COLOR.rg*39.);
@@ -29,7 +34,7 @@ void fragment() {
 	float ground=1.-step(1.,UV.y);
 	float close=1.-smoothstep(24.,94.,length(VERTEX));
 	float aa=max(.0006,length(fwidth(UV))*.37);
-	int style=int(UV2.y+.5);
+	int style=int(UV2.y+.5)%16;
 	float weather=texture(damp,UV*.41).r;
 	vec3 stucco=texture(plaster,UV*.53).rgb;
 	vec3 wall=mix(stucco,vec3(.72),.4)*COLOR.rgb*1.25;

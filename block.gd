@@ -3,6 +3,9 @@ extends StaticBody3D
 # The street and facade meshes share one batch per tile. Entrances are
 # indexed in eight-metre squares so checking a door costs no scene nodes.
 const Landmark=preload("res://landmark.gd")
+const Kit=preload("res://kit.gd")
+# Modelled facade bays for street walls near the player (kit.gd).
+var kit=null
 static var mosques=load_mosques()
 
 # JSON numbers load as floats. Array membership in GDScript is typed, so
@@ -173,7 +176,10 @@ func building(row):
 		var hb=height if ruin_state==0 else UP*tops[i]
 		var bays=maxi(1,roundi(length/3.3))
 		var entry=floori(bays*.5)+.5 if length>=2.4 and level<3 else -1.
-		wall.set_uv2(Vector2(entry,style))
+		# Street walls near the player are rebuilt from the modelled kit; the
+		# flat facade hands over to it up close (style flag +16).
+		var kitted=kit!=null and ruin_state==0 and not mosque and length>=2.4 and floors<=12 and not old_city(a) and facing_street((a+b)*.5,outward)
+		wall.set_uv2(Vector2(entry,style+(16 if kitted else 0)))
 		quad(wall,a,b,b+hb,a+ha,tone,bays,floors,outward)
 		if distant: continue
 		collision.append_array(PackedVector3Array([a,b,b+hb,a,b+hb,a+ha]))
@@ -186,6 +192,12 @@ func building(row):
 			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "home")
 			add_door(threshold,outward,kind,hash(row),maxi(1,level) if wartime else 0)
+		if kitted:
+			# The kit models its own sills, frames, balconies, air
+			# conditioners and parapet; only signs and awnings stay below.
+			kit.facade(a,b,outward,floors,bays,entry,style,tone,level,"shop" if style in [0,2,6] else "home",hash(row)+i,wartime)
+		elif entry>0:
+			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var span=dir*length/bays*.247
 			slab(threshold+UP*.025+outward*.12,span*1.18,UP*.045,outward*.26,Color("c3ad92"))
 			slab(threshold+UP*2.52+outward*.07,span*1.12,UP*.071,outward*.15,Color("d4c6ab"))
@@ -208,8 +220,8 @@ func building(row):
 		if length<5: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
-		if ruin_state==0: slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
-		if floors>1 and length>7:
+		if ruin_state==0 and not kitted: slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)
+		if floors>1 and length>7 and not kitted:
 			var sunshade=mid+UP*3.13
 			slab(sunshade,dir*(length*.5),UP*.088,outward*.26,Color("968978"))
 		if length>6 and rng.randf()<.58 and not mosque:
@@ -239,7 +251,7 @@ func building(row):
 				var band=span/7.0
 				quad(props,seam,seam+band,seam+band+edge,seam+edge,shade.lerp(Color("d8c99e"),.42))
 			quad(props,start-span+edge,start+span+edge,start+span+edge-UP*.18,start-span+edge-UP*.18,shade*.76,1,1,outward)
-		if floors>1 and rng.randf()<.61:
+		if floors>1 and rng.randf()<.61 and not kitted:
 			for f in range(1,mini(5,floors)):
 				var origin=mid+UP*(3.1*f+.05)
 				var span=dir*minf(3.2,length*.4)
@@ -261,14 +273,14 @@ func building(row):
 				if rng.randf()<.27:
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
-		wall_life(a,dir,outward,length,floors,i)
+		if not kitted: wall_life(a,dir,outward,length,floors,i)
 		if old_city(a) and level<2 and entry>0 and length>=4.5 and not mosque and mark==null and facing_street((a+b)*.5,outward):
 			souq_front(a,dir,outward,length,bays,entry,hash(row)+i)
 		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
-		if rng.randf()<.28:
+		if rng.randf()<.28 and not kitted:
 			var drain=a+dir*.43+height*.5+outward*.12
 			slab(drain,dir*.048,height*.5,outward*.052,Color("64675e"))
-		if rng.randf()<.24:
+		if rng.randf()<.24 and not kitted:
 			slab(mid+outward*.18+UP*3.76,dir*.44,UP*.31,outward*.27,Color("998e74"))
 	if ruin_state>0:
 		collapsed(ring,centroid,floors,ruin_state,tone)
@@ -392,6 +404,9 @@ func roof_spot(ring,centroid,local_rng,margin):
 func rooftop(ring,points,centroid,height,floors,tone):
 	# Rooftop life: water tanks, solar heaters, dishes, a stair hut and,
 	# on many homes, columns with exposed rebar left for the next floor.
+	if kit!=null:
+		kit.rooftop(self,ring,points,centroid,height.y-.08,floors,tone,hash(ring)+17)
+		return
 	var local_rng=RandomNumberGenerator.new()
 	local_rng.seed=hash(ring)+17
 	var radius=0.0
@@ -947,6 +962,7 @@ func prepare(tree_meshes,low_detail):
 				add_door(other,-model.basis.z,site.id,1)
 				lamps_near.append([other-model.basis.z*1.65+UP*3.48,Color("ffdaa2")])
 			lamps_near.append([door_pos+model.basis.z*1.65+UP*3.48,Color("ffd6a2")])
+	kit=Kit.new() if not distant and Kit.available() else null
 	for st in [wall,roads,props,lamps,pools,ruin,contact,stone_st]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for site in ruins:
@@ -1042,6 +1058,7 @@ func finish_mesh(materials):
 	var view=MeshInstance3D.new()
 	view.mesh=mesh
 	add_child(view)
+	if kit!=null: kit.build(self)
 	for layer in [scans,scans_war]:
 		for kind in layer:
 			for part in scan_mesh(kind):
