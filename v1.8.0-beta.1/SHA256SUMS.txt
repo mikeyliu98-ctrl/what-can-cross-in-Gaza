@@ -1,0 +1,3 @@
+7f27727deff556a033a2df32c1dd77e4219defebfe28f7af4d879413dd52702a  WhatCanCross-1.8.0-beta.1-macOS-AppleSilicon.zip
+8efed8420e6eb85377e0e5baa8ad8fa5e3d45fb428ec430543c59fc726cff2ed  WhatCanCross-1.8.0-beta.1-macOS-Intel.zip
+25f9f862b151cd4a9e7c08e0305523b803b4a88abfa55e01e9723b39b4a48ee6  WhatCanCross-1.8.0-beta.1-source.zip
