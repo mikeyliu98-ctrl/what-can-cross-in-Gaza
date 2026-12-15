@@ -61,7 +61,7 @@ void fragment() {
 			base=block*mix(vec3(1.),COLOR.rgb,.3)*1.55;
 			relief=texture(ashlar_nr,uv*.5).rgb;
 		} else {
-			base=mix(stucco,vec3(.8),.5)*COLOR.rgb*1.38;
+			base=mix(stucco,vec3(.84,.78,.68),.5)*COLOR.rgb*vec3(1.42,1.33,1.18);
 			if(kind==2) base=mix(stucco,vec3(.6,.58,.54),.55)*1.05;
 			relief=texture(plaster_nr,uv*.53).rgb;
 		}
