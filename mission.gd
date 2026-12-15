@@ -682,7 +682,7 @@ func camera_pose():
 		player.rotation.y=PI+.43+preview_turn
 		cam.position=player.position+Vector3(-.09,1.47,1.79)
 		cam.look_at(player.position+Vector3(-.38,1.23,0))
-	elif page=="title" or (page=="settings" and back=="title"):
+	elif page in ["title","try_ride"] or (page=="settings" and back=="title"):
 		cam.position=Vector3(-8.6+sin(elapsed*.13)*.25,2.1,-10.7)
 		cam.look_at(Vector3(2.4,1.75,-2.3))
 	elif page in ["arrival","incident","handoff","signed"] and arrived>=0 and sites_root:
@@ -844,6 +844,11 @@ func finish():
 func action(key):
 	if key.begins_with("ticket"):
 		if key=="ticket_practice": journal.sample_kitchen(self)
+		elif key=="ticket_preview" and page=="title": page="try_ride"
+		elif page=="try_ride" and key in ["ticket_pots","ticket_cooks","ticket_cancel"]:
+			page="title"
+			if key!="ticket_cancel":
+				journal.sample_kitchen(self,"pots" if key=="ticket_pots" else "cooks")
 		elif key=="tickets" and page in ["letters","title"] and journal.available(): journal.begin(self)
 		elif page=="tickets": journal.action(self,key)
 		ui.queue_redraw()
@@ -1120,7 +1125,10 @@ func _input(e):
 	var k=e.physical_keycode
 	if city: get_viewport().set_input_as_handled()
 	if page!="":
-		if page=="passage":
+		if page=="try_ride" and k in [KEY_1,KEY_KP_1,KEY_2,KEY_KP_2,KEY_ESCAPE]:
+			if k==KEY_ESCAPE: action("ticket_cancel")
+			else: action("ticket_pots" if k in [KEY_1,KEY_KP_1] else "ticket_cooks")
+		elif page=="passage":
 			if k in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE,KEY_W]: action("skip_ride")
 		elif page=="arrival" and campaign.active and k in [KEY_F,KEY_ESCAPE]:
 			action("play")

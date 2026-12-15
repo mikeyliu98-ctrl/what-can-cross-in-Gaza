@@ -139,10 +139,16 @@ static func draw(ui,journal):
 			ui.txt("Day 2    ·    Parcel delivered" if visit else "Day 2    ·    Homes confirmed",1016,449,21,ui.ink)
 			ui.txt("Day 3    ·    Homes confirmed" if visit else "18:00    ·    Parcel delivered",1016,481,21,ui.ink)
 			var replay=note.get("kitchen","") in ["pots","cooks"]
-			ui.btn("ticket_kitchen","Replay One More Bowl" if replay else "Drive to the kitchen",998,525,345,54,true)
-			ui.btn("ticket_revisit","Replay the return drive",998,588,345,54)
-			ui.btn("ticket_drive","Replay the first drive",998,651,345,54)
-			ui.btn("ticket_back","Return    /    Esc",998,714,345,54)
+			var y=525
+			if replay:
+				var task="Pick up the cook" if note.kitchen=="pots" else "Deliver the first batch"
+				if note.get("ride","")=="done": task="Replay Day 4"
+				ui.btn("ticket_ride",task,998,y,345,46,true)
+				y+=52
+			ui.btn("ticket_kitchen","Replay One More Bowl" if replay else "Drive to the kitchen",998,y,345,46,not replay)
+			ui.btn("ticket_revisit","Replay the return drive",998,y+52,345,46)
+			ui.btn("ticket_drive","Replay the first drive",998,y+104,345,46)
+			ui.btn("ticket_back","Return    /    Esc",998,y+156,345,46)
 			if journal.hint: ui.paragraph(journal.hint,998,794,335,19,ORANGE,2)
 		else:
 			ui.txt("Find the second bell" if visit else "Deliver from the truck",1016,449,22,ui.ink,ui.bold)

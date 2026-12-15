@@ -132,6 +132,7 @@ func opening():
 	var buttons_list=[
 		["chapter","Before Noon","CITY DRIVE"],
 		["start","Single shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]],
+		["ticket_preview","Try both drives","DAY 4  /  PRACTICE"],
 		["explore","Explore Gaza City","FREE ROAM"],
 		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
@@ -139,6 +140,7 @@ func opening():
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
 	if game.journal.available():
 		var chapter="One More Bowl" if game.journal.record.get("kitchen","")!="" else "Two Bus Tickets"
+		if game.journal.record.get("ride","")!="": chapter="Who Rides Tomorrow?"
 		buttons_list.insert(2,["tickets",chapter,game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
 	if game.journal.record.get("appointment")!="done":
 		buttons_list.insert(2,["ticket_practice","One More Bowl","PRACTICE  /  NO SAVE"])
@@ -498,6 +500,11 @@ func subtitles(spoken,x,top):
 
 func dialog():
 	match last:
+		"try_ride":
+			card("WHO RIDES TOMORROW?","Yesterday the kitchen van made one trip. Choose what it carried and drive the other job this morning.",[
+				["ticket_pots","1     Sent meals yesterday      /      Pick up the cook"],
+				["ticket_cooks","2     Collected the cooks      /      Deliver the first batch"],
+				["ticket_cancel","Back    /    Esc"]],"DAY 04     /     PRACTICE     ·     NO SAVE")
 		"journal_error":
 			card("COULD NOT SAVE TOMORROW","The previous notebook is intact. Check free space and retry.",[["finish","Retry"],["journal_skip","Read today’s replies"]])
 		"saved_shift":

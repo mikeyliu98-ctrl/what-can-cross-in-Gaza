@@ -10,6 +10,7 @@ const PARK=Vector2(325.,614.)
 const SHOP=Vector2(329.33,610.30)
 const SAVE=["daylight","mode","mounted","heading","drive_yaw","look","pin","velocity","autosave_in","show_hud","nearest","first_person","destination"]
 var kitchen
+var ride
 var cue=Nav.Directions.new()
 var target=SHOP
 var gate
@@ -130,7 +131,7 @@ func _gate(c,is_red,helped,returning):
 	door.build(c,is_red,helped,returning)
 	return door
 
-func start_kitchen(game,step):
+func _leave_gates():
 	if previous_gate:
 		previous_gate.queue_free()
 		previous_gate=null
@@ -139,6 +140,23 @@ func start_kitchen(game,step):
 		gate=null
 	red=false
 	follow_up=false
+
+func start_ride(game,step):
+	_leave_gates()
+	ride=preload("res://ride_chapter.gd").new()
+	if kitchen:
+		# This is the same morning and the same street. Transfer the two
+		# built sets and their collisions, keeping the departure seamless.
+		ride.room=kitchen.room
+		ride.yard=kitchen.yard
+		kitchen.room=null
+		kitchen.yard=null
+		kitchen.cleanup(game.city)
+		kitchen=null
+	ride.start(game,step)
+
+func start_kitchen(game,step):
+	_leave_gates()
 	kitchen=preload("res://kitchen_chapter.gd").new()
 	kitchen.start(game,step)
 
@@ -261,6 +279,7 @@ func _shot(c):
 
 func finish(g):
 	var c=g.city
+	if ride: ride.cleanup(c)
 	if kitchen: kitchen.cleanup(c)
 	performance.finish()
 	if gate: reply.stop(gate.recipient)
@@ -311,6 +330,7 @@ func warn(message:String):
 	alert_for=3.
 
 func can_interact(c):
+	if ride: return ride.near_stop(c)
 	if kitchen: return kitchen.near_door(c)
 	if c.mounted:
 		return follow_up and red and absf(c.velocity)<.45 and c.point(c.truck.position).distance_to(cue.path[-1])<6.
@@ -345,7 +365,9 @@ func key(game,k)->bool:
 			return can_interact(c)
 		KEY_V:
 			if c.mounted: hood_view=not hood_view
-		KEY_R: _spawn(c)
+		KEY_R:
+			_spawn(c)
+			if ride: c.look=-.29
 		KEY_F3: c.graphics.cycle(c)
 	return false
 
@@ -470,12 +492,16 @@ func draw(ui):
 		cue.locate(here)
 		if not rear:
 			Nav.draw_road(ui,cue,c.camera)
-			if follow_up and red: _bay(ui,c)
+			if ride or (follow_up and red): _bay(ui,c)
 		dist=cue.remaining()+cue.away
 		aim=cue.at(cue.along+14.)
 		close=here.distance_to(cue.path[-1])<12.
 		if rear:
 			prompt="Rear view"
+		elif close and ride:
+			if can_interact(c): prompt=ride.interact_label()
+			elif here.distance_to(cue.path[-1])<6.: prompt="Space    Stop in the bay"
+			else: prompt="Pull into the marked bay"
 		elif close and follow_up and red:
 			if can_interact(c): prompt="E    Hand the parcel to the runner"
 			elif here.distance_to(cue.path[-1])<6.: prompt="Space    Stop by the red gate"
@@ -500,16 +526,21 @@ func draw(ui):
 	else:
 		prompt="WASD    Walk to the gate" if gate else "WASD    Walk to the striped awning"
 	if kitchen and not close and not driving: prompt="WASD    Walk to the kitchen"
+	if ride and not driving:
+		prompt=ride.interact_label() if close else "WASD    Walk to the stop       F    Get back in"
+		if c.point(c.truck.position).distance_to(cue.path[-1])>=6.:
+			prompt="Bring the truck to the bay.     F    Get back in"
 	var pos=Vector2(84,84)
 	var yaw=c.drive_yaw if driving and (rear or hood_view) else c.heading
 	var direction=(aim-here).rotated(yaw+(PI if rear else 0.)).normalized()
 	var name="Kitchen" if kitchen else "Corner grocery"
+	if ride: name=ride.destination()
 	if gate: name="01    Red gate" if red else "02    Green gate"
 	ui.rect(32,32,465,104,ui.PLATE)
 	ui.draw_circle(pos,34.,Color("a7422b") if gate and red else ui.teal,true,-1,true)
 	if close:
 		var action="E"
-		if driving and not (red and follow_up): action="F"
+		if driving and not ride and not (red and follow_up): action="F"
 		elif driving and not can_interact(c): action="P"
 		ui.txt(action,75,94,30,ui.paper,ui.bold)
 	else:
@@ -518,14 +549,15 @@ func draw(ui):
 	var stamp="DAY  02     /     OLD CITY"
 	if follow_up: stamp="DAY  02     /     18:00" if red else "DAY  03     /     08:00"
 	if kitchen: stamp="PRACTICE    /    NO SAVE" if ui.game.journal.practice else "DAY  03     /     ONE MORE BOWL"
+	if ride: stamp="PRACTICE    /    NO SAVE" if ui.game.journal.practice else ride.stamp()
 	ui.txt(stamp,139,70,19,ui.pop,ui.bold)
-	ui.txt(name+"    ·    %d m"%ceili(dist),139,111,26,ui.paper,ui.bold)
+	ui.txt(name+"    ·    %d m"%(roundi(dist) if ride else ceili(dist)),139,111,26,ui.paper,ui.bold)
 	if driving:
 		ui.rect(1220,32,185,69,ui.PLATE)
 		ui.txt("%d km/h"%roundi(absf(c.velocity)*3.6),1256,77,30,ui.paper,ui.bold)
 	ui.rect(66,794,1308,66,ui.PLATE)
 	ui.txt(alert if alert_for>0. else prompt,96,836,24,ui.paper,ui.bold)
-	var shortcut="Tab   Skip drive" if (gate or kitchen) else "Tab   Sketch"
+	var shortcut="Tab   Skip drive" if (gate or kitchen or ride) else "Tab   Sketch"
 	var options="V   View     Q   Rear     " if driving else ""
 	var keys=options+shortcut+"    I   Stats    R   Restart    Esc   Exit"
 	ui.draw_string(ui.bold,Vector2(728,835),keys,HORIZONTAL_ALIGNMENT_RIGHT,615,18,ui.pop)

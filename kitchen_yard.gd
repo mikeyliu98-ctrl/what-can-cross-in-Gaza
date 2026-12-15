@@ -50,7 +50,7 @@ func build(c,outcome:String,van_pose:Transform3D,meals:bool):
 	_light(van,Vector3(.09,1.85,2.82),1.6,2.9)
 	_light(self,Vector3(-1.35,2.26,1.86),1.09,3.8)
 	_light(self,Vector3(2.35,2.15,2.08),1.21,3.7)
-	speaker=_person(self,Vector3(2.82,.04,1.87),2.52,5,1,0)
+	if outcome!="returned": speaker=_person(self,Vector3(2.82,.04,1.87),2.52,5,1,0)
 	if outcome=="cooks": _bench(van)
 	if outcome=="pots": _rack(van,false)
 
@@ -169,11 +169,25 @@ func _bowls(m,p,count):
 func _serve(m,outcome):
 	for s in [-1,1]:
 		var x=2.345*s
-		var live=outcome=="cooks" or (outcome=="" and s<0)
+		var live=outcome in ["cooks","returned"] or (outcome=="" and s<0)
 		var top=.60 if live else .84
 		_counter(m,x,top)
 		if live:
-			_person(self,Vector3(x,.04,.613),PI,2 if s<0 else 7,0 if s<0 else 1,1 if s<0 else 2,"cook")
+			if outcome=="returned" and s>0:
+				var cook=_person(self,Vector3(x,.04,.613),PI,2,1,0,"cook")
+				cook.identity.tone=1
+				cook.rebuild()
+				var bag=preload("res://ride_actors.gd").work_bag(self)
+				# A stool beside the counter keeps the bag off the food surface.
+				var stool=Vector3(x-1.13,0,1.29)
+				for sx in [-1,1]:
+					for sz in [-1,1]:
+						m.box(stool+Vector3(sx*.148,.23,sz*.165),.036,.46,.039,Stone.WOOD,WOOD)
+				m.box(stool+Y*.464,.42,.056,.46,COPPER,WOOD)
+				bag.position=stool+Y*.867
+				bag.rotation.y=1.14
+			else:
+				_person(self,Vector3(x,.04,.613),PI,2 if s<0 else 7,0 if s<0 else 1,1 if s<0 else 2,"cook")
 			var p=Vector3(x-.103,top,1.103)
 			_pot(m,p,false)
 			_vapour(p+Y*.31)

@@ -10,9 +10,11 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · One More Bowl · 1.10.0 beta 5
+## Before Noon · Who Rides Tomorrow? · 1.10.0 beta 6
 
-**Try the new chapter** · Select **One More Bowl → Practice** on the title screen to drive from the red gate. Practice leaves your campaign untouched and ends when you leave the courtyard. If you already finished both gate visits, open **Two Bus Tickets** and choose **Drive to the kitchen** to continue the story. Saved kitchen runs appear under **One More Bowl**.
+**Start at the new drive** · Select **Try both drives** on the title screen. Press **1** to try the cook pickup or **2** to try the breakfast delivery. In the courtyard, press **J** or click the gold button to leave. Practice has no effect on a saved campaign.
+
+**Continue a story** · If you finished both gates, select **Two Bus Tickets → Drive to the kitchen**. Saved kitchen runs appear under **One More Bowl**. A beta 5 van decision brings you straight to the courtyard. After starting the Day 4 job, resume under **Who Rides Tomorrow?**. Your earlier van choice determines what you drive today.
 
 For the full story, select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
@@ -58,11 +60,22 @@ Drive to the green shutters of the Olive Kitchen from your last address. It’s 
 1. Brake with **Space**, get out with **F** and approach the open door. Walk in or press **E** near the threshold. Indoors, walk with **WASD** and look with the mouse or arrows. **Tab** skips the drive or takes you to the counter.
 2. Press **E** at the pots. Listen for two taps or watch for the moving lid and curved marks. Click the pot or press **1**, **2** or **3**. **R** repeats the clue and **H** helps. Four [synthetic Arabic lines](data/KITCHEN_AUDIO.md) have Arabic and English captions.
 3. Send hot meals with **1** or collect two cooks with **2**. The choice is immediate. You can also click a card, or use the arrow keys and **Return**. Press **Return** after dispatch to see the next morning.
-4. Use **WASD** to walk around the changed courtyard. **V** restores the wide view. **Return** opens the receipt or ends practice. **Esc** exits at any time.
+4. Use **WASD** to walk around the changed courtyard. **V** restores the wide view. **J** takes the next job directly. **Return** opens the receipt or ends practice. **Esc** exits at any time.
 
 The story saves the drive, kitchen entry, solved clue and van decision. After dispatch, reopening the story goes directly to the courtyard. A replay keeps the original van choice. Practice has no effect on story stock, signatures or discoveries.
 
-**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames, plus separate kitchen and courtyard samples. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
+### Who Rides Tomorrow? · Day 4
+
+| Yesterday’s van trip | Today’s drive | What to look for |
+|---|---|---|
+| Sent hot meals | Drive 160 m to the tiled bus shelter, then bring the cook back 160 m. | The green work bag travels from his hand to the truck and then to a stool beside the second stove. |
+| Collected the cooks | Take the first batch 167 m past the grocer and turn right to reach the red awning. | Six insulated carriers leave the kitchen. The breakfast host draws a pot across the table. The truck rack is empty. |
+
+Press **W** to drive immediately or watch the opening shot. Use **Space** to brake in the marked bay. Press **E** to offer the lift or hand over the pots. You can also park with **F** and walk up to the person. Press **Return** after the encounter. If you have a passenger, drive back and stop at the kitchen. Press **E** to drop him off.
+
+**Tab** skips a drive and leaves the handoff to you. **R** restarts the current drive or replays the [spoken line](data/RIDE_AUDIO.md) during the encounter. Both replies have Arabic and English captions. **Esc** exits. Campaign saves resume at the start of the active leg, the encounter or the completed job. Replay from the receipt keeps the original van trip and signed supplies.
+
+**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames, plus separate kitchen, courtyard, cook pickup, return and breakfast samples. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
 
 Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
 
@@ -219,7 +232,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.5-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.5-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.6-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.6-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -267,7 +280,7 @@ godot --headless --export-release "Mac downloads" ../build/WhatCanCross-download
 python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build --local
 ```
 
-This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 5 Intel archive exceeds that limit.
+This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 6 Intel archive exceeds that limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -280,7 +293,11 @@ The steering test drives both branches under keyboard input and checks actual pa
 ```sh
 for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
+    godot --headless --fixed-fps "$rate" --script tests/ride_driving.gd
+    godot --headless --fixed-fps "$rate" --script tests/ride_journal.gd
 done
+godot --headless --fixed-fps 60 --script tests/campaign_play.gd -- --all-chapters
+godot --headless --fixed-fps 60 --script tests/ride_contact.gd
 for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits appointments ticket_replies ticket_performance kitchen_driving kitchen_access kitchen_journal campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done

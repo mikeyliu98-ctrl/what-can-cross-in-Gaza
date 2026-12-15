@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 5** · The first shift, grocery, gate visits and kitchen take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 6** · The first shift, grocery, gate visits, kitchen and next morning’s jobs take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -96,7 +96,20 @@ Walk through the courtyard to see the result and listen to Sami’s [recorded li
 
 **Open playtest** · Watch five new players attempt the sequence without coaching. At least four should find the kitchen, send the van and explain who has to wait. Repeat on mute and check that marks and motion are enough to solve the clue. Ask a Gazan speaker to review the synthetic Arabic. On an M4 Air, compare cold and warm runs with the same graphics settings using the local frame report. Inspect thin overhead wires, Arabic signs, lid movement and fingers against the bowl.
 
-**Next design goal** · Give the van choice a consequence that changes the next drive. If the cooks arrived, start with a pot to deliver. If the bowls came back, start by collecting the missing helper. The player should recognise their earlier decision before any prompt appears. Measure both drives end to end and keep the first shift’s signed amounts intact. The family recipe, nephew, lemon and alternate host remain ideas for a later pass.
+### Who Rides Tomorrow? · Day 4
+
+**Playable** · Yesterday the player could send one van. Now the player does the other job. The dispatch is final. A turn of the key in the courtyard reveals the actual load. The drive stays on the same streets. The fictional bus shelter and table exist only for this story.
+
+| Yesterday | What the driver sees | What the driver does |
+|---|---|---|
+| Meals went out | Stacks of returned bowls and an empty seat | Offer a cook a lift from a tiled shelter. Bring him back. His green bag sits beside the stove as the second pot starts to steam. |
+| The cooks came in | Two stoves and six insulated carriers | Follow the road past the grocer. Stop at a breakfast table under a red awning. The host takes the pot by both handles. Look back at the empty rack. |
+
+Both jobs have [short synthetic Arabic replies](../data/RIDE_AUDIO.md), English and Arabic captions, a reduced-motion camera and an assisted drive. A manual trip requires a full stop. The cook rides in the cab and the return is steerable. This job has no new allocation decision. The consequence comes from the earlier choice.
+
+**Next design goal** · Give the driver a choice at the wheel. The proposed next chapter asks whether to lend the notebook. Let a fork in the street carry the decision. Show the cost at the junction, leave room to turn around and commit only at the chosen handoff. Keep the route to the closing café available either way.
+
+**Test before expanding** · Watch five new drivers play without coaching. At least four should identify yesterday’s tradeoff, find the right stop and finish a handoff. Repeat on mute. Ask them to point to a physical detail that told them what changed. Measure each route on the M4 Air at matching output resolution. Test cold launch, a warm return and ten continuous minutes. Record the slowest frame, 95th percentile and minimum internal scale. Compare the bus sign, fingertips and seat belt in motion. A Gazan speaker should review the dialogue before recording human performances.
 
 ## Proposed follow-up chapters
 
@@ -139,7 +152,7 @@ Use one small set of facts across chapters. Carry forward each person’s planne
 | 1 · Test the morning | Watch five new players attempt the chapter without coaching. Track the first decision, confusion over the shared food stock and the first voluntary replay. | Four of five can choose a load within 45 seconds of gaining control, explain the 65-minute cost before committing, and name someone affected afterward. Rework any choice everyone considers obvious. |
 | 2 · One lived-in block | Start with Cedar and the walk from the truck to its table. Add worn fabric seams, chipped edges, accumulated dust along wall bases, threshold shadows, a working door, cloth motion and authored lighting. Replace the stiffest face and hand poses first. | Compare the same camera at parking, eye level, the table and inside the door. Hands touch props, feet stay planted, the eyeline follows the speaker and the background survives a slow pan. Review on Air before expanding. |
 | 3 · Performance and sound | Record a Palestinian Arabic read-through with consenting performers and a Gazan language adviser. Give Dima the pencil gesture, Sami a distinct stirring rhythm and Hala a glance toward her sister. Mix location sound under every cut. | A listener can identify each place with the screen hidden. With sound muted, bilingual captions, replay and a visual clue carry every decision. Skipping and reduced motion preserve the same state. |
-| 4 · Build continuity | Carry the saved gate choice into the next drive. Test the outstanding promise after a restart. Then add the kitchen, photograph and counter. | Each chapter changes at least one later playable scene. Returning to the atlas, restoring an old save and replaying the story preserve the player’s previous discoveries. |
+| 4 · Build continuity | Retest both gate orders, the kitchen van and the Day 4 job after a restart. Then add the photograph and counter. | Each chapter changes at least one later playable scene. Returning to the atlas, restoring an old save and replaying the story preserve the player’s previous discoveries. |
 | 5 · Whole city | Expand the proven art kit one block at a time. Stream interiors when approaching a door. Batch repeated props, simplify distant roofs, budget shadows near faces and use local reflection probes on glass. Reserve expensive water reflections for the fountain close-up. | Repeat a ten-minute drive, walk and indoor loop on an M4 Air. Compare cold start, longest stall, 95th-percentile frame time, memory, actual render scale and identically framed images. |
 
 **Mac targets to test** · Aim for a 95th-percentile frame time at or below 18.5 ms on Air and 33.3 ms on a 30 FPS quality setting. Record internal resolution as well as output size. The earlier hospital run reached 60 FPS at only 32–35% linear 3D scale. Inspect hair, signs, foliage shimmer and thin wires in motion. A sharp, stable picture matters as much as the counter. The new chapter has not yet been measured on the Mac.

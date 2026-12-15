@@ -14,7 +14,10 @@ const KITCHEN_RED="From red gate"
 const KITCHEN_GREEN="From green gate"
 const COOKING="Kitchen"
 const YARD="Courtyard"
-const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW,KITCHEN_RED,KITCHEN_GREEN,COOKING,YARD]
+const PICKUP="Cook pickup"
+const BATCH="First batch"
+const RETURN="Cook return"
+const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW,KITCHEN_RED,KITCHEN_GREEN,COOKING,YARD,PICKUP,BATCH,RETURN]
 
 var visible=false
 var active=false

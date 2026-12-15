@@ -256,6 +256,9 @@ func morning(north,detour):
 	check(record.choice.is_empty(),"A new morning starts a new decision")
 	check(record.signed==([1,0,4] if north else [5,accepted,0]),"Tomorrow remembers actual receipts")
 	check(record.held.R==0 and record.held.D==(3 if north else int(detour)),"Carry unsigned stock into tomorrow")
+	var original_city=game.city
+	var origin=original_city.truck.transform
+	var time=original_city.daylight
 	if not await choose("tickets"): return
 	if not check(game.page=="tickets","Open the ticket puzzle from the replies"): return
 	press(KEY_TAB)
@@ -264,12 +267,80 @@ func morning(north,detour):
 	press(KEY_H)
 	if not await choose("ticket_find"): return
 	if not await choose("ticket_verify" if north else "ticket_visit"): return
+	if "--all-chapters" in OS.get_cmdline_user_args():
+		await through_day_four(original_city,origin,time,north,record)
+		return
 	await unload()
 	await title()
 	if not await choose("tickets"): return
 	check(game.page=="tickets" and game.journal.record.run==run_id,"Open the same book after a restart")
 	check(game.journal.record.choice==("verify" if north else "visit"),"Tomorrow’s decision is durable")
 	check(game.journal.record.signed==record.signed and game.journal.record.outcome==result,"Reopening the book preserves the morning")
+
+# Extend the three opening playthroughs into Day 4. Use assisted travel
+# between stops here. The steering tests drive and walk each approach.
+func through_day_four(original_city,origin,time,north,record):
+	for follow in [false,true]:
+		await settle()
+		var j=game.journal
+		if not check(j.stage=="gate" and j.trip.follow_up==follow and original_city==game.city,"Use the same streets across chapters"): return
+		press(KEY_TAB)
+		await settle()
+		press(KEY_E)
+		if follow and not north:
+			check(j.stage=="bells","Ring the second bell")
+			press(KEY_2)
+		if not check(j.stage=="arrival","Show the doorstep reply"): return
+		await settle()
+		press(KEY_ENTER)
+		await settle()
+		if not check(j.stage=="receipt" and j.record.visited and (j.record.appointment=="done")==follow,"Record each appointment once"): return
+		if not follow: press(KEY_ENTER)
+	if not await choose("ticket_kitchen"): return
+	for k in [KEY_TAB,KEY_E,KEY_TAB,KEY_E,KEY_H]:
+		press(k)
+		await settle()
+	if not check(game.journal.stage=="van_choice" and game.city==original_city,"Kitchen and market share the first shift streets"): return
+	check(game.journal.trip.kitchen.stock==record.signed[1],"Shelves match the signed stock")
+	press(KEY_1 if north else KEY_2)
+	if not check(game.journal.stage=="dispatch","Van assigned"): return
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.journal.stage=="courtyard","Return after the one trip"): return
+	press(KEY_J)
+	await settle()
+	var ride=game.journal.trip.ride
+	check(game.journal.stage=="ride_drive" and ride.pickup==north and original_city==game.city,"Start a fourth morning in the same truck and city")
+	var road=game.journal.trip.cue.path
+	check(road[0]==load("res://kitchen_roads.gd").PARK,"Parked beside kitchen")
+	press(KEY_TAB)
+	await settle()
+	press(KEY_E)
+	await settle()
+	if not check(game.journal.stage=="ride_exchange" and game.journal.record.ride=="exchange","Encounter ready"): return
+	press(KEY_ENTER)
+	await settle()
+	if north:
+		check(game.journal.stage=="ride_return" and ride.cargo.passenger!=null,"The cook climbs into the truck")
+		press(KEY_TAB)
+		await settle()
+		press(KEY_E)
+		await settle()
+	if not check(game.journal.stage=="ride_home" and game.journal.record.ride=="done","Day four job done"): return
+	press(KEY_ENTER)
+	await settle()
+	press(KEY_ESCAPE)
+	await settle()
+	check(game.page=="letters" and original_city==game.city and not root.disable_3d,"Day one restored")
+	check(game.city.truck.transform.is_equal_approx(origin),"original truck position restored")
+	check(time==game.city.daylight and time==game.city.world.daylight_index,"light restored")
+	check(game.journal.record.signed==record.signed and game.journal.record.held==record.held and game.journal.record.callback==record.callback,"stock and memory intact")
+	await unload()
+	await title()
+	if not await choose("tickets"): return
+	if not check(game.journal.stage=="ride_home" and game.journal.record.ride=="done" and game.journal.record.appointment=="done" and game.journal.record.kitchen==("pots" if north else "cooks"),"Restore the van decision and the Day 4 job after reopening"): return
+	press(KEY_ESCAPE)
+	check(game.page=="title","Exit to title")
 
 func run():
 	var cfg=ConfigFile.new()

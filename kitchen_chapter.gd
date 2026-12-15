@@ -383,7 +383,9 @@ func _click(game,p):
 					_dispatch(game,RESULTS[i])
 					return
 		"dispatch": _courtyard(game)
-		"courtyard": _finish(game)
+		"courtyard":
+			if DRIVE_BUTTON.has_point(p): j.action(game,"ticket_ride")
+			elif p.y>=816: _finish(game)
 
 func input(game,e):
 	var j=game.journal
@@ -420,6 +422,8 @@ func input(game,e):
 			_walk(c,0.)
 		elif k==KEY_R: _ring(game)
 		elif confirm and near_counter(c): _inspect(game)
+	elif j.stage=="courtyard" and k==KEY_J:
+		j.action(game,"ticket_ride")
 	elif k==KEY_R:
 		reply.replay()
 		if j.stage=="lids": _ring(game)
@@ -436,6 +440,8 @@ func input(game,e):
 		if j.stage=="dispatch": _courtyard(game)
 		elif j.stage=="courtyard": _finish(game)
 	return true
+
+const DRIVE_BUTTON=Rect2(889,749,502,66)
 
 func draw(ui):
 	var j=ui.game.journal
@@ -478,10 +484,18 @@ func draw(ui):
 	if j.stage=="van_choice":
 		_draw_choice(ui)
 		return
-	var spoken=not reply.line.is_empty() and (not walking or reply.voice and reply.voice.playing)
+	var spoken=j.stage=="courtyard" or (not reply.line.is_empty() and (not walking or reply.voice and reply.voice.playing))
 	var y=741 if spoken else 816
 	ui.rect(0,y,1440,900-y,ui.PLATE)
 	if spoken: _caption(ui,y)
+	if j.stage=="courtyard":
+		var job="Pick up the cook" if final_choice=="pots" else "Deliver the first batch"
+		if j.record.get("ride","")=="done": job="Replay the drive"
+		ui.draw_rect(DRIVE_BUTTON,ui.pop)
+		ui.txt("J",918,791,26,ui.ink,ui.bold)
+		ui.rect(954,761,2,42,Color("946432"))
+		ui.txt(job,978,790,25,ui.ink,ui.bold)
+		ui.draw_polyline(PackedVector2Array([Vector2(1347,772),Vector2(1358,782),Vector2(1347,792)]),ui.ink,3.,true)
 	ui.txt(t.alert if t.alert_for>0. else action,48,867,24,ui.paper,ui.bold)
 	ui.draw_string(ui.bold,Vector2(789,866),keys,HORIZONTAL_ALIGNMENT_RIGHT,603,21,ui.pop)
 
