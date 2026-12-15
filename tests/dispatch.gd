@@ -101,6 +101,7 @@ func run():
 	game=load("res://mission.tscn").instantiate()
 	game.journal_path="user://dispatch-test-%d.cfg"%OS.get_process_id()
 	root.add_child(game)
+	current_scene=game
 	await process_frame
 	await process_frame
 	game.shift=6
@@ -179,8 +180,18 @@ func run():
 	press(KEY_ESCAPE)
 	check(city.mode=="" and city.shift_game==null and game.player.position==here,"Cancelling returns to the street")
 	var path=game.journal_path
-	game.queue_free()
-	for i in 3: await process_frame
+	# Exit as a player would, giving the audio mixer time to finish.
+	press(KEY_M)
+	await process_frame
+	check(city.mode=="map","Free-roam atlas opens after the briefing")
+	if city.mode=="map":
+		press(KEY_Q)
+		await scene_changed
+		check(current_scene.name=="Mission" and current_scene.page=="title" and not root.disable_3d,"Menu restores title and viewport")
+	current_scene.queue_free()
+	for i in 8:
+		await process_frame
+		OS.delay_msec(15)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Failures: ",failures)
 	quit(failures)
