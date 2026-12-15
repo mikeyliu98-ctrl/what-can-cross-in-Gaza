@@ -10,7 +10,7 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · 1.10.0 beta 1
+## Before Noon · 1.10.0 beta 2
 
 Select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
@@ -25,6 +25,8 @@ Select **Before Noon → Load and drive**. The crew starts with eight crates rea
 | Let Adel drive most of a long leg | J |
 
 Follow the arrows to cargo entry. Press **Return** to transfer the load. At 10:34, leave for Sami’s kitchen or wait for Hala and miss the noon cutoff. With only ready food, leaving early takes you straight to Rana. Hold **W** to begin the next drive. The route crosses city streets with one destination at a time. Taking over from Adel leaves you the last 66 metres. Either way, fuel and time are charged once per leg. Backtracking costs no extra game time.
+
+A distant airstrike can appear once on a full drive. Keep driving or pull over. To skip it, switch off **Effects & subtitles → Distant airstrikes**. The [scene notes and sources](docs/skyline.md) explain the fictional setting and the separate options for sound, captions, light and camera movement.
 
 At a delivery, **←/→** changes the amount and **Return** confirms. The crew stops when the kitchen closes. **F** lets you walk instead. You can play without moving a single crate by hand. Watch for a crossing cart or a short decision at a stop. **Effects & subtitles → Quiet drive** turns off both. The new decisions use short on-screen prompts. Existing Arabic audio and bilingual subtitles remain available.
 
@@ -185,7 +187,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.2-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.2-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -247,7 +249,7 @@ The steering test drives both branches under keyboard input and checks actual pa
 for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
 done
-for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal campaign_navigation cedar; do
+for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done
 ```

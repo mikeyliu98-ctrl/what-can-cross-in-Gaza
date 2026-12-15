@@ -57,6 +57,9 @@ static func drive(ui):
 		prompt(ui,"WASD    Drive      ·      Space    Brake      ·      F    Park")
 	elif absf(g.speed)<.25:
 		prompt(ui,"V   Camera    ·    Hold Q   Rear view    ·    M   Dispatch    ·    Tab   Map")
+	if g.skyline.caption:
+		ui.rect(37,131,300,42,PLATE)
+		ui.txt("[Distant blast, low rumble]",51,159,19,LIGHT,ui.bold)
 	if g.city.graphics.stats:
 		var gfx=g.city.graphics
 		ui.rect(461,33,536,84,PLATE)

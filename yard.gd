@@ -5,7 +5,6 @@ var mats = {}
 var rng = RandomNumberGenerator.new()
 var tires = []
 var brake_lenses=StandardMaterial3D.new()
-var smoke = []
 var palm_mesh
 var sky_sun
 var sky_environment
@@ -516,33 +515,14 @@ func cone(x,z):
 	cylinder(self,x,0.52,z,0.14,0.14,white,8,0.73)
 
 func impact(pos):
-	var g=group(self,pos)
-	var shadow=group(g)
-	cylinder(shadow,0,0,0,0.15,2.7,"282b32",7).rotation.z=-0.58
-	var flash=box(g,0,1,0,7,6,6,"fff2aa")
-	flash.visible=false
-	for i in 27:
-		var shape=SphereMesh.new()
-		shape.radial_segments=7
-		shape.rings=4
-		shape.radius=rng.randf_range(1.25,2.4)
-		shape.height=shape.radius*1.72
-		var cloud=mesh(g,shape,Vector3.ZERO,["454548","686664","8a7e6c"][i%3])
-		cloud.rotation=Vector3(i,2*i,3*i)
-		cloud.visible=false
-		smoke.append(cloud)
-	return g
+	var cloud=preload("res://skyline_plume.gd").new()
+	cloud.setup(37,true,true)
+	add_child(cloud)
+	cloud.position=pos
+	return cloud
 
-func animate_impact(g,t,flashes):
-	g.get_child(0).position=Vector3(10,15,0)*(0.88-t)
-	g.get_child(0).visible=t<0.88
-	g.get_child(1).visible=flashes and t>=0.88 and t<1.03
-	for i in smoke.size():
-		var age=t-0.88-i*0.044
-		var puff=smoke[i]
-		puff.visible=age>=0
-		puff.scale=Vector3.ONE*clampf(age*3,0.01,1.3)
-		puff.position=Vector3(cos(i*7)*(1.2+i*0.08)+i*0.13,0.8+minf(age*4,0.5+i*0.52),sin(i*7)*1.8)
+func animate_impact(cloud,t,flashes):
+	cloud.show_time(t-.88,flashes)
 
 func wreck(p):
 	var g=group(self,p)

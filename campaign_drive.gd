@@ -19,6 +19,7 @@ var run_id=""
 var stage=0
 var detour=false
 var verified=false
+var witnessed=false
 var remaining_cut=0.
 var saved_flash=0.
 var start_minutes=590
@@ -218,7 +219,7 @@ func resolve(g,index):
 
 func snapshot(g):
 	return {"from":IDS[from_stop],"to":IDS[to_stop],"start":start_minutes,"paid":stage,
-		"detour":detour,"verified":verified,"assist":assist_used,"parked":once_parked,"events":g.events.snapshot()}
+		"detour":detour,"verified":verified,"witnessed":witnessed,"assist":assist_used,"parked":once_parked,"events":g.events.snapshot()}
 
 static func valid(data):
 	if not data.get("chapter",false) or not data.get("campaign") is Dictionary: return false
@@ -229,6 +230,7 @@ static func valid(data):
 	if not key in LEGS or data.chosen_stop!=IDS.find(d.to): return false
 	if not d.start is int or d.start<590 or not d.paid is int or d.paid<0 or d.paid>3: return false
 	if not d.parked is bool or not d.detour is bool or not d.assist is bool: return false
+	if not d.get("witnessed",false) is bool: return false
 	if not d.get("verified",false) is bool: return false
 	if d.get("verified",false) and not (d.from=="olive" or (d.to=="olive" and d.detour and d.parked)): return false
 	if d.parked and d.paid!=3 or d.detour and d.to!="olive" or d.assist and d.paid<2: return false
@@ -250,6 +252,7 @@ func restore(g,data):
 	stage=d.paid
 	detour=d.detour
 	verified=d.get("verified",false)
+	witnessed=d.get("witnessed",false)
 	assist_used=d.assist
 	once_parked=d.parked
 	start_minutes=d.start

@@ -34,6 +34,7 @@ const RoadGuide=preload("res://campaign_navigation.gd")
 const Morning=preload("res://before_noon.gd")
 var film=preload("res://dispatch_film.gd").new()
 var chapter=false
+var skyline=preload("res://skyline_event.gd").new()
 var campaign=preload("res://campaign_drive.gd").new()
 var events=preload("res://campaign_events.gd").new()
 var journal=preload("res://campaign_journal.gd").new()
@@ -75,7 +76,7 @@ var speed = 0.0
 var fuel = 30.0
 var page = "title"
 var back = "title"
-var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true,"Arabic voices":true,"Quiet drive":false}
+var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true,"Arabic voices":true,"Quiet drive":false,"Distant airstrikes":true}
 var speech=preload("res://dialogue.gd").new()
 var note_site=0
 var notice = ""
@@ -178,6 +179,8 @@ func start_dispatch(resuming=false):
 	sites_root=load("res://dispatch_sites.gd").new()
 	world.add_child(sites_root)
 	sites_root.build(city,route,book)
+	if campaign.active: skyline.prepare(self)
+	elif options["Sudden sounds"]: preload("res://distant_rumble.gd").make()
 	cargo()
 	if resuming:
 		checkpoint.restore_cargo(self)
@@ -199,7 +202,7 @@ func leave_dispatch(cancelled=false):
 		for item in [cart,straps,sites_root,effect,wreckage]:
 			if is_instance_valid(item): item.queue_free()
 		bodies.clear()
-		world.smoke.clear()
+		skyline.stop()
 		# The truck disappears when the shift ends. Its centre has
 		# already been checked for clearance during the drive.
 		if driving: player.position=truck.position+Vector3.UP*.06
@@ -653,8 +656,8 @@ func animate_strike(dt):
 				b.apply_central_impulse(Vector3(1.7,2.4,1)*b.mass)
 		book.disrupt(site_at_impact)
 		if options["Sudden sounds"]:
-			audio.volume_db=-9
-			audio.stream=sound(43,1.7)
+			audio.volume_db=-7
+			audio.stream=preload("res://distant_rumble.gd").make()
 			audio.play()
 	if strike>=1.32 and truck.visible:
 		for id in book.ids("destroyed"):
@@ -769,6 +772,7 @@ func update_cargo_pause():
 		crate.process_mode=Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 func _physics_process(dt):
+	if campaign.active and city: skyline.tick(self,dt)
 	if page=="tickets" and journal.tick(self,dt): return
 	if campaign.active:
 		campaign.saved_flash=maxf(0.,campaign.saved_flash-dt)
@@ -829,7 +833,9 @@ func _physics_process(dt):
 		sites_root.update(truck.position if driving else player.position,book,dt)
 	if page=="loading_film":
 		if film.tick(self,dt): action("skip_film")
-	elif page!="brief" and not (city and city.mode=="brief"): camera_pose()
+	elif page!="brief" and not (city and city.mode=="brief"):
+		camera_pose()
+		skyline.camera(self)
 	ui.queue_redraw()
 
 func finish():

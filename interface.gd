@@ -103,7 +103,7 @@ func _draw():
 			if game.strike>0.88:
 				rect(0,766,1440,134,ink)
 				txt("DIMA   /   DISPATCH",57,814,21,pop,bold)
-				txt("Israeli military airstrike. We received no warning. Stop the handoff.",57,855,27,paper,bold)
+				txt("Airstrike. Stop the handoff.",57,855,27,paper,bold)
 				if game.options["Sound captions"]: txt("[Distant impact]",1150,815,21,paper)
 		"black": rect(0,0,1440,900,Color.BLACK)
 		_:
@@ -152,7 +152,7 @@ func opening():
 		txt(buttons_list[i][1],105,y+height/2+8,24,pale if sel else light,bold)
 		draw_string(bold,Vector2(354,y+height/2+6),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,213,16,amber)
 		actions.append([buttons_list[i][0],r])
-	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
+	paragraph("Fiction set during Israeli airstrikes in Gaza. Includes displacement and non-graphic death.",86,776,517,19,pale)
 	paragraph(LIGHT,86,855,990,17,light)
 	txt(("09:50" if focus<actions.size() and actions[focus][0]=="chapter" else "08:00")+"    /    STAGING YARD",1137,853,20,pale,bold)
 
@@ -519,7 +519,7 @@ func dialog():
 			for k in game.options:
 				buttons.append([k,k+"     /     "+("On" if game.options[k] else "Off")])
 			buttons.append(["back","Return"])
-			card("EFFECTS & SUBTITLES","Arabic voices are synthetic. Spoken lines have Arabic and English subtitles. Sound captions describe effects. Dispatch reports stay visible.",buttons,"PREFERENCES")
+			card("EFFECTS & SUBTITLES","Quiet drive skips road events, including distant strikes. The separate single shifts have scripted scenes. Arabic voices are synthetic.",buttons,"PREFERENCES")
 		"border":
 			if game.campaign.active:
 				card("CARGO ENTRY","%d ready    ·    %d dry    /    Crew transfer   +25 min"%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Clear load and transfer"],["hold","End shift"]],b.clock()+"    /    TRANSFER BAY")

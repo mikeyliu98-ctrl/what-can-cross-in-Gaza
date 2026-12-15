@@ -52,6 +52,9 @@ var look_target=Vector2.ZERO
 var look_timer=0.0
 var head_base=Vector2.ZERO
 var attention=null
+# A passing street cue must not overwrite the city's visitor tracking.
+var street_focus=null
+var street_turn=0.
 var load_kind=""
 var carried
 var carries=true
@@ -168,6 +171,10 @@ func pose_actor(dt,carrying):
 		figure.blend(activity,act_time,still)
 	elif not hauling and not hugging:
 		figure.blend("talk",talk_time,gesture*still)
+	if street_turn!=0.:
+		var spine=figure.bone.spine_03
+		var parent_basis=figure.global_rest_basis(figure.skeleton.get_bone_parent(spine))
+		figure.turn_bone(spine,parent_basis,street_turn,0.,0.)
 	if npc and dt>0: track_attention(dt,walking)
 	head_base=Vector2(look.y,look.x)
 	head.rotation=Vector3(head_base.x,head_base.y,0)
@@ -185,24 +192,25 @@ func pose_actor(dt,carrying):
 
 func track_attention(dt,walking):
 	look_timer-=dt
-	if attention is Vector3:
+	var focus=street_focus if street_focus!=null else attention
+	if focus is Vector3:
 		# Compare the current clip's head direction with the visitor's
 		# eyes in local space. This also works for a seated reader and
 		# a visitor standing above them, on either side of the room.
 		var frame=figure.transform*figure.bone_frame("head")
-		var to=to_local(attention)-(frame.origin+frame.basis.y*.09)
+		var to=to_local(focus)-(frame.origin+frame.basis.y*.09)
 		var forward=frame.basis.z
 		var yaw=angle_difference(atan2(-forward.x,-forward.z),atan2(-to.x,-to.z))
 		var pitch=atan2(to.y,Vector2(to.x,to.z).length())-asin(clampf(forward.y,-1.,1.))
 		# Occasionally glance aside between phrases instead of staring.
 		gaze_wait-=dt
 		glance_left-=dt
-		if gaze_wait<=0.:
+		if gaze_wait<=0. and street_focus==null:
 			gaze_wait=randf_range(2.4,5.1)
 			glance_left=randf_range(.27,.56)
 			glance=Vector2(randf_range(-.16,.16),randf_range(-.11,-.04))
 		look_target=Vector2(clampf(yaw,-1.02,1.02),clampf(pitch,-.68,.64))
-		if glance_left>0.: look_target+=glance
+		if glance_left>0. and street_focus==null: look_target+=glance
 		look_timer=0.
 	elif look_timer<=0.:
 		gaze_wait=1.6
@@ -226,7 +234,7 @@ func finish_pose():
 	if figure==null: return
 	figure.rot[figure.bone.neck_01]=base_neck
 	figure.rot[figure.bone.head]=base_head
-	figure.look(head.rotation.y,head.rotation.x,head.rotation.z,look_target if attention is Vector3 else null)
+	figure.look(head.rotation.y,head.rotation.x,head.rotation.z,look_target if attention is Vector3 or street_focus!=null else null)
 	figure.commit()
 
 func _ready():
