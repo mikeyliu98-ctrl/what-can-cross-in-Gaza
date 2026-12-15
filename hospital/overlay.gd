@@ -173,19 +173,56 @@ func click(p):
 
 func report():
 	var test=visit.performance
-	draw_rect(Rect2(0,0,1440,900),Color(.014,.04,.04,.59))
-	draw_rect(Rect2(151,115,1138,662),PLATE)
-	draw_rect(Rect2(151,115,66,4),GOLD)
-	text("AL-AHLI     /     PERFORMANCE WALK",219,198,21,GOLD,strong)
-	var size=test.initial_size
-	text("%s    ·    %d × %d    ·    %s    ·    %s"%[visit.graphics.NAMES[visit.graphics.tier],size.x,size.y,visit.LIGHTS[visit.daylight],visit.graphics.scaler],218,261,39,PALE,display)
-	var columns=[222,541,685,873,1062]
-	var labels=["VIEW","AVG FPS","95TH PERCENTILE","LONGEST","3D SCALE"]
-	for j in columns.size(): text(labels[j],columns[j],326,17,GOLD,strong)
+	var log_data=test.report
+	var summary=log_data.summary
+	var size=test.image_size
+	draw_rect(Rect2(0,0,1440,900),Color(.014,.04,.04,.64))
+	draw_rect(Rect2(58,48,1324,804),PLATE)
+	draw_rect(Rect2(58,48,80,4),GOLD)
+	text("AL-AHLI     /     PERFORMANCE WALK     /     RUN %02d"%summary.run,111,109,20,GOLD,strong)
+	text("%s    ·    %d × %d    ·    %s"%[log_data.graphics,size.x,size.y,log_data.light],110,167,42,PALE,display)
+	text("%.1f FPS"%summary.fps,916,163,46,PALE,display,410,HORIZONTAL_ALIGNMENT_RIGHT)
+	text("%.1f s elapsed     ·     %.1f s sampled     ·     %d frames     ·     %d over 100 ms"%[summary.elapsed_ms*.001,summary.sample_ms*.001,summary.frames,summary.over_100ms_frames],112,209,21,SOFT)
+	text("AVERAGE",996,202,18,GOLD,strong,330,HORIZONTAL_ALIGNMENT_RIGHT)
+	var columns=[112,356,468,616,764,922,1082]
+	var labels=["VIEW  /  SCALER","FPS","MEDIAN","P95","LONGEST","OVER 50 MS","3D SCALE  /  EST. PIXELS"]
+	for j in columns.size(): text(labels[j],columns[j],272,18,GOLD,strong)
+	var rule=Color(.82,.92,.79,.18)
 	for i in test.results.size():
 		var row=test.results[i]
-		var data=[row.scene,"%.1f"%row.fps,"%.1f ms"%row.p95_ms,"%.1f ms"%row.worst_ms,"%d–%d%%"%[row.min_percent,row.max_percent]]
-		for j in columns.size(): text(data[j],columns[j],379+i*50,25)
-	text("95% of frames completed within the listed time. Lower frame times are better.",222,603,21,SOFT)
-	if test.report_saved: text("Saved hospital-performance.json in the game’s local data folder.",222,639,20,SOFT)
-	text("Enter   Resume walk          B   Repeat",222,718,23,GOLD,strong)
+		var y=318+i*80
+		draw_rect(Rect2(112,y-32,1214,1),rule)
+		var spike=row.worst_ms>100.
+		var mode=row.scalers[0]
+		if row.scalers.size()>1:
+			mode=" / ".join(row.scalers).replace("MetalFX ","")
+			if body.get_string_size(mode,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>228: mode="%d scalers"%row.scalers.size()
+		text(row.scene,columns[0],y,25,PALE,strong)
+		text(mode,columns[0],y+26,19,SOFT)
+		text("%.1f"%row.fps,columns[1],y,25)
+		text("%.1f ms"%row.median_ms,columns[2],y,24)
+		text("%.1f ms"%row.p95_ms,columns[3],y,24)
+		text("%.1f ms"%row.worst_ms,columns[4],y,24,GOLD if spike else PALE)
+		text("at %.2f s"%(row.worst_at_ms*.001),columns[4],y+26,19,SOFT)
+		text("%d / %d"%[row.over_50ms_frames,row.frames],columns[5],y,24)
+		if row.over_50ms_frames>0: text("%.2f s total"%(row.over_50ms_total_ms*.001),columns[5],y+26,19,SOFT)
+		var lo=row.estimated_3d_min_px
+		var hi=row.estimated_3d_max_px
+		var resolution="%d × %d"%lo
+		var scale_text="%d%%"%roundi(row.viewport_min_percent)
+		if lo!=hi:
+			resolution+=" – %d × %d"%hi
+			scale_text="%d–%d%%"%[roundi(row.viewport_min_percent),roundi(row.viewport_max_percent)]
+		text(scale_text,columns[6],y,24)
+		text(resolution,columns[6],y+26,19,SOFT)
+	draw_rect(Rect2(112,607,1214,1),rule)
+	text("95% of sampled frames took the P95 time or less. A steady 60 FPS allows 16.7 ms per frame.",112,649,21,SOFT)
+	text("The first %.1f s per view are excluded. The longest warmup frame took %.1f ms in %s."%[test.WARMUP,summary.warmup_worst_ms,summary.warmup_worst_view],112,685,21,SOFT)
+	if log_data.has("previous_summary"):
+		var prior=log_data.previous_summary
+		text("Previous run    ·    %.1f FPS    ·    Longest frame %.1f ms in %s    ·    Warmup peak %.1f ms"%[prior.fps,prior.worst_ms,prior.worst_view,prior.warmup_worst_ms],112,731,22,PALE,strong)
+	else:
+		text("Repeat to see whether long frames return after the first pass.",112,731,22,PALE,strong)
+	text("Enter   Resume walk          B   Repeat",112,801,23,GOLD,strong)
+	var save_status="Saved locally as hospital-performance.json" if test.report_saved else "Report was not saved"
+	text(save_status,738,801,20,SOFT,body,588,HORIZONTAL_ALIGNMENT_RIGHT)

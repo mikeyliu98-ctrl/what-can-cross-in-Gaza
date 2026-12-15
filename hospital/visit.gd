@@ -55,6 +55,7 @@ var inside=false
 var photo_saved=false
 var capture_busy=false
 var last_occlusion=false
+var last_frame_usec=0
 
 func _ready():
 	ui.visit=self
@@ -76,7 +77,7 @@ func _ready():
 	settings.load("user://settings.cfg")
 	shake=settings.get_value("effects","Camera shake",true)
 	captions=settings.get_value("effects","Sound captions",false)
-	graphics.setup(self)
+	graphics.setup(self,true)
 	last_occlusion=get_viewport().use_occlusion_culling
 	get_viewport().use_occlusion_culling=true
 	add_child(camera)
@@ -208,7 +209,7 @@ func tune_light():
 		world.sky_environment.fog_density*=.84
 	detail.apply(graphics.tier,life.actors.values()+life.visitors)
 	detail.update(player.global_position,graphics.tier)
-	sun.directional_shadow_max_distance=[32.,46.,74.][graphics.tier]
+	sun.directional_shadow_max_distance=[32.,46.,56.][graphics.tier]
 	camera.far=154.
 	for probe in probes: probe.queue_free()
 	probes.clear()
@@ -235,6 +236,7 @@ func caution(text):
 	ui.queue_redraw()
 
 func set_mode(next):
+	last_frame_usec=0
 	mode=next
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if mode in ["pause","results"] else Input.MOUSE_MODE_CAPTURED
 	if ready_to_walk:
@@ -495,9 +497,17 @@ func follow(dt):
 	camera.fov=fov
 
 func _process(dt):
-	if ready_to_walk and mode=="measure":
-		performance.advance(self,Time.get_ticks_usec())
-	if ready_to_walk and mode in ["walk","talk","photo","measure"]:
-		detail.update(camera.global_position,graphics.tier)
-		reflections.update(camera,graphics.tier,dt,mode in ["walk","measure"] and graphics.factor>.75)
-		if mode!="photo": graphics.sample(get_viewport(),dt)
+	if not ready_to_walk or mode not in ["walk","talk","photo","measure"]: return
+	var now=Time.get_ticks_usec()
+	if mode=="measure":
+		performance.advance(self,now)
+		if mode!="measure": return
+	detail.update(camera.global_position,graphics.tier)
+	var hall_allowed=mode in ["walk","measure"] and (graphics.tier==2 or graphics.factor>.75)
+	var refreshed=reflections.update(camera,graphics.tier,dt,hall_allowed,mode=="photo")
+	if mode=="measure": performance.mirror_requested=refreshed
+	# The engine can clamp the simulation delta under pressure. Use wall
+	# time for adaptation, excluding the gap across a pause or the shutter.
+	if last_frame_usec and mode!="photo":
+		graphics.sample(get_viewport(),(now-last_frame_usec)/1000000.)
+	last_frame_usec=now

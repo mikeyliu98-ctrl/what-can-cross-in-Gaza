@@ -1,18 +1,22 @@
 extends Node
-# The water plane is 61.1 cm above the paving. Render the reflected view
-# only when seen. Layers 2 (paving, basin shell) and 3 (water itself)
-# are excluded so geometry below the plane cannot block the reflection.
+# The water plane is 61.1 cm above the paving. A single target serves
+# the pool and terrazzo. Their layer masks exclude the sampling surfaces.
 const HEIGHT=.611
 const CENTRE=Vector3(0,HEIGHT,-35)
+const RADIUS=2.1
 const REFLECT=Basis(Vector3.RIGHT,Vector3.DOWN,Vector3.BACK)
 var surface
 var tiles
 var reflecting_tiles=false
 var reflected
 var view
-var delay=0.
 var active=false
 var pixel_height=0
+var age=0.
+var frame_period=1./60.
+var sampled_pose=Transform3D.IDENTITY
+var sampled_fov=0.
+var sampled_photo=false
 
 func setup(material,floor_mat,env,tier):
 	surface=material
@@ -22,7 +26,6 @@ func setup(material,floor_mat,env,tier):
 	reflecting_tiles=false
 	if not view:
 		view=SubViewport.new()
-		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		view.process_mode=Node.PROCESS_MODE_DISABLED
 		view.positional_shadow_atlas_size=0
 		add_child(view)
@@ -31,10 +34,14 @@ func setup(material,floor_mat,env,tier):
 		reflected.near=.08
 		reflected.far=44.
 		view.add_child(reflected)
-		surface.set_shader_parameter("reflection",view.get_texture())
-		tiles.set_shader_parameter("reflected_hall",view.get_texture())
-	pixel_height=[160,270,440][tier]
-	view.mesh_lod_threshold=[4.,3.,1.75][tier]
+	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	surface.set_shader_parameter("reflection",view.get_texture())
+	tiles.set_shader_parameter("reflected_hall",view.get_texture())
+	# The water ripples and the five taps of the worn floor glaze spread
+	# highlights across several pixels. Keep one stable size for both so
+	# walking through the door never reallocates the render target.
+	pixel_height=[160,240,352][tier]
+	view.mesh_lod_threshold=[4.,3.5,2.5][tier]
 	resize_mirror()
 	# The mirror camera shares the scenery, characters and current sky,
 	# with no second set of screen-space or indirect lighting passes.
@@ -46,39 +53,84 @@ func setup(material,floor_mat,env,tier):
 	mirror.volumetric_fog_enabled=false
 	reflected.environment=mirror
 	active=false
-	delay=0.
+	age=0.
+	frame_period=1./60.
+	sampled_photo=false
 
 func resize_mirror():
-	var size=get_viewport().size
+	# Match the camera's aspect even when the game is letterboxed.
+	var size=get_viewport().get_visible_rect().size
 	var target=Vector2i(maxi(1,roundi(pixel_height*size.aspect())),pixel_height)
-	if view.size!=target: view.size=target
+	if view.size==target: return false
+	view.size=target
+	return true
 
-func update(camera,tier,dt,hall_allowed):
-	if not reflected: return
-	var offset=CENTRE-camera.global_position
-	var in_range=offset.length_squared()<[100.,196.,324.][tier]
-	var water=in_range and -camera.global_basis.z.dot(offset)>0. and (camera.is_position_in_frustum(CENTRE) or offset.length_squared()<30.)
+func sees_pool(camera,tier,photo):
 	var p=camera.global_position
-	var hall=hall_allowed and not water and tier>0 and absf(p.x)<17.9 and p.z<0. and p.z> -24. and camera.global_basis.z.y>-.36
-	# Reuse one render target. Reflections can never depend on their own
-	# output, and only the building and people are drawn for the tiles.
-	if water!=active or hall!=reflecting_tiles:
+	if p.z> -23.8 or p.y<=HEIGHT: return false
+	var reach=18. if photo else [10.,14.,18.][tier]
+	if p.distance_squared_to(CENTRE)>reach*reach: return false
+	# Test the whole horizontal disc. Its centre may be off screen while
+	# the near rim fills a corner, or the camera may be looking over it.
+	for plane in camera.get_frustum():
+		var extent=RADIUS*Vector2(plane.normal.x,plane.normal.z).length()
+		if plane.distance_to(CENTRE)>extent: return false
+	return true
+
+func sees_floor(camera):
+	var p=camera.global_position
+	if absf(p.x)>=17.9 or p.z>=0. or p.z<=-24.: return false
+	# With the bottom edge looking past the first five metres of floor,
+	# only a distant sliver can catch a reflection. The material already
+	# projects soft ceiling highlights there, including in narrow portraits.
+	var lower=-camera.global_basis.z-camera.global_basis.y*tan(deg_to_rad(camera.fov)*.5)
+	return -lower.y*5.>p.y
+
+func update(camera,tier,dt,hall_allowed,photo=false):
+	if not reflected: return false
+	var water=sees_pool(camera,tier,photo)
+	var hall=hall_allowed and tier>0 and not water and sees_floor(camera)
+	var changed=water!=active or hall!=reflecting_tiles
+	if changed:
 		active=water
 		reflecting_tiles=hall
-		delay=0.
 		tiles.set_shader_parameter("polished_floor",hall)
 		surface.set_shader_parameter("planar",water)
-	if not active and not reflecting_tiles: return
-	delay-=dt
-	if delay>0.: return
-	delay=[.083,.042,.016][tier]
-	if hall and tier==1: delay=.064
-	resize_mirror()
-	# The far side of the district cannot appear in the pool. Range
-	# clipping and dedicated layers keep those batches off the mirror.
+		if not water and not hall:
+			view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if not water and not hall: return false
+
+	age+=dt
+	frame_period=lerpf(frame_period,minf(dt,.083),.12)
+	var pose=camera.global_transform
+	var distance_sq=pose.origin.distance_squared_to(sampled_pose.origin)
+	var facing=pose.basis.z.dot(sampled_pose.basis.z)
+	var zoom=absf(camera.fov-sampled_fov)
+	# Cuts, a lens change or the first frame in photo mode must never
+	# inherit a different shot. Small movement accumulates against the
+	# last rendered pose instead of disappearing frame by frame.
+	var moved=distance_sq>.000025 or facing<.999998 or zoom>.05
+	var cut=distance_sq>1. or facing<.978 or zoom>3.
+	var resized=resize_mirror()
+	var refresh=changed or resized or cut or (photo and (not sampled_photo or moved))
+	sampled_photo=photo
+	if not refresh:
+		# Water motion lives in the main shader. At rest only the people,
+		# doors and wind in the reflected scene need occasional updates.
+		var period=.16 if hall else .22
+		if moved:
+			period=[.083,.066,.05][tier] if hall else [.083,.05,.033][tier]
+			# Leave a frame free for the main camera under sustained load.
+			period=maxf(period,frame_period*1.35)
+		if age+.0001<period: return false
+
+	age=0.
+	sampled_pose=pose
+	sampled_fov=camera.fov
 	reflected.far=28. if hall else 36.
 	reflected.cull_mask=16 if hall else 32
 	reflected.fov=camera.fov
 	var height=0. if hall else HEIGHT
-	reflected.global_transform=Transform3D(REFLECT*camera.global_basis*REFLECT,REFLECT*p+Vector3.UP*(2.*height))
+	reflected.global_transform=Transform3D(REFLECT*pose.basis*REFLECT,REFLECT*pose.origin+Vector3.UP*(2.*height))
 	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	return true

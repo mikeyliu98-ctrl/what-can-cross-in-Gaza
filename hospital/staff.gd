@@ -18,6 +18,12 @@ var sweeping=1.
 var reply_left=0.
 var speech_level=-1.
 var smile=0.
+var contact=0.
+var line_time=0.
+var question_at=0.
+var glance_at=0.
+var listening=0.
+var head_accent=Vector2.ZERO
 var shaft
 var brush
 
@@ -71,7 +77,7 @@ func rebuild():
 	figure.parts.jacket.material_override=material
 	# Simulate occlusion inside the mouth under the bright courtyard sky.
 	var teeth=figure.parts.teeth.material_override
-	teeth.albedo_color=Color("58433a")
+	teeth.albedo_color=Color("927f72")
 	teeth.roughness=.85
 	teeth.metallic_specular=.085
 	# At distance, use the standard cloth material in the same colour.
@@ -79,6 +85,17 @@ func rebuild():
 
 func begin_line(subtitle:String):
 	speech_level=-1.
+	line_time=0.
+	listening=0.
+	glance_left=0.
+	gaze_wait=2.35+.09*variant
+	# Keep the eyes on the visitor at the start of the reply. Rania
+	# glances down at the postcard and Samir at the pen on his counter.
+	glance_at=0.
+	if role=="receptionist" and subtitle.contains("خلّيني أشوف"): glance_at=.51
+	if role=="pharmacist" and subtitle.contains("الخيط"): glance_at=.68
+	var mark=subtitle.find("؟")
+	question_at=float(mark+1)/subtitle.length() if mark>=0 else 0.
 	# A speaking beat with room for breaths at punctuation. The player
 	# keeps control of the subtitle after the worker finishes a sentence.
 	var words=subtitle.split(" ",false).size()
@@ -92,11 +109,14 @@ func end_line():
 	talking=false
 
 func speech():
-	if speech_level>=0.: return speech_level
-	return super.speech()*smoothstep(0.,.21,reply_left)
+	var level=speech_level if speech_level>=0. else super.speech()*smoothstep(0.,.21,reply_left)
+	# Compress loud vowels gently. The rig's full-open pose moves
+	# the lower incisors 29 mm, well past conversational articulation.
+	return level/(1.+1.48*level)
 
 func pose_actor(dt,carrying):
 	if talking:
+		line_time+=dt
 		reply_left-=dt
 		if reply_left<=0.: end_line()
 	# A visitor interrupts a task. Keep the gardener's hands on his
@@ -110,10 +130,71 @@ func pose_actor(dt,carrying):
 		if attention!=null or talking: work=0.
 		task_blend=move_toward(task_blend,work,dt*2.7)
 	super.pose_actor(dt,carrying)
-	if figure.smile_shape>=0:
-		var warmth=.17+.08*sin(talk_time*1.63) if attention!=null else .0
-		smile=move_toward(smile,warmth,dt*.42)
-		if smile>0.: figure.body.set_blend_shape_value(figure.smile_shape,smile)
+
+func track_attention(dt,walking):
+	# The dialogue lens sits above one shoulder. Ease the gaze near
+	# the lens while the subtitle is held, then back to the visitor.
+	var visitor=attention
+	var engaged=visitor is Vector3 and is_inside_tree() and get_parent().get("speaker")==role
+	contact=move_toward(contact,1. if engaged else 0.,dt*3.8)
+	if contact>0. and visitor is Vector3 and is_inside_tree():
+		var camera=get_viewport().get_camera_3d()
+		if camera: attention=visitor.lerp(camera.global_position,.88*contact)
+		if talking and glance_at>0. and line_time>=glance_at:
+			glance_at=0.
+			glance=Vector2(.084 if role=="pharmacist" else -.047,-.245)
+			glance_left=.54
+		if talking and reply_left<.67:
+			# Return eye contact as a sentence ends.
+			gaze_wait=maxf(gaze_wait,.84)
+	super.track_attention(dt,walking)
+	attention=visitor
+
+func animate_gesture(dt):
+	# Fold the expression into the existing pose. One face update and
+	# one skeleton commit, even for the current speaker.
+	if contact<=0. and attention==null and smile<=0.:
+		super.animate_gesture(dt)
+		return
+	gesture=move_toward(gesture,1. if talking else 0.,dt*3.)
+	var tilt=0.
+	var nod=0.
+	var warmth=.105 if attention!=null else 0.
+	if contact>0.:
+		var side=1. if variant%2 else -1.
+		if talking:
+			# Match a slight head lift to the question mark's position
+			# in the line, using the recorded duration when available.
+			var progress=line_time/maxf(.01,line_time+reply_left)
+			var ask=0.
+			if question_at>0.:
+				ask=1.-smoothstep(.0,.18,absf(progress-question_at+.066))
+			var ending=1.-smoothstep(.02,.58,reply_left)
+			nod=.044*ask-.021*sin(PI*ending)
+			tilt=side*(.014+.046*ask)
+			warmth+=.11*ask+.052*ending
+		else:
+			listening+=dt
+			# A small acknowledgment as the voice stops. Stay attentive
+			# if the player takes their time reading.
+			var settle=1.-smoothstep(.0,.31,absf(listening-.31))
+			nod=-.044*settle
+			tilt=side*(.021+.019*settle)
+			warmth+=.088+.087*settle
+		# Ease between expressions even when a line is advanced early.
+		head_accent=head_accent.move_toward(Vector2(nod,tilt),dt*.43)
+		head.rotation=Vector3(
+			head_base.x+contact*head_accent.x,
+			head_base.y+.027*gesture*sin(line_time*2.7),
+			weight*.021+contact*head_accent.y)
+	else:
+		head_accent=Vector2.ZERO
+	smile=move_toward(smile,warmth,dt*.57)
+	# A smile slightly narrows the eyelids. Preserve the full blink
+	# and the original voice-driven jaw envelope.
+	var lids=lerpf(blink_amount,1.,smile*.32+contact*.067)
+	figure.face(speech(),lids,smile)
+	finish_pose()
 
 func activity_props():
 	if activity!="sweep": return

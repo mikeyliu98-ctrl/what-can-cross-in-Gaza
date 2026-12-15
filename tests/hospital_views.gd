@@ -63,9 +63,14 @@ func run():
 	visit=load("res://hospital/visit.tscn").instantiate()
 	visit.journal_path="user://review-%s.cfg"%OS.get_process_id()
 	root.add_child(visit)
+	current_scene=visit
 	while not visit.ready_to_walk: await process_frame
 	visit.set_physics_process(false)
 	visit.show_hud=false
+	if OS.get_environment("WCC_CINEMATIC")=="1":
+		visit.graphics.tier=2
+		visit.graphics.apply(visit)
+		visit.tune_light()
 	visit.graphics.delay=1e5
 	print("Review ",root.size," ",RenderingServer.get_current_rendering_method()," ",visit.graphics.NAMES[visit.graphics.tier])
 	for view in VIEWS:
@@ -73,6 +78,9 @@ func run():
 			visit.daylight=2
 			visit.tune_light()
 		await capture(view)
-	visit.queue_free()
+	print("Complete. Switching to menu")
+	visit.leave("res://mission.tscn")
+	await scene_changed
+	print("Back in ",current_scene.name)
 	for i in 4: await process_frame
 	quit(1 if failed else 0)

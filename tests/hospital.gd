@@ -65,6 +65,40 @@ func greet(id):
 	await snap("talk-"+id+("-return" if v.story.handing_over else ""))
 	while v.mode=="talk": press(KEY_E)
 
+func check_mirrors():
+	# Count redraw requests with a simulated 60 Hz clock, even headless.
+	var mirror=v.reflections
+	var camera=v.camera
+	var tier=v.graphics.tier
+	var dt=1./60.
+	camera.position=Vector3(0,1.65,-30)
+	camera.look_at(mirror.CENTRE)
+	camera.fov=55.
+	check(mirror.update(camera,tier,dt,true) and mirror.active,"First garden reflection")
+	var idle=0
+	var walking=0
+	for i in 60:
+		if mirror.update(camera,tier,dt,true): idle+=1
+	for i in 60:
+		camera.position.z-=.02
+		if mirror.update(camera,tier,dt,true): walking+=1
+	check(idle>0 and idle<=7,"Refresh background motion sparingly at rest")
+	check(walking>idle and walking<=31,"Reuse water reflection between walking frames")
+	check(mirror.update(camera,tier,dt,false,true),"Fresh reflection on entering photo mode")
+	camera.fov=20.
+	check(mirror.update(camera,tier,dt,false,true) and mirror.reflected.fov==camera.fov,"Mirror tracks photo zoom immediately")
+	check(not mirror.update(camera,tier,dt,false,true),"Idle photo reuses reflection")
+	camera.look_at(Vector3(0,5,-35))
+	check(not mirror.update(camera,tier,dt,true) and not mirror.active,"Skip water below frame")
+	camera.look_at(Vector3(0,.61,-33))
+	check(not camera.is_position_in_frustum(mirror.CENTRE) and mirror.update(camera,tier,dt,true),"Reflect visible pool rim with centre off screen")
+	camera.position=Vector3(0,1.65,-7)
+	camera.rotation=Vector3.ZERO
+	check(not mirror.update(camera,tier,dt,true) and not mirror.active,"Skip distant floor in narrow portrait")
+	camera.fov=65.
+	check(mirror.update(camera,tier,dt,true) and mirror.reflecting_tiles and is_equal_approx(mirror.reflected.position.y,-camera.position.y),"Switch mirror to floor height")
+	check(not mirror.update(camera,tier,dt,false) and not mirror.reflecting_tiles,"Disable floor reflection under load")
+
 func run():
 	var elapsed=Time.get_ticks_msec()
 	v=load("res://hospital/visit.tscn").instantiate()
@@ -166,6 +200,7 @@ func run():
 	check(v.daylight==1 and v.world.daylight_index==1,"Time of day")
 	press(KEY_G)
 	check(v.graphics.tier==2,"Cinematic profile")
+	check_mirrors()
 	press(KEY_G)
 	check(v.graphics.tier==0,"Air profile")
 	cfg.load(journal)

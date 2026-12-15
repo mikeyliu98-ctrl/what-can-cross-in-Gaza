@@ -87,6 +87,6 @@ func update(eye,tier):
 	for pair in lights:
 		var node=pair[0]
 		var box=pair[1]
-		var threshold=[17.,24.,41.][tier]+(3. if node.cast_shadow else 0.)
+		var threshold=[17.,24.,30.][tier]+(3. if node.cast_shadow else 0.)
 		var cast=eye.distance_squared_to(eye.clamp(box.position,box.end))<threshold*threshold
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -12,7 +12,7 @@ Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **E
 
 ## Al-Ahli Arab Hospital walking demo
 
-**[Try the 1.8.0 beta](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/tag/v1.8.0-beta.1)** · This test version adds a performance walk, new lighting, refitted characters and Arabic voices. The stable release is available at the top of the page.
+**[Download the hospital preview](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/tag/v1.8.0-beta.2)** · Version 1.8.0 beta 2 adds adaptive Cinematic rendering, updated reflections and more natural eye contact in conversations. The stable release is available at the top of the page.
 
 Choose **Al-Ahli Arab Hospital** on the title screen. Walk across the market street, through two sets of automatic glass doors and out to the fountain. The examination room and pharmacy open off the main hall. The garden is also accessible along the sides of the building. This is a fictional January 2023 visit. The setting is inspired by the Old City, with an invented plan, characters and conversations. The upper floor and shops across the street are exterior scenery. This is an independent work with no hospital affiliation.
 
@@ -43,11 +43,15 @@ The [offline lighting bake](tools/lighting/README.md) traces the gates, trees, f
 
 ### Check performance on a MacBook Air
 
-Select **Air** with **G**, pause with **Esc**, then press **B**. Keep the window at a constant size. Four five-second camera moves cover the entrance, main hall, reception and garden. The first 0.8 seconds per view allow the view to settle. The remaining frames contribute to average FPS, the 95th percentile and longest frame time. The 3D scale column records how far the renderer adjusted resolution. **Enter** returns to the same spot. **B** repeats the run. The report stays local in `user://hospital-performance.json`. The app does not upload data.
+In the hospital, use **G** to select **Cinematic**. Pause with **Esc** and press **B**. Leave the window at a constant size. Four five-second moves cover the entrance, main hall, reception and garden. Press **B** on the results screen to repeat the run and compare it with the first one, or **Enter** to resume play at the same spot. **Air** is the lightest preset.
 
-On a supported Metal device, Air uses MetalFX Spatial. Balanced uses MetalFX Temporal inside the device’s reported scaling range and falls back to spatial upscaling when necessary. Other renderers retain the existing fallback. The report shows the scaler selected at the end of the run. Repeat on Balanced and after ten minutes of play to compare sustained performance. The scripted camera pass does not measure launch time, input latency or the whole city.
+The first 0.8 seconds per view are counted as warmup and reported separately. Each row gives the selected scaler, frame rate, median, 95th percentile, longest frame and count of intervals over 50 ms. Estimated 3D dimensions use the active picture area, excluding black bars. The window size in the earlier beta included those bars. The walk measures the live scene with animated people and adaptive resolution. Startup, input latency and the city use different workloads.
 
-See the [hospital test report](docs/hospital-review.md) for what has and has not been verified.
+On supported Metal devices, Air uses MetalFX Spatial. Balanced and hospital Cinematic use MetalFX Temporal inside the device’s reported scaling range. Fallbacks include MetalFX Spatial, FSR and bilinear scaling depending on the device and renderer. Cinematic starts at up to 1152 pixels high and adjusts toward 1440 when fast frames persist. It keeps the baked bounce light, ambient occlusion, local reflections and higher-detail props. Two shadow cascades cover the block. The floor and fountain share a mirror that refreshes more often while moving. The city has separate lighting settings.
+
+Results stay local. Each completed walk replaces `user://hospital-performance.json`. On macOS, use Finder’s **Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes the previous summary for a repeat with matching settings. The game uploads no measurements.
+
+See the [hospital test report](docs/hospital-review.md) for the M4 baseline and outstanding checks.
 
 ## Visit the Old City
 
@@ -120,7 +124,7 @@ The free-roam map uses a January 2023 historical street network, building footpr
 
 ## Run
 
-Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Forward+ renderer (Metal on Apple Silicon, Vulkan elsewhere). Cinematic adds bounced sunlight, screen-space reflections and dusty volumetric air under Forward+. Launch with `--rendering-method gl_compatibility` on older GPUs. No addons or package installation are needed.
+Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Forward+ renderer (Metal on Apple Silicon, Vulkan elsewhere). In the city, Cinematic adds bounced sunlight, screen-space reflections and dusty volumetric air under Forward+. Launch with `--rendering-method gl_compatibility` on older GPUs. No addons or package installation are needed.
 
 Open `project.godot` in the project manager, let import finish and press F5. Or, from the checkout, with Godot 4.6 on your path, run
 
@@ -129,7 +133,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.8.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.8.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.8.0-beta.2-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.8.0-beta.2-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -197,6 +201,7 @@ godot --headless --fixed-fps 60 --script tests/hospital.gd
 godot --headless --fixed-fps 60 --script tests/hospital_walk.gd
 godot --headless --fixed-fps 60 --script tests/hospital_audio.gd
 godot --headless --fixed-fps 60 --script tests/hospital_performance.gd
+godot --headless --fixed-fps 60 --script tests/hospital_graphics.gd
 godot --headless --script tests/streaming.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
@@ -222,4 +227,4 @@ Select the shift number on the opening screen to cycle through variants. Future 
 - `data/shift.json` holds cargo, reports and events. `data/sources.json` contains dated WFP and OCHA cards and links. Keep the two cargo keys, three site order and eight truck slots when editing this mission. New route geometry also needs changes in `yard.gd` and the map in `interface.gd`.
 - `ledger.gd` owns the crate history and access decisions. `mission.gd` coordinates interactions, timing, audio and cameras. `yard.gd` builds the original geometry. `interface.gd` draws menus, HUD and credits. Barlow fonts are bundled under the licenses in `fonts/`.
 - In story mode, driving follows a straight, bounded corridor. The truck and dolly use assisted movement. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. There is no mid-shift save.
-- The 15–20 minute target has not been timed with human players. Early closure, short routes and scripted losses can end much sooner. Linux graphical checks use software rendering and dummy audio. Mac hardware, live browser launch and audible playback remain unverified.
+- The 15–20 minute target has not been timed with human players. Early closure, short routes and scripted losses can end much sooner. Linux graphical checks use software rendering and dummy audio. Beta 2 Mac performance, live browser launch and audible playback remain unverified.
