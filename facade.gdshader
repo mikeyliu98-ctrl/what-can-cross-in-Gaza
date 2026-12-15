@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D damp : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://detail.gdshaderinc"
 global uniform float night;
 global uniform float dusk;
 global uniform float war;
@@ -31,6 +33,11 @@ void fragment() {
 	float weather=texture(damp,UV*.41).r;
 	vec3 stucco=texture(plaster,UV*.53).rgb;
 	vec3 wall=mix(stucco,vec3(.72),.4)*COLOR.rgb*1.25;
+	// Long walls are rows of attached houses built at different times:
+	// each run of bays gets its own render tone and window proportions.
+	float run_id=floor((UV.x+3.*random(floor(COLOR.rg*39.)))/(3.+2.*random(floor(COLOR.gb*41.))));
+	float run=random(vec2(run_id,floor(COLOR.r*53.)));
+	wall*=mix(vec3(.86,.87,.9),vec3(1.14,1.06,.95),run);
 	float height=stucco.r*.002;
 	// Stone, buff brick or rendered concrete. Keep the bond continuous
 	// across floors, with a damp plinth at street level.
@@ -60,7 +67,7 @@ void fragment() {
 	}
 	bool door=abs(UV.x-UV2.x)<.5 && ground>.5;
 	bool shop=ground>.5 && (style==0 || style==2 || style==6);
-	vec2 extent=shop?vec2(.366,.327):vec2(.227,.248);
+	vec2 extent=shop?vec2(.366,.327):vec2(.227,.248)*vec2(.85+.3*run,.9+.22*fract(run*7.));
 	if(style==1 && !shop) extent=vec2(.192,.271);
 	if(shop) local.y=abs(cell.y-.48);
 	if(door){
@@ -69,6 +76,13 @@ void fragment() {
 	}
 	vec2 d=local-extent;
 	float frame=max(d.x,d.y);
+	// Some upper bays were never opened up: blank wall, a vent or a bricked-in window.
+	float shut=step(.84,fract(sin(dot(id,vec2(12.9898,78.233))+COLOR.b*17.)*43758.5453))*(1.-ground);
+	if(!door && shut>.5){
+		frame=1.;
+		d=vec2(1.);
+		if(random(id+vec2(1.9,8.2))>.6 && max(local.x-.2,local.y-.22)<0.) wall*=.82+.1*stucco.g;
+	}
 	float glass=0.;
 	vec3 glow=vec3(0.);
 	vec3 trim=mix(vec3(.77,.701,.588),vec3(.52,.46,.39),step(.7,age));
@@ -134,6 +148,31 @@ void fragment() {
 			glow*=1.-.48*dark;
 		}
 	}
+	// Street level: pasted posters and spray-painted writing between openings.
+	if(ground>.5 && frame>.05 && !door){
+		vec2 pid=floor(UV*vec2(2.,1.));
+		float pr=random(pid+vec2(31.,17.)+floor(COLOR.rg*23.));
+		vec2 pc=vec2(fract(UV.x*2.),cell.y);
+		vec2 pp=abs(pc-vec2(.5+.25*(fract(pr*7.)-.5),.5))-vec2(.11,.15);
+		if(pr>.62 && max(pp.x,pp.y)<0.){
+			vec3 ink=pr>.86?vec3(.62,.16,.14):(pr>.76?vec3(.16,.36,.22):vec3(.82,.79,.7));
+			float faded=.55+.35*texture(damp,UV*2.3).r;
+			vec3 paper=mix(vec3(.86,.83,.74),ink,step(.45,fract(pc.y*9.+pr*3.))*.8);
+			if(abs(pp.y+.075)<.03) paper=vec3(.15,.15,.14);
+			wall=mix(wall,paper*faded,.85*close+.4);
+		}
+		float tag=random(pid+vec2(3.,91.)+floor(COLOR.gb*17.));
+		if(tag>.8 && cell.y>.18 && cell.y<.42){
+			vec2 g=vec2(fract(UV.x*2.)*6.,cell.y*24.);
+			float stroke=abs(sin(g.x*3.1+sin(g.y*1.7+tag*20.)*1.4)+cos(g.y*2.3+tag*9.)*.6);
+			float pen=1.-smoothstep(.12,.22,stroke);
+			vec3 spray=tag>.93?vec3(.12,.45,.2):(tag>.87?vec3(.6,.1,.1):vec3(.08));
+			wall=mix(wall,spray,pen*.75*close);
+		}
+	}
+	// Photo-scanned render: cracks, chips and trowel marks catch the sun.
+	vec3 scan=texture(plaster_nr,UV*.53).rgb;
+	NORMAL=scan_relief(NORMAL,VERTEX,UV*.53,scan.rg,1.5*(1.-glass)*(.35+.65*close));
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 	vec3 u=cross(dy,NORMAL), v=cross(NORMAL,dx);
 	float det=dot(dx,u);
@@ -151,12 +190,17 @@ void fragment() {
 	vec2 hole_cell=floor(UV*vec2(.5,1.));
 	float holed=step(1.-.55*dmg,random(hole_cell+11.))*step(.01,dmg);
 	vec2 hc=vec2(random(hole_cell+2.),random(hole_cell+4.))*.6+.2;
-	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.12*(texture(damp,UV*1.7).r-.5);
+	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.2*(texture(damp,UV*1.7).r-.5)+.08*(scan.b-.85);
 	float hole_r=.08+.14*random(hole_cell+6.);
-	wall=mix(wall,vec3(.02),holed*smoothstep(hole_r,hole_r-.02,hd));
-	wall=mix(wall,vec3(.3,.29,.27),holed*smoothstep(hole_r+.06,hole_r,hd)*smoothstep(hole_r-.02,hole_r,hd)*.8);
+	// Spalled render around the opening shows the grey hollow block beneath.
+	float spall=holed*smoothstep(hole_r+.16,hole_r+.04,hd+.1*(stucco.g-.5));
+	wall=mix(wall,vec3(.36,.35,.33)*(.75+.5*stucco.r),spall*.85);
+	wall=mix(wall,vec3(.028,.024,.02),holed*smoothstep(hole_r,hole_r-.008,hd));
+	// Shrapnel pockmarks spray across damaged walls.
+	float pock=smoothstep(.8,.86,texture(damp,UV*7.3+.37).r)*step(.01,dmg)*smoothstep(.2,.7,dmg+.3*weather);
+	wall=mix(wall,vec3(.26,.25,.23),pock*.8);
 	ALBEDO=mix(wall,wall*.65,glass*(1.-night*.5));
-	ROUGHNESS=mix(.9,.105+.11*weather,glass);
+	ROUGHNESS=mix(.68+.3*scan.b,.105+.11*weather,glass);
 	SPECULAR=mix(.34,.84,glass);
 	EMISSION=glow*mix(.9,2.4,night);
 }

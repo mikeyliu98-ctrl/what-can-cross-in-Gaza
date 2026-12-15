@@ -1,0 +1,1086 @@
+{
+ "harbour": {
+  "peace": [
+   {
+    "say": [
+     "بتطلع معه عالبحر؟",
+     "Do you ever go out with him?"
+    ],
+    "reply": [
+     [
+      "مرة وحدة. دوخت قبل ما نطلع من الميناء.",
+      "Once. I was seasick before we left the harbour."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو بيصطاد هالأيام؟",
+     "What's he catching these days?"
+    ],
+    "reply": [
+     [
+      "سردين. وبيحلف إنه كل سمكة أكبر من اللي قبلها.",
+      "Sardines. He swears each one's bigger than the last."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "القارب محروق. خالي بيقعد هون كل يوم وبيطلع عالبحر.",
+    "The boat's burnt. My uncle still sits here every day, looking at the sea."
+   ],
+   "choices": [
+    {
+     "say": [
+      "في حدا بيصطاد هلأ؟",
+      "Is anyone fishing now?"
+     ],
+     "reply": [
+      [
+       "بعضهم بيطلعوا عالشط بشباك صغيرة. قريب، مش بعيد.",
+       "Some cast small nets from the shore. Close in, never far."
+      ],
+      [
+       "اللي بيجيبوه بيتقسم عالجيران.",
+       "Whatever they bring in gets shared with the neighbours."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "وين نازحين انتو؟",
+      "Where are you staying?"
+     ],
+     "reply": [
+      [
+       "بخيمة عند المينا. الريح بتدخل من كل جهة.",
+       "In a tent by the port. The wind comes in from every side."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بدك أساعدك بإشي؟",
+      "Can I help with anything?"
+     ],
+     "reply": [
+      [
+       "لو معك مي. الشرب صعب نلاقيه.",
+       "If you have water. Drinking water is hard to find."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "shati": {
+  "peace": [
+   {
+    "say": [
+     "أبوك لسا بيصلح شباك؟",
+     "Does your dad still mend nets?"
+    ],
+    "reply": [
+     [
+      "كل مسا. وأنا لسا بخربطها.",
+      "Every evening. And I still tangle them."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو أحلى إشي بالمخيم؟",
+     "What's the best thing about the camp?"
+    ],
+    "reply": [
+     [
+      "الكل بيعرف الكل. ما بتقدر تتأخر بدون ما أمك تعرف.",
+      "Everyone knows everyone. You can't be late without your mum hearing."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "رجعنا عالشاطئ نشوف الدار. ما ضل منها غير الدرج.",
+    "We came back to Al-Shati to see the house. Only the stairs are left."
+   ],
+   "choices": [
+    {
+     "say": [
+      "لقيتو إشي من أغراضكم؟",
+      "Did you find any of your things?"
+     ],
+     "reply": [
+      [
+       "شبكة أبوي. مقطعة، بس رح نصلحها.",
+       "My dad's net. Torn, but we'll mend it."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "وين بتناموا؟",
+      "Where do you sleep?"
+     ],
+     "reply": [
+      [
+       "عند عمي، عشرين واحد بغرفتين.",
+       "At my uncle's. Twenty of us in two rooms."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "الله يعوضكم.",
+      "May God make it up to you."
+     ],
+     "reply": [
+      [
+       "آمين. المهم إنا مع بعض.",
+       "Amen. What matters is we're together."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "figs": {
+  "peace": [
+   {
+    "say": [
+     "وإذا ما عملت رز بحليب؟",
+     "And if she never makes the pudding?"
+    ],
+    "reply": [
+     [
+      "بيضل الصحن عنا لحد العيد.",
+      "Then the plate stays with us till Eid."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "التين من شجرتهم؟",
+     "Are the figs from their tree?"
+    ],
+    "reply": [
+     [
+      "آه، الشجرة بتطل على شباكنا. بنعتبرها نص إلنا.",
+      "Yes, it leans over our window. We count it as half ours."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "الجيران راحوا عالجنوب. الصحن تبعهم لسا عنا.",
+    "The neighbours went south. We still have their plate."
+   ],
+   "choices": [
+    {
+     "say": [
+      "بتحكوا معهم؟",
+      "Do you hear from them?"
+     ],
+     "reply": [
+      [
+       "لما يجي نت. بيسألوا عن الشجرة قبل ما يسألوا عنا.",
+       "When there's signal. They ask about the tree before they ask about us."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "الشجرة لسا واقفة؟",
+      "Is the tree still standing?"
+     ],
+     "reply": [
+      [
+       "نصها. العصافير بتيجي عليها كأنه ما صار إشي.",
+       "Half of it. The birds still come like nothing happened."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "رح ترجعوا الصحن؟",
+      "Will you give the plate back?"
+     ],
+     "reply": [
+      [
+       "لما يرجعوا. ورح يكون فيه إشي، ولو رغيف.",
+       "When they come back. And there'll be something on it, even just bread."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "rimal": {
+  "peace": [
+   {
+    "say": [
+     "وين كان العرس؟",
+     "Where was the wedding?"
+    ],
+    "reply": [
+     [
+      "بصالة بالرمال. الكهربا قطعت مرتين وضلينا نرقص.",
+      "In a hall in Rimal. The power cut twice and we kept dancing."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "بتحبي الصورة؟",
+     "Do you like the photo?"
+    ],
+    "reply": [
+     [
+      "بموت فيها. كلنا مستغربين وأختي بس اللي بتضحك.",
+      "I love it. We all look confused and only my sister's laughing."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "الصالة اللي عملنا فيها العرس صارت ركام.",
+    "The hall where we had the wedding is rubble now."
+   ],
+   "choices": [
+    {
+     "say": [
+      "الصورة لسا معك؟",
+      "Do you still have the photo?"
+     ],
+     "reply": [
+      [
+       "على تلفوني. بشحنه عالطاقة الشمسية عشان ما تروح.",
+       "On my phone. I charge it from a solar panel so I don't lose it."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "أختك وين؟",
+      "Where's your sister?"
+     ],
+     "reply": [
+      [
+       "بمدرسة صارت مركز إيواء. معها ولدين هلأ.",
+       "In a school that's a shelter now. She has two kids."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "رح ترجع الرمال زي ما كانت؟",
+      "Will Rimal be what it was?"
+     ],
+     "reply": [
+      [
+       "الناس رح ترجع. والناس هي الرمال.",
+       "The people will come back. The people are Rimal."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "books": {
+  "peace": [
+   {
+    "say": [
+     "شو الرواية؟",
+     "Which novel?"
+    ],
+    "reply": [
+     [
+      "رجال في الشمس. صاحبي قال النسخة التانية لأولاده.",
+      "Men in the Sun. My friend says the second copy's for his kids."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "وين أحلى مكتبة؟",
+     "Which bookshop is best?"
+    ],
+    "reply": [
+     [
+      "هاي. صاحبها بيخليك تقرا ساعة قبل ما تشتري.",
+      "This one. The owner lets you read for an hour before you buy."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "المكتبة راحت. ضل رف واحد وقع عالرصيف.",
+    "The bookshop's gone. One shelf fell onto the pavement."
+   ],
+   "choices": [
+    {
+     "say": [
+      "في كتب نجت؟",
+      "Did any books survive?"
+     ],
+     "reply": [
+      [
+       "شوية. الولاد بيقروها بطابور المي.",
+       "A few. The kids read them in the water queue."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "الناس بتحرق الكتب للنار؟",
+      "Do people burn books for fire?"
+     ],
+     "reply": [
+      [
+       "لما ما في غاز ولا حطب، آه. بيبدوا بالدفاتر القديمة.",
+       "When there's no gas or wood, yes. They start with old exercise books."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "وين صاحبك؟",
+      "Where's your friend?"
+     ],
+     "reply": [
+      [
+       "بالجنوب. لسا معه النسختين.",
+       "In the south. He still has both copies."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "market": {
+  "peace": [
+   {
+    "say": [
+     "لسا بتحب ريحة القرفة؟",
+     "Do you still love the smell of cinnamon?"
+    ],
+    "reply": [
+     [
+      "كل ما أمر من هون بتذكر قميصي.",
+      "Every time I pass I remember that shirt."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو بتشتري من السوق؟",
+     "What do you buy at the market?"
+    ],
+    "reply": [
+     [
+      "بهارات لأمي، وحلو لإلي من ورا ضهرها.",
+      "Spices for Mum, and sweets for me behind her back."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "سوق الزاوية انحرق. المحلات اللي ضلت بتبيع شوية معلبات.",
+    "Al-Zawiya market burned. The shops left sell a few tins."
+   ],
+   "choices": [
+    {
+     "say": [
+      "في أكل بالسوق؟",
+      "Is there food in the market?"
+     ],
+     "reply": [
+      [
+       "قليل، والأسعار نار. كيلو الطحين صار حلم.",
+       "Very little, and prices are crazy. A kilo of flour is a dream."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "وين البياعين؟",
+      "Where are the stallholders?"
+     ],
+     "reply": [
+      [
+       "بعضهم بيبيعوا على بسطة قدام الركام.",
+       "Some sell from a mat in front of the rubble."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "ريحة القرفة راحت؟",
+      "Is the cinnamon smell gone?"
+     ],
+     "reply": [
+      [
+       "ريحة الدخان أقوى. بس أحياناً بتمر ريحة بهار من بسطة.",
+       "The smoke is stronger. Now and then a stall still smells of spice."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "bread": {
+  "peace": [
+   {
+    "say": [
+     "ومين ربح الخناقة؟",
+     "Who won the argument?"
+    ],
+    "reply": [
+     [
+      "الفران. بياخد رغيف من كل وحدة عشان يسكتهم.",
+      "The baker. He takes a loaf from each to keep the peace."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "بتعرف تخبز؟",
+     "Can you bake?"
+    ],
+    "reply": [
+     [
+      "بعرف أعمل النقط التلاتة بس.",
+      "I can only do the three dots."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "الفرن سكر. بنخبز على الحطب جوا تنكة.",
+    "The bakery shut. We bake on wood inside a tin drum."
+   ],
+   "choices": [
+    {
+     "say": [
+      "من وين بتجيبوا الطحين؟",
+      "Where do you get flour?"
+     ],
+     "reply": [
+      [
+       "من التوزيع، لما يصير. بنستنى من الفجر.",
+       "From distributions, when they happen. We wait from dawn."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "ستك لسا بتعمل النقط؟",
+      "Does your grandmother still make the dots?"
+     ],
+     "reply": [
+      [
+       "آه. بتقول الخبز لازم يعرف لمين.",
+       "Yes. She says bread should know whose it is."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتلاقوا حطب؟",
+      "Can you find firewood?"
+     ],
+     "reply": [
+      [
+       "بنكسر أبواب وخزاين. الدخان بيحرق العيون.",
+       "We break up doors and cupboards. The smoke stings our eyes."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "harvest": {
+  "peace": [
+   {
+    "say": [
+     "كم شجرة عندكم؟",
+     "How many trees do you have?"
+    ],
+    "reply": [
+     [
+      "أربعين. سيدي بيعرف كل وحدة باسمها.",
+      "Forty. My grandfather knows each one by name."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "الزيت هالسنة منيح؟",
+     "Is the oil good this year?"
+    ],
+    "reply": [
+     [
+      "أخضر ومر. يعني منيح.",
+      "Green and bitter. That means good."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "الأرض بالزيتون انجرفت. ضلت كم شجرة عالطرف.",
+    "The olive land in Zeitoun was bulldozed. A few trees are left at the edge."
+   ],
+   "choices": [
+    {
+     "say": [
+      "رح تزرعوا من جديد؟",
+      "Will you replant?"
+     ],
+     "reply": [
+      [
+       "سيدي خبا بذر بجرة. بيقول الزيتون صبور.",
+       "My grandfather hid seeds in a jar. He says olives are patient."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "لسا بتعمل شاي؟",
+      "Do you still make the tea?"
+     ],
+     "reply": [
+      [
+       "على نار حطب. ولسا بنسى النعنع.",
+       "On a wood fire. And I still forget the mint."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "سيدك منيح؟",
+      "Is your grandfather alright?"
+     ],
+     "reply": [
+      [
+       "تعبان. بس كل صبح بيسأل عن الشجر.",
+       "Tired. But every morning he asks about the trees."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "kite": {
+  "peace": [
+   {
+    "say": [
+     "رجعتوها لصاحبها؟",
+     "Did you return it?"
+    ],
+    "reply": [
+     [
+      "مع ورقة: عشرة من عشرة، بس الطيارة صفر.",
+      "With a note: ten out of ten, but the kite gets zero."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "بتطير طيارات انت؟",
+     "Do you fly kites?"
+    ],
+    "reply": [
+     [
+      "كل صيف عالبحر. الريح بتقرر مين الشاطر.",
+      "Every summer at the beach. The wind decides who's good."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "الولاد بيطيروا طيارات من أكياس طحين فاضية.",
+    "The kids fly kites made from empty flour sacks."
+   ],
+   "choices": [
+    {
+     "say": [
+      "في مدارس؟",
+      "Are there schools?"
+     ],
+     "reply": [
+      [
+       "المدارس صارت ملاجئ. في خيمة تعليم الصبح ساعتين.",
+       "The schools are shelters. There's a learning tent for two hours in the morning."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "ليش طيارات؟",
+      "Why kites?"
+     ],
+     "reply": [
+      [
+       "لأنه الشي الوحيد بالسما اللي بيضحكهم.",
+       "Because it's the only thing in the sky that makes them laugh."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتساعدهم؟",
+      "Do you help them?"
+     ],
+     "reply": [
+      [
+       "بربطلهم الخيطان. أصابعي صارت أشطر فيها من الرياضيات.",
+       "I tie the strings. My fingers are better at it than maths now."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "song": {
+  "peace": [
+   {
+    "say": [
+     "شو اللحن؟",
+     "What's the tune?"
+    ],
+    "reply": [
+     [
+      "أغنية قديمة لفيروز. ما حدا بيعرف آخرها غير أمي.",
+      "An old Fairuz song. Only Mum knows how it ends."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "انت بتصفر؟",
+     "Do you whistle?"
+    ],
+    "reply": [
+     [
+      "بحاول. بطلع صوت زي إبريق الشاي.",
+      "I try. It sounds like a kettle."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "أبوي بالجنوب. لما يلقط نت بيصفرلي نص اللحن عالتلفون.",
+    "Dad's in the south. When he gets signal he whistles half the tune down the phone."
+   ],
+   "choices": [
+    {
+     "say": [
+      "وبتكملوه؟",
+      "And you finish it?"
+     ],
+     "reply": [
+      [
+       "أمي بتكمله. ومرات بنضحك لأنه الخط بيقطع بالنص.",
+       "Mum does. Sometimes we laugh because the line cuts in the middle."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "رح يرجع؟",
+      "Will he come back?"
+     ],
+     "reply": [
+      [
+       "كل يوم بنقول بكرة. وبنضل نقول.",
+       "Every day we say tomorrow. We keep saying it."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "صفرلي نص اللحن.",
+      "Whistle me the half."
+     ],
+     "reply": [
+      [
+       "يا ريت. بس ما في نفس اليوم. بكرة.",
+       "I wish. I've no breath today. Tomorrow."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "samer": {
+  "peace": [
+   {
+    "say": [
+     "بس فنجان صغير.",
+     "Just a small cup, then."
+    ],
+    "reply": [
+     [
+      "هيك أحسن. القهوة لازم تتقسم.",
+      "That's better. Coffee should be shared."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "مين عمل القهوة؟",
+     "Who made the coffee?"
+    ],
+    "reply": [
+     [
+      "أنا. بالهيل. بس ما تقول لأمي إنه من علبتها.",
+      "Me. With cardamom. Don't tell my mum it's from her tin."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "ما في قهوة. في مي سخنة على الحطب، بدك؟",
+    "There's no coffee. There's hot water from the fire. Want some?"
+   ],
+   "choices": [
+    {
+     "say": [
+      "شكراً، خليها للولاد.",
+      "Thanks, keep it for the kids."
+     ],
+     "reply": [
+      [
+       "الولاد شربوا. تعال اقعد شوي.",
+       "The kids have had theirs. Come, sit a minute."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "وين بتشتغل هلأ؟",
+      "Where are you working now?"
+     ],
+     "reply": [
+      [
+       "بنتطوع بمطبخ الحي. بنطبخ عدس لمية عيلة.",
+       "We volunteer at the neighbourhood kitchen. Lentils for a hundred families."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتشتاق للقهوة؟",
+      "Do you miss coffee?"
+     ],
+     "reply": [
+      [
+       "بشتاق للصبح اللي كان فيه قهوة.",
+       "I miss the mornings that had coffee in them."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "hanan": {
+  "peace": [
+   {
+    "say": [
+     "بتعلميني غرزة؟",
+     "Will you teach me a stitch?"
+    ],
+    "reply": [
+     [
+      "هاي غرزة الصليب. مرة فوق، مرة تحت، ولا تستعجلي.",
+      "This is cross-stitch. Over, under, and don't rush."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو بتطرزي هلأ؟",
+     "What are you stitching now?"
+    ],
+    "reply": [
+     [
+      "ثوب لعرس بنت خالتي. باقيلي الصدر.",
+      "A dress for my cousin's wedding. Just the chest panel left."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "بطرز على ضو اللدات. الخيطان قليلة، بفك من تياب قديمة.",
+    "I stitch by LED light. Thread is scarce, so I unpick old clothes."
+   ],
+   "choices": [
+    {
+     "say": [
+      "ليش بتطرزي هلأ؟",
+      "Why stitch now?"
+     ],
+     "reply": [
+      [
+       "إيدي لما تشتغل بيهدى راسي.",
+       "When my hands work, my head goes quiet."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتبيعي إشي؟",
+      "Do you sell any?"
+     ],
+     "reply": [
+      [
+       "شوية للمساعدات. وبعلم البنات بالخيمة.",
+       "A few, through an aid group. And I teach the girls in the tent."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "السرو لسا معك؟",
+      "Do you still have the cypress?"
+     ],
+     "reply": [
+      [
+       "طويته وحطيته مع الأوراق. أول شي أخدته لما طلعنا.",
+       "Folded with our papers. The first thing I took when we left."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "omar": {
+  "peace": [
+   {
+    "say": [
+     "قديش عمره؟",
+     "How old is he?"
+    ],
+    "reply": [
+     [
+      "سبعة. وبيحكي زي واحد عمره ستين.",
+      "Seven. And he talks like he's sixty."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "بيدرس منيح؟",
+     "Is he good at school?"
+    ],
+    "reply": [
+     [
+      "بالرسم آه. بالحساب بيرسم كمان.",
+      "At drawing, yes. In maths he draws too."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "ابني راح يعبي مي. صار يعرف دوره بالطابور أكثر من دروسه.",
+    "My son went to fetch water. He knows his place in the queue better than his lessons."
+   ],
+   "choices": [
+    {
+     "say": [
+      "قديش بيستنى؟",
+      "How long does he wait?"
+     ],
+     "reply": [
+      [
+       "ساعتين، تلاتة. وبيرجع بجالونين.",
+       "Two, three hours. He comes back with two jerrycans."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "المي نضيفة؟",
+      "Is the water clean?"
+     ],
+     "reply": [
+      [
+       "بنغليها لما يكون في حطب. الولاد مرضوا من المي.",
+       "We boil it when there's wood. The kids got sick from the water."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بقدر أساعد؟",
+      "Can I help?"
+     ],
+     "reply": [
+      [
+       "ساعده يحمل لما يرجع. الجالون أتقل منه.",
+       "Help him carry when he's back. The jerrycan is heavier than he is."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "salma": {
+  "peace": [
+   {
+    "say": [
+     "أكيد، شكراً!",
+     "Yes please, thank you!"
+    ],
+    "reply": [
+     [
+      "هاي غصن إلك. بالمي بيطلعله جذور.",
+      "Take a sprig. Put it in water and it'll root."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو كمان بتزرعي؟",
+     "What else do you grow?"
+    ],
+    "reply": [
+     [
+      "بندورة بسطل وفلفل بقنينة. السطح صار بستان.",
+      "Tomatoes in a bucket, chillies in a bottle. The roof's a garden now."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "حملت علبة النعنع معي بكل نزوح. هاي تالت مرة.",
+    "I've carried the mint tin through every move. This is the third."
+   ],
+   "choices": [
+    {
+     "say": [
+      "ليش النعنع؟",
+      "Why the mint?"
+     ],
+     "reply": [
+      [
+       "لأنه أخضر. وكل إشي حوالينا رمادي.",
+       "Because it's green. Everything around us is grey."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتلاقي مي تسقيه؟",
+      "Do you find water for it?"
+     ],
+     "reply": [
+      [
+       "بالمي اللي بنغسل فيها الصحون. بيعيش.",
+       "With the washing-up water. It survives."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتعطيني ورقة؟",
+      "Can I have a leaf?"
+     ],
+     "reply": [
+      [
+       "هاي تنتين. بالشاي بيصير الطعم زي زمان.",
+       "Take two. In tea it tastes like before."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "lina": {
+  "peace": [
+   {
+    "say": [
+     "مين كان معه حق؟",
+     "Who was right?"
+    ],
+    "reply": [
+     [
+      "بنتفق بالصفحة الأخيرة. الحكم إلك بعد ما تقرا.",
+      "We agree by the last page. Read it and decide."
+     ]
+    ]
+   },
+   {
+    "say": [
+     "شو الكتاب؟",
+     "What's the book?"
+    ],
+    "reply": [
+     [
+      "ديوان محمود درويش. الهوامش أطول من القصايد.",
+      "Mahmoud Darwish poems. The margins are longer than the poems."
+     ]
+    ]
+   }
+  ],
+  "war": {
+   "open": [
+    "أنقذت كتاب واحد من البيت. نفس الكتاب اللي فيه هوامشنا.",
+    "I saved one book from the house. The one with our notes in it."
+   ],
+   "choices": [
+    {
+     "say": [
+      "أختك وين؟",
+      "Where's your sister?"
+     ],
+     "reply": [
+      [
+       "برفح. بنكتب لبعض بالواتساب بالهوامش زي زمان.",
+       "In Rafah. We write margin notes to each other on WhatsApp like before."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتقريه؟",
+      "Do you read it?"
+     ],
+     "reply": [
+      [
+       "كل ليلة صفحة. بخاف يخلص.",
+       "A page a night. I'm afraid of it ending."
+      ]
+     ]
+    },
+    {
+     "say": [
+      "بتعيريني إياه؟",
+      "Would you lend it to me?"
+     ],
+     "reply": [
+      [
+       "بشرط يرجعلي، ومعه هامش جديد منك.",
+       "Only if you bring it back. And add a note of your own."
+      ]
+     ]
+    }
+   ]
+  }
+ }
+}

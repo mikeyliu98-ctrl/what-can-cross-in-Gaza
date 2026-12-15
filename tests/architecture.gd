@@ -59,6 +59,8 @@ func try_room(key):
 	Input.parse_input_event(input)
 	Input.flush_buffered_events()
 	check(start.distance_to(visit.eye)>.12,key+" indoor forward movement")
+	if key in ["home","shop","hall"]:
+		await talk_inside(visit,key)
 	press(KEY_F)
 	press(KEY_L)
 	check(not city.mounted and visit.day==city.daylight,key+" no outdoor actions indoors")
@@ -68,6 +70,32 @@ func try_room(key):
 	check(city.mode=="" and city.room==null and city.world.visible and city.camera.environment==null,key+" returns to street")
 	check(city.player.position.is_equal_approx(outside) and is_equal_approx(city.heading,direction),key+" return position and direction")
 	await physics_frame
+
+func talk_inside(visit,key):
+	var people=visit.occupants.filter(func(o):return o.role!="")
+	check(not people.is_empty(),key+" has people to talk to")
+	if people.is_empty(): return
+	var body=people[0].body
+	await physics_frame
+	var front=body.position+body.basis.z*-1.3
+	visit.eye=Vector3(front.x,1.58,front.z)
+	var to=body.position-visit.eye
+	visit.yaw=atan2(-to.x,-to.z)
+	visit.pitch=-.2
+	visit.walk(city,0.)
+	check(visit.near==visit.occupants.find(people[0]),key+" resident noticed when facing them")
+	press(KEY_E)
+	check(visit.speaking>=0 and visit.lines[0][0]==0,key+" resident opens a conversation")
+	check(body.attention!=null,key+" resident looks at the visitor")
+	press(KEY_E)
+	check(visit.choosing and visit.replies().size()==4,key+" three questions and goodbye")
+	press(KEY_2)
+	check(visit.lines[0][0]==1 and visit.lines[1][0]==0 and visit.options.size()==2,key+" chosen question answered and used up")
+	for i in 4: press(KEY_E)
+	check(visit.choosing and visit.replies().size()==3,key+" remaining questions offered")
+	press(KEY_3)
+	for i in 2: press(KEY_E)
+	check(visit.speaking==-1 and city.mode=="inside",key+" goodbye ends the conversation")
 
 func run():
 	city=load("res://city.tscn").instantiate()
@@ -164,11 +192,22 @@ func run():
 				city.player.position=p
 				city.nearby_door()
 				if city.doorway==door: found[key]=p
-	for key in ["lobby","shop"]:
+	for key in ["home","shop"]:
 		check(key in found,key+" found in streamed streets")
 		if key in found:
 			city.player.position=found[key]
 			await try_room(key)
+	# Wartime rooms keep people, with their own lines.
+	var Interior=preload("res://interior.gd")
+	for key in ["home","shop","hall"]:
+		var peace=Interior.new()
+		peace.build(key,"",7,0,city.world.sky_environment,0)
+		var war=Interior.new()
+		war.build(key,"",7,0,city.world.sky_environment,2)
+		var talkers=war.occupants.filter(func(o):return o.role!="")
+		check(not talkers.is_empty() and war.talk_data(talkers[0].role).open!=peace.talk_data(peace.occupants[0].role).open,key+" wartime residents with their own lines")
+		peace.free()
+		war.free()
 	city.select_site(0)
 	city.travel()
 	await settle()
@@ -178,8 +217,14 @@ func run():
 	var saved=city.pin
 	city.world.toggle_layer()
 	await settle()
-	check(city.world.wartime and city.doorway.is_empty(),"No historical visits in wartime")
-	check(city.live.values().all(func(tile):return tile.doors.is_empty() and tile.replaced.is_empty()),"Wartime keeps original footprint indices")
+	check(city.world.wartime and (city.doorway.is_empty() or city.DOOR_LABEL.has(city.doorway[2])),"No historical visits in wartime")
+	# Standing homes, shops and mosques keep a door; landmark visits close.
+	check(city.live.values().all(func(tile):return tile.doors.values().all(func(group):return group.all(func(d):return d[2] in ["home","shop","hall"] and d[4]>=1))),"Only standing homes, shops and mosques open in wartime")
+	var ruins=[]
+	for tile in city.live.values():
+		for model in tile.get_children():
+			if model.get("ruined")!=null: ruins.append(model)
+	check(not ruins.is_empty() and ruins.all(func(model):return model.ruined),"Wartime shows landmarks as ruins")
 	city.player.position=Vector3(city.sites[0].x,.04,city.sites[0].z)
 	city.world.toggle_layer()
 	await settle()

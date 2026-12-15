@@ -1,0 +1,493 @@
+{
+ "say_bye": [
+  "مع السلامة.",
+  "Goodbye."
+ ],
+ "roles": {
+  "mother": {
+   "name": [
+    "أم خليل",
+    "Umm Khalil"
+   ],
+   "peace": {
+    "doing": "at the stove",
+    "open": [
+     "أهلا وسهلا، تفضلوا! المقلوبة على النار، ما حدا بيطلع قبل ما ياكل.",
+     "Welcome, come in! The maqluba is on the stove, nobody leaves before eating."
+    ],
+    "choices": [
+     {
+      "say": [
+       "شو بتطبخي اليوم؟",
+       "What are you cooking today?"
+      ],
+      "reply": [
+       [
+        "مقلوبة بالدجاج والباذنجان، زي ما بتحبها حماتي. يوم الجمعة لازم العيلة كلها تكون هون.",
+        "Maqluba with chicken and aubergine, the way my mother-in-law likes it. On Fridays the whole family has to be here."
+       ],
+       [
+        "لما نقلبها على الصينية، الولاد بيصقفوا كل مرة كأنها أول مرة.",
+        "When we flip it onto the tray, the kids clap every time as if it were the first."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "الكهربا موجودة اليوم؟",
+       "Is there electricity today?"
+      ],
+      "reply": [
+       [
+        "ثمان ساعات إذا الله سهّل. بنشغّل الغسالة والبراد على جدول الكهربا.",
+        "Eight hours, God willing. We run the washing machine and the fridge around the power schedule."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "وين الولاد؟",
+       "Where are the children?"
+      ],
+      "reply": [
+       [
+        "خليل بالجامعة، وبنتي جوا بتدرس للتوجيهي. الصغار بيروحوا عالبحر مع أبوهم العصر.",
+        "Khalil is at university, and my daughter is inside studying for her final exams. The little ones go to the beach with their father in the afternoon."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "مع السلامة، وسلّموا على أهلكم.",
+     "Go safely, and give our regards to your family."
+    ]
+   },
+   "war": {
+    "doing": "on a mattress",
+    "open": [
+     "تفضلوا، بس انتبهوا من الزجاج. صرنا أربع عائلات بهالشقة.",
+     "Come in, but mind the glass. There are four families in this flat now."
+    ],
+    "choices": [
+     {
+      "say": [
+       "كيف بتدبّروا الأكل؟",
+       "How do you manage food?"
+      ],
+      "reply": [
+       [
+        "إذا وصل طحين بنخبز على النار برّا. الحطب صار أغلى من الأكل.",
+        "If flour arrives we bake on a fire outside. Firewood costs more than food now."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "مين العائلات اللي عندكم؟",
+       "Who is staying with you?"
+      ],
+      "reply": [
+       [
+        "أختي وولادها من الشجاعية، وجيراننا اللي بيتهم راح. بنتقاسم الفرشات بالدور.",
+        "My sister and her children from Shuja'iyya, and neighbours whose house is gone. We take turns on the mattresses."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "شو أكثر إشي بتحتاجوه؟",
+       "What do you need most?"
+      ],
+      "reply": [
+       [
+        "مي نظيفة، ونايلون للشبابيك. البرد بيدخل بالليل.",
+        "Clean water, and nylon for the windows. The cold comes in at night."
+       ],
+       [
+        "والولاد بدهم يرجعوا عالمدرسة. المدرسة صارت مركز إيواء.",
+        "And the children want to go back to school. The school is a shelter now."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "الله يحميكم.",
+     "God protect you."
+    ]
+   }
+  },
+  "father": {
+   "name": [
+    "أبو خليل",
+    "Abu Khalil"
+   ],
+   "peace": {
+    "doing": "with the newspaper",
+    "open": [
+     "أهلين! اقعدوا، الشاي جاهز. أم خليل بتحكم المطبخ، وأنا بحكم الجريدة.",
+     "Hello! Sit down, the tea is ready. Umm Khalil runs the kitchen, and I run the newspaper."
+    ],
+    "choices": [
+     {
+      "say": [
+       "شو في أخبار؟",
+       "What's in the news?"
+      ],
+      "reply": [
+       [
+        "المعبر، الكهربا، سعر الإسمنت... نفس الأخبار من سنين. بقرا صفحة الرياضة أول.",
+        "The crossing, the electricity, the price of cement... the same news for years. I read the sports page first."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "بتشتغل اليوم؟",
+       "Are you working today?"
+      ],
+      "reply": [
+       [
+        "عندي ورشة نجارة بالشجاعية. الخشب بيوصل قليل، بس الشغل ماشي، الحمد لله.",
+        "I have a carpentry workshop in Shuja'iyya. Wood comes in short supply, but the work goes on, thank God."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "من وين أصل العيلة؟",
+       "Where is the family from originally?"
+      ],
+      "reply": [
+       [
+        "أبوي من يافا. كان يحكيلنا عن البيارات هناك، وما رجع شافها من الثمانية وأربعين.",
+        "My father was from Jaffa. He told us about the orange groves there, and he never saw them again after 1948."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "مع السلامة، البيت بيتكم.",
+     "Go safely, this house is yours."
+    ]
+   },
+   "war": {
+    "doing": "carrying water",
+    "open": [
+     "لحظة، خليني أنزّل الجالون. طابور المي اليوم كان ساعتين.",
+     "One moment, let me put the jerrycan down. The water queue today took two hours."
+    ],
+    "choices": [
+     {
+      "say": [
+       "من وين بتجيبوا المي؟",
+       "Where do you get water?"
+      ],
+      "reply": [
+       [
+        "في شاحنة بتيجي عالمفترق، مش كل يوم. المي المالحة للغسيل، والحلوة للشرب بس.",
+        "A truck comes to the junction, not every day. The salty water is for washing, the fresh water only for drinking."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "شو صار بالورشة؟",
+       "What happened to the workshop?"
+      ],
+      "reply": [
+       [
+        "راحت. اللي ضل من الخشب حرقناه للطبيخ.",
+        "It's gone. What wood was left we burned for cooking."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "كيف الولاد؟",
+       "How are the children?"
+      ],
+      "reply": [
+       [
+        "الصغير بيصحى بالليل على صوت الطيارات. بقولّه إنه رعد، وهو بيعرف إنه مش رعد.",
+        "The little one wakes at night at the sound of the planes. I tell him it's thunder, and he knows it isn't."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "الله معكم.",
+     "God be with you."
+    ]
+   }
+  },
+  "grocer": {
+   "name": [
+    "أبو سمير",
+    "Abu Samir"
+   ],
+   "peace": {
+    "doing": "behind the counter",
+    "open": [
+     "أهلين! شو بدكم؟ عنا كل إشي، واللي مش موجود بنجيبه بكرة.",
+     "Hello! What do you need? We have everything, and what we don't have, we'll bring tomorrow."
+    ],
+    "choices": [
+     {
+      "say": [
+       "كيف الشغل؟",
+       "How's business?"
+      ],
+      "reply": [
+       [
+        "الناس بتوخذ عالدفتر لآخر الشهر. نص الحارة مكتوبة بهالدفتر.",
+        "People buy on credit until the end of the month. Half the neighbourhood is written in this notebook."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "من وين بتيجي البضاعة؟",
+       "Where do the goods come from?"
+      ],
+      "reply": [
+       [
+        "أغلبها من معبر كرم أبو سالم. إذا سكّروه يومين، بتفضى الرفوف.",
+        "Most of it through the Kerem Shalom crossing. If they close it for two days, the shelves empty."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "بدي شاي وسكر.",
+       "Tea and sugar, please."
+      ],
+      "reply": [
+       [
+        "تفضّلوا... والنعنع هدية من عندي، من أرض أخوي ببيت لاهيا.",
+        "Here you are. And the mint is on me, from my brother's land in Beit Lahia."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "مع السلامة، نوّرتوا.",
+     "Go safely, it was good to see you."
+    ]
+   },
+   "war": {
+    "doing": "sweeping glass",
+    "open": [
+     "الدكان مفتوح، بس شوفوا الرفوف. بكنس الزجاج كل يوم، وبيرجع ينكسر.",
+     "The shop is open, but look at the shelves. I sweep up the glass every day, and it breaks again."
+    ],
+    "choices": [
+     {
+      "say": [
+       "شو ضل عندك؟",
+       "What do you have left?"
+      ],
+      "reply": [
+       [
+        "شوية معلبات وصابون وولّاعات. كيلو السكر صار بسعر الشوال قبل.",
+        "A few tins, soap and lighters. A kilo of sugar costs what a whole sack used to."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "ليش لساتك فاتح؟",
+       "Why are you still open?"
+      ],
+      "reply": [
+       [
+        "الناس بتيجي تشحن تلفوناتها من اللوح الشمسي عالسطح. الدكان صار مكان نلتقي فيه.",
+        "People come to charge their phones from the solar panel on the roof. The shop has become a place to meet."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "وين الدفتر؟",
+       "Where is your credit notebook?"
+      ],
+      "reply": [
+       [
+        "لساته معي. نص الأسامي فيه... الله يرحمهم. ما بقدر أشطبهم.",
+        "I still have it. Half the names in it... God have mercy on them. I can't cross them out."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "الله يحميكم.",
+     "God protect you."
+    ]
+   }
+  },
+  "customer": {
+   "name": [
+    "روان",
+    "Rawan"
+   ],
+   "peace": {
+    "doing": "shopping",
+    "open": [
+     "مرحبا! بدوّر على شوكولاتة لأخوي، نجح بالتوجيهي.",
+     "Hi! I'm looking for chocolate for my brother. He passed his final exams."
+    ],
+    "choices": [
+     {
+      "say": [
+       "مبروك! قديش جاب؟",
+       "Congratulations! What was his score?"
+      ],
+      "reply": [
+       [
+        "تسعة وتسعين! بده يدرس طب بالأزهر. إمي وزّعت حلو على العمارة كلها.",
+        "Ninety-nine! He wants to study medicine at Al-Azhar. My mother handed out sweets to the whole building."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "إنتِ بتدرسي؟",
+       "Are you studying?"
+      ],
+      "reply": [
+       [
+        "هندسة معمارية بالجامعة الإسلامية، سنة تالتة. بحب أرسم بيوت البلدة القديمة.",
+        "Architecture at the Islamic University, third year. I love drawing the houses of the Old City."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "وين بتسهروا الليلة؟",
+       "Where are you going this evening?"
+      ],
+      "reply": [
+       [
+        "عالكورنيش أكيد. ذرة مشوية والبحر، ما في أحلى.",
+        "The corniche, of course. Grilled corn and the sea, nothing better."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "يلا باي!",
+     "Bye then!"
+    ]
+   }
+  },
+  "elder": {
+   "name": [
+    "أبو إبراهيم",
+    "Abu Ibrahim"
+   ],
+   "peace": {
+    "doing": "reading",
+    "open": [
+     "السلام عليكم. تفضلوا، المسجد مفتوح بين الصلوات للقراية والراحة.",
+     "Peace be upon you. Come in, the mosque is open between prayers for reading and rest."
+    ],
+    "choices": [
+     {
+      "say": [
+       "بتيجي كل يوم؟",
+       "Do you come every day?"
+      ],
+      "reply": [
+       [
+        "من خمسين سنة. هون تعلمت أقرأ، وهون علّمت ولادي.",
+        "For fifty years. I learned to read here, and here I taught my children."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "مين بيهتم بالمسجد؟",
+       "Who looks after the mosque?"
+      ],
+      "reply": [
+       [
+        "أهل الحارة. كل عيلة بتتبرع بإشي: السجاد من عيلة، والمراوح من عيلة.",
+        "The neighbourhood. Every family gives something: the carpet from one family, the fans from another."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "شو بتقرأ؟",
+       "What are you reading?"
+      ],
+      "reply": [
+       [
+        "سورة يوسف. بحبها لأنها بتخلص بلمّة العيلة.",
+        "Surat Yusuf. I love it because it ends with the family together again."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "في أمان الله.",
+     "Go in God's safekeeping."
+    ]
+   }
+  },
+  "shelter": {
+   "name": [
+    "أم يزن",
+    "Umm Yazan"
+   ],
+   "war": {
+    "doing": "sheltering here",
+    "open": [
+     "إحنا هون من شهرين. المسجد صار بيتنا، الله يجزي أهله الخير.",
+     "We have been here two months. The mosque has become our home, God reward the people who run it."
+    ],
+    "choices": [
+     {
+      "say": [
+       "من وين جيتوا؟",
+       "Where did you come from?"
+      ],
+      "reply": [
+       [
+        "من بيت حانون. نزحنا خمس مرات، وكل مرة بنحمل أقل.",
+        "From Beit Hanoun. We have been displaced five times, and each time we carry less."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "كيف بتناموا هون؟",
+       "How do you sleep here?"
+      ],
+      "reply": [
+       [
+        "الرجال بطرف، والنسوان والولاد بطرف. بالليل البرد بيطلع من البلاط.",
+        "The men on one side, the women and children on the other. At night the cold rises from the tiles."
+       ]
+      ]
+     },
+     {
+      "say": [
+       "في أكل؟",
+       "Is there food?"
+      ],
+      "reply": [
+       [
+        "التكية بتطبخ عدس أو رز إذا وصل. الولاد بيوقفوا بالطابور مع القدور.",
+        "The community kitchen cooks lentils or rice when it arrives. The children queue with the pots."
+       ]
+      ]
+     }
+    ],
+    "bye": [
+     "الله يحميكم.",
+     "God protect you."
+    ]
+   }
+  }
+ }
+}

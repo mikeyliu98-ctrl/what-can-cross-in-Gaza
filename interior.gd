@@ -5,8 +5,24 @@ extends "res://architecture.gd"
 const ROOMS={
 	"omari":[19.,32.,10.5],"church":[8.9,22.9,9.3],"palace":[12.,14.,6.5],
 	"bath":[12.,14.,8.5],"market":[7.4,36.,6.3],"hashim":[26.,26.,6.],
-	"lobby":[7.,8.,3.75],"shop":[8.,9.,3.75],"hall":[9.,12.,5.6]
+	"lobby":[7.,8.,3.75],"shop":[8.,9.,3.75],"hall":[9.,12.,5.6],
+	"home":[10.,12.,2.95]
 }
+# UNOSAT damage level of the building in wartime (0 before the war).
+var damage=0
+var hole=null
+# People living or working in the room. Each can be spoken to (E), with
+# replies chosen by number; the lines change in wartime (data/rooms.json).
+static var lines_data={}
+var occupants=[]
+var near=-1
+var speaking=-1
+var lines=[]
+var line=0
+var options=[]
+var choosing=false
+var ending=false
+var reading=0.
 const TEAL=Color("246059")
 const AZURE=Color("214163")
 const RED=Color("88392d")
@@ -28,8 +44,9 @@ const WATERLINE=.505
 var day
 var rng=RandomNumberGenerator.new()
 
-func build(key,label,seed_value,lighting,sky):
+func build(key,label,seed_value,lighting,sky,war_level=0):
 	kind=key
+	damage=war_level
 	title=label
 	rng.seed=seed_value
 	day=lighting
@@ -38,7 +55,7 @@ func build(key,label,seed_value,lighting,sky):
 	depth=size[1]
 	height=size[2]
 	var court=kind=="hashim"
-	var modern=kind in ["shop","lobby","hall"]
+	var modern=kind in ["shop","lobby","hall","home"]
 	eye=Vector3(1.84 if court else 0.,1.58,depth*.5-1.42)
 	env=sky.duplicate()
 	env.fog_density=.006 if kind=="bath" else .00145
@@ -47,12 +64,39 @@ func build(key,label,seed_value,lighting,sky):
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_energy=[.52,.62,.48,.32][day] if court else [.41,.44,.38,.28][day]
 	env.ambient_light_color=Color("f5e4ce") if not court else sky.ambient_light_color
+	if damage>0 and day==3 and not court:
+		# No grid power after dark: a battery lamp is most of the light.
+		env.ambient_light_energy=.07
+		env.ambient_light_color=Color("b9c3d6")
 	env.adjustment_contrast=1.04
+	# The street's bounced light, sunlit dust and screen-space passes are
+	# tuned for open air: in a closed room they turn it black under Forward+.
+	# The room keeps its own reflection probe.
+	env.sdfgi_enabled=false
+	env.volumetric_fog_enabled=false
+	env.ssr_enabled=false
+	env.ssao_enabled=false
 	begin()
 	var wall=Color("ede0c6") if modern or key=="omari" else STONE
+	if key=="home": wall=PLASTER
 	var stone=0 if modern or key=="omari" else BLOCK
 	box(-Y*.145,width+.55,.29,depth+.55,Color("d4c2aa"),TILE)
-	if not court:
+	if damage>=2 and kind in ["home","shop","hall"]:
+		# A strike nearby brought part of the slab down.
+		hole=Vector3(rng.randf_range(-width,width)*.2,0,rng.randf_range(-depth*.3,-.5))
+		var hw=1.8
+		var hd=1.6
+		var w0=width+.6
+		var d0=depth+.6
+		var left=hole.x-hw*.5+w0*.5
+		var right=w0*.5-(hole.x+hw*.5)
+		box(Vector3(-w0*.5+left*.5,height+.16,0),left,.3,d0,wall,stone)
+		box(Vector3(w0*.5-right*.5,height+.16,0),right,.3,d0,wall,stone)
+		var front=d0*.5-(hole.z+hd*.5)
+		var back=hole.z-hd*.5+d0*.5
+		box(Vector3(hole.x,height+.16,d0*.5-front*.5),hw,.3,front,wall,stone)
+		box(Vector3(hole.x,height+.16,-d0*.5+back*.5),hw,.3,back,wall,stone)
+	elif not court:
 		box(Y*(height+.16),width+.6,.3,depth+.6,wall,stone)
 	for i in [-1,1]:
 		var longwall=X*i*(width*.5+.15)
@@ -67,7 +111,12 @@ func build(key,label,seed_value,lighting,sky):
 			for j in n:
 				var p=longwall-X*i*.15+Z*depth*((j+.5)/n-.5)
 				window(p+Y*minf(height*.53,4.4),1.18,1.54,Z*i,not modern,true)
-	portal(Z*depth*.5,1.04,2.1,false,-X)
+	if key=="home":
+		# Sheet-steel street door of the stairwell, painted and worn.
+		box(Z*(depth*.5+.02)+Y*1.05,1.1,2.1,.06,[TEAL,AZURE,Color("6b6f6c")][rng.randi()%3],BRASS)
+		box(Z*(depth*.5-.02)+Y*2.4,1.5,.5,.04,IRON,BRASS)
+	else:
+		portal(Z*depth*.5,1.04,2.1,false,-X)
 	match key:
 		"omari","hall": prayer_hall()
 		"church": church()
@@ -77,9 +126,20 @@ func build(key,label,seed_value,lighting,sky):
 		"hashim": courtyard()
 		"shop": shop()
 		"lobby": lobby()
+		"home": home()
+	cast(key)
+	if damage>0:
+		match key:
+			"home": war_home(damage)
+			"shop": war_shop(damage)
+			"hall":
+				war_room(damage)
+				sheltering(damage)
+			_: war_room(damage)
 	var architecture=bake()
 	architecture.material_override=finish.duplicate()
 	architecture.material_override.set_shader_parameter("room_size",Vector3(width,height,depth))
+	if damage>0: architecture.material_override.set_shader_parameter("scorched",true)
 	light_room(modern,court)
 	if key=="bath": build_reflection(architecture)
 	contact_shadows()
@@ -96,6 +156,15 @@ func light_room(modern,court):
 		add_child(sun)
 		return
 	var count=3 if depth>20 else 2
+	if damage>0:
+		# No grid power: a battery lamp after dark, daylight from the windows.
+		var lamp_light=OmniLight3D.new()
+		lamp_light.position=Vector3(-3.2,.5,.8)
+		lamp_light.omni_range=5.5
+		lamp_light.light_energy=.9 if day==3 else .25
+		lamp_light.light_color=Color("f4f0e6")
+		add_child(lamp_light)
+		count=0
 	for j in count:
 		var p=Vector3(0,minf(height*.57,4.15),depth*((j+.5)/count-.5))
 		if modern: p.y=height-.76
@@ -111,9 +180,10 @@ func light_room(modern,court):
 		add_child(point)
 	# Cool daylight crossing the warm light of the suspended lamps.
 	if day==3: return
-	for j in count:
+	var windows=3 if depth>20 else 2
+	for j in windows:
 		var spot=SpotLight3D.new()
-		var z=depth*((j+.5)/count-.5)
+		var z=depth*((j+.5)/windows-.5)
 		var above=kind in ["bath","market"]
 		spot.position=Vector3(.32 if above else -width*.46,height*.76 if above else height*.62,z)
 		spot.rotation_degrees=Vector3(-78 if above else -34,-78,0)
@@ -153,6 +223,7 @@ func walk(city,dt):
 			city.foot.play()
 	city.camera.position=position+eye
 	city.camera.basis=Basis(Y,yaw)*Basis(X,pitch)
+	tend(city.camera.global_position,-city.camera.global_basis.z,dt)
 	if mirror_camera:
 		var reflect_y=Basis(X,-Y,Z)
 		var orientation=reflect_y*city.camera.basis*reflect_y
@@ -463,6 +534,8 @@ func shop():
 				var shelf=stand-X*i*.48+Y*(.42+.56*k)
 				box(shelf,.76,.092,1.46,TRIM)
 				for m in 6:
+					# Wartime shelves stand nearly empty.
+					if damage>0 and rng.randf()<.82: continue
 					var item=shelf+Z*(m-2.5)*.216+Y*.054
 					var color=produce[rng.randi()%4].lightened(rng.randf_range(0,.35))
 					if store_type in [0,2,3] and k<3:
@@ -564,3 +637,403 @@ func build_reflection(architecture):
 	pool.material_override.shader=preload("res://basin.gdshader")
 	pool.material_override.set_shader_parameter("reflection",reflected_view.get_texture())
 	add_child(pool)
+
+# ---------------------------------------------------------------------------
+# A ground-floor flat behind a residential entrance, laid out like the
+# concrete-frame family homes of Gaza City: the shared stairwell (dar al-darj)
+# with the meter box, then the salon with floor cushions and a sofa set,
+# a galley kitchen run on bottled gas, a bedroom and a small bathroom.
+# In wartime the same flat carries its UNOSAT damage level: no grid power,
+# blown-in glass under nylon sheeting, soot, cracked plaster, and at level 2
+# a fallen ceiling. Families displaced from destroyed buildings shelter in
+# standing ones, so the rooms fill with mattresses, blankets and water.
+const PLASTER=Color("e9dfcb")
+const CUSHION=[Color("7b2f3a"),Color("2f4e6b"),Color("5c6b3a"),Color("8a5a2b")]
+
+func partition(x0,z0,x1,z1,tint=PLASTER):
+	# A block partition between two points, with its footprint blocked.
+	var c=Vector3((x0+x1)*.5,height*.5,(z0+z1)*.5)
+	var w=maxf(absf(x1-x0),.14)
+	var d=maxf(absf(z1-z0),.14)
+	box(c,w,height,d,tint)
+	box(Vector3(c.x,.06,c.z),w+.02,.12,d+.02,SHALE,TILE)
+	obstacle(c,w,d)
+
+func scan_prop(name,p,angle=0.,tilt=Vector3.ZERO,size=1.):
+	# The street's photo-scanned props, reused indoors.
+	for part in preload("res://block.gd").scan_mesh(name):
+		var view=MeshInstance3D.new()
+		view.mesh=part[0]
+		var b=Basis(Y,angle)
+		if tilt!=Vector3.ZERO: b=b*Basis.from_euler(tilt)
+		view.transform=Transform3D(b.scaled(Vector3.ONE*size),p)*part[1]
+		add_child(view)
+
+func sitter(p,facing,sitting=true):
+	# A family member, baked from the street walker (no dialogue).
+	var block=preload("res://block.gd")
+	if block.extras_meshes.is_empty(): block.bake_extras()
+	var pick=absi(hash(p))
+	var person=MeshInstance3D.new()
+	person.mesh=block.extras_meshes[5+pick%3] if sitting else block.extras_meshes[pick%5]
+	person.material_override=block.extras_material
+	person.position=p
+	person.rotation.y=atan2(facing.x,facing.z)+PI
+	add_child(person)
+	obstacle(p,.6,.6)
+
+func home():
+	var tone=CUSHION[rng.randi()%4]
+	# Stairwell: terrazzo steps up to the upper flats, iron rail, meter box.
+	for k in 9:
+		var z=5.75-k*.27
+		box(Vector3(-4.15,(k+1)*.09,z),1.55,(k+1)*.18,.29,Color("bfb39d"))
+		box(Vector3(-4.15,(k+1)*.18+.01,z+.02),1.6,.025,.32,Color("cfc6b4"),MARBLE)
+	beam(Vector3(-3.32,1.05,5.9),Vector3(-3.32,2.55,3.55),.04,IRON,BRASS)
+	for k in 6: beam(Vector3(-3.32,.2+k*.27,5.75-k*.4),Vector3(-3.32,1.1+k*.27,5.75-k*.4),.018,IRON,BRASS)
+	obstacle(Vector3(-4.15,0,4.65),1.7,2.6)
+	box(Vector3(4.9,1.6,5.2),.12,.5,.7,Color("8d9290"))
+	box(Vector3(4.83,1.6,5.2),.02,.36,.5,Color("cfd5d2"))
+	for k in 3: beam(Vector3(4.92,2.9,4.9+k*.12),Vector3(4.92,.1,4.9+k*.12),.02,Color("5a5f5d"))
+	# Shoes left outside the flat door.
+	for k in 5:
+		box(Vector3(.9+k*.28,.04,3.7),.11,.08,.27,[DARK,Color("6b4a33"),Color("b8b2a6"),Color("8a2f2a")][k%4])
+	partition(-5.,3.4,-.6,3.4)
+	partition(.6,3.4,5.,3.4)
+	box(Vector3(0,2.45,3.4),1.2,.9,.14,PLASTER)
+	# Flat door, opened inward against the partition.
+	box(Vector3(-.58,1.02,2.95),.06,2.04,.92,Color("6e4a30"),TIMBER)
+	box(Vector3(-.52,1.,2.6),.04,.05,.12,GOLD,BRASS)
+	# Salon.
+	box(Vector3(0,.012,.95),4.4,.02,3.2,Color("8c2f2b"),CARPET)
+	box(Vector3(0,.016,.95),3.7,.02,2.5,Color("c79a52"),CARPET)
+	for k in 3:
+		var z=-.7+k*1.25
+		box(Vector3(-4.55,.1,z),.78,.2,1.2,tone,CARPET)
+		box(Vector3(-4.85,.42,z),.2,.5,1.18,tone.lightened(.1),CARPET)
+	box(Vector3(-4.6,.25,2.6),.7,.04,.7,Color("e0d6c0"),CARPET)
+	obstacle(Vector3(-4.6,0,.55),.9,4.)
+	# Sofa set on the opposite wall.
+	box(Vector3(4.45,.22,.6),.85,.44,2.4,WOOD,TIMBER)
+	box(Vector3(4.42,.5,.6),.78,.14,2.3,tone.lightened(.25),CARPET)
+	box(Vector3(4.83,.8,.6),.16,.6,2.3,tone.lightened(.2),CARPET)
+	for s in [-1,1]: box(Vector3(4.45,.62,.6+s*1.18),.85,.26,.12,WOOD,TIMBER)
+	obstacle(Vector3(4.45,0,.6),.9,2.5)
+	# Low table with a tea tray.
+	box(Vector3(0,.2,.9),1.1,.04,.65,WOOD,TIMBER)
+	for s in [Vector3(-.5,0,-.28),Vector3(.5,0,-.28),Vector3(-.5,0,.28),Vector3(.5,0,.28)]:
+		box(Vector3(0,.1,.9)+s,.05,.2,.05,WOOD,TIMBER)
+	drum(Vector3(0,.22,.9),.24,.015,Color("c0c3c2"),BRASS,16)
+	for k in 5:
+		drum(Vector3(-.15+k*.075,.235,.9+.06*sin(k)),.022,.07,Color("e8d9b6"),PANE,8)
+	drum(Vector3(.14,.235,.78),.06,.14,Color("b9bcbc"),BRASS,10,.04)
+	obstacle(Vector3(0,0,.9),1.1,.65)
+	# Television, family photographs, a clock and a framed verse.
+	box(Vector3(2.9,.28,3.12),1.5,.56,.42,WOOD,TIMBER)
+	box(Vector3(2.9,.92,3.2),1.15,.68,.06,DARK,PANE)
+	obstacle(Vector3(2.9,0,3.12),1.5,.42)
+	for k in 3:
+		box(Vector3(-4.93,1.65+.18*(k%2),-.5+k*.9),.03,.36,.28,Color("d9c9a3"),BRASS)
+	drum(Vector3(4.92,2.25,-.6),.18,.03,IVORY,0,16)
+	plaque("بسم الله الرحمن الرحيم",Vector3(0,2.15,-1.43),2.2)
+	# Ceiling fan.
+	drum(Vector3(0,height-.25,.9),.12,.18,IVORY,0,10)
+	for k in 3:
+		var a=Vector3(cos(k*TAU/3),0,sin(k*TAU/3))
+		solid(Vector3(0,height-.3,.9)+a*.45,a*.4,Y*.012,a.cross(Y)*.07,IVORY)
+	# Back rooms behind a partition with two doorways.
+	partition(-5.,-1.5,-2.7,-1.5)
+	partition(-1.5,-1.5,1.5,-1.5)
+	partition(2.7,-1.5,5.,-1.5)
+	partition(0.,-6.,0.,-1.5)
+	for x in [-2.1,2.1]: box(Vector3(x,2.45,-1.5),1.2,.9,.14,PLASTER)
+	# Kitchen: tiled splashback, sink, two-ring burner on bottled gas.
+	box(Vector3(-2.5,.45,-5.6),4.6,.9,.6,Color("b8b0a0"),TILE)
+	box(Vector3(-2.5,.92,-5.6),4.7,.05,.66,Color("d7d1c4"),MARBLE)
+	box(Vector3(-2.5,1.35,-5.93),4.6,.8,.02,Color("e7eef0"),TILE)
+	box(Vector3(-1.4,.9,-5.6),.6,.06,.4,Color("9aa3a5"),BRASS)
+	beam(Vector3(-1.4,.95,-5.85),Vector3(-1.4,1.25,-5.75),.03,Color("c7cbcc"),BRASS)
+	box(Vector3(-3.4,.99,-5.6),.7,.1,.42,Color("3b3d3c"),BRASS)
+	for s in [-1,1]: drum(Vector3(-3.4+s*.17,1.05,-5.6),.08,.02,DARK,BRASS,10)
+	drum(Vector3(-2.6,1.05,-5.55),.14,.2,Color("9fa5a6"),BRASS,12)
+	obstacle(Vector3(-2.5,0,-5.6),4.6,.6)
+	scan_prop("propane_tank",Vector3(-3.4,0,-5.0),.3)
+	box(Vector3(-4.55,.85,-3.2),.68,1.7,.66,Color("eceae4"),BRASS)
+	obstacle(Vector3(-4.55,0,-3.2),.68,.66)
+	for k in 6:
+		drum(Vector3(-4.9,1.85,-5.2+k*.25),.06,.18,[Color("c68a40"),Color("b55835"),Color("677344")][k%3],PANE,8)
+	box(Vector3(-4.88,1.78,-4.6),.22,.03,1.6,WOOD,TIMBER)
+	box(Vector3(-1.5,.38,-3.2),.9,.04,.7,Color("e6e2d8"))
+	obstacle(Vector3(-1.5,0,-3.2),.9,.7)
+	scan_prop("plastic_monobloc_chair_01",Vector3(-1.5,0,-2.55),PI)
+	scan_prop("plastic_jerrycan",Vector3(-.4,0,-5.5),.2)
+	# Bedroom.
+	box(Vector3(2.6,.22,-4.6),1.7,.44,2.0,WOOD,TIMBER)
+	box(Vector3(2.6,.5,-4.55),1.6,.14,1.9,Color("ece4d2"),CARPET)
+	box(Vector3(2.6,.58,-4.2),1.62,.04,1.2,tone,CARPET)
+	box(Vector3(2.6,.75,-5.65),1.8,1.,.1,WOOD,TIMBER)
+	obstacle(Vector3(2.6,0,-4.6),1.7,2.)
+	box(Vector3(.45,1.05,-3.2),.6,2.1,1.7,WOOD.lightened(.08),TIMBER)
+	obstacle(Vector3(.45,0,-3.2),.6,1.7)
+	box(Vector3(4.5,.08,-2.6),.8,.16,1.8,Color("d8cdb0"),CARPET)
+	# Bathroom in the corner of the bedroom.
+	partition(3.75,-6.,3.75,-4.6,Color("dfe7e8"))
+	box(Vector3(4.4,.2,-5.5),.45,.4,.55,IVORY,MARBLE)
+	drum(Vector3(4.6,.0,-4.9),.17,.32,Color("3e74a0"),0,12)
+
+func ceiling_open(p,w,d):
+	# Light through a hole in the slab: rubble beneath and a shaft of day.
+	var spot=SpotLight3D.new()
+	spot.position=p+Y*(height+1.5)
+	spot.rotation_degrees=Vector3(-90,0,0)
+	spot.spot_angle=24
+	spot.spot_range=height+4
+	spot.light_energy=3.2 if day!=3 else .25
+	spot.light_color=Color("fff0d8")
+	spot.shadow_enabled=true
+	add_child(spot)
+	# Broken slab edges and hanging reinforcement round the hole.
+	for s in [-1,1]:
+		box(p+Y*(height-.05)+X*s*w*.5,.3,.22,d,Color("8f8a80"),BLOCK)
+		for k in 4:
+			beam(p+Y*(height-.1)+X*s*w*.45+Z*(k-1.5)*d*.25,p+Y*(height-.9-.2*k)+X*s*w*.3+Z*(k-1.5)*d*.22,.016,Color("6b3a24"))
+	rubble_heap(p,maxf(w,d)*.55,28)
+
+func rubble_heap(p,r,pieces):
+	var tones=[Color("8a8478"),Color("a39d90"),Color("6f6a61"),Color("b3a58c"),PLASTER]
+	for k in pieces:
+		var a=rng.randf()*TAU
+		var dist=sqrt(rng.randf())*r
+		var at=p+Vector3(cos(a),0,sin(a))*dist
+		var s=rng.randf_range(.12,.42)
+		var lift=(1.-dist/r)*r*.55
+		var dir=Vector3(cos(a*3.),rng.randf_range(-.4,.4),sin(a*3.)).normalized()
+		var up=(Y+dir*rng.randf_range(-.5,.5)).normalized()
+		solid(at+Y*(lift+s*.3),dir*s,up*s*.35,dir.cross(up).normalized()*s*.7,tones[rng.randi()%5],BLOCK)
+	obstacle(p,r*1.4,r*1.4)
+
+func glass_shards(p,w,d,n=26):
+	for k in n:
+		var at=p+Vector3(rng.randf_range(-w,w)*.5,.01,rng.randf_range(-d,d)*.5)
+		var a=rng.randf()*TAU
+		solid(at,Vector3(cos(a),0,sin(a))*rng.randf_range(.03,.09),Y*.004,Vector3(-sin(a),0,cos(a))*rng.randf_range(.02,.06),Color("b9cfd0"),PANE)
+
+func war_room(level):
+	# Common to every wartime interior: glass blown in under the windows and
+	# nylon sheeting over the frames, dust on the floor.
+	for i in [-1,1]:
+		glass_shards(Vector3(i*(width*.5-.6),0,0),.9,depth*.8,18)
+		var n=maxi(2,roundi(depth/5.))
+		for j in n:
+			var p=Vector3(i*(width*.5-.02),minf(height*.53,4.4),depth*((j+.5)/n-.5))
+			if rng.randf()<.6: box(p,.02,1.5,1.25,Color("d9dccf").darkened(rng.randf()*.2),PANE)
+	for k in 10:
+		var at=Vector3(rng.randf_range(-width,width)*.45,.008,rng.randf_range(-depth,depth)*.45)
+		box(at,rng.randf_range(.4,1.4),.012,rng.randf_range(.4,1.4),Color("9c968a"),BLOCK)
+	if hole!=null: ceiling_open(hole,1.8,1.6)
+
+func sheltering(level):
+	# Families displaced from destroyed buildings: rolled mattresses and
+	# blankets along the walls, water and gas, a battery lamp, washing.
+	var blankets=[Color("6c3b47"),Color("3c5a7a"),Color("8b7d5a"),Color("4d6b4a"),Color("a24b38")]
+	for k in 5:
+		var x=-4.55 if k<3 else 4.45
+		var z=-1.0+(k%3)*1.3
+		box(Vector3(x,.07,z),.9,.14,1.9,blankets[k],CARPET)
+		box(Vector3(x,.2,z-.7),.8,.12,.4,blankets[(k+2)%5].lightened(.2),CARPET)
+	for k in 6:
+		scan_prop("plastic_jerrycan",Vector3(-2.4+k*.32,0,3.05),rng.randf_range(-.4,.4))
+	scan_prop("propane_tank",Vector3(2.2,0,2.95),.4)
+	scan_prop("plastic_crate_02",Vector3(1.6,0,2.95),.1)
+	scan_prop("cement_bag",Vector3(4.2,0,2.9),.3)
+	# Washing strung across the salon.
+	beam(Vector3(-4.9,2.1,2.2),Vector3(4.9,2.05,2.4),.008,Color("d8d4c8"))
+	for k in 7:
+		var at=Vector3(-3.8+k*1.1,1.85,2.25+k*.02)
+		box(at,.4,.45,.02,blankets[k%5].lightened(.25),CARPET)
+	# A child and a grandmother sit by the lamp.
+	sitter(Vector3(-3.9,.0,.2),X,true)
+	if rng.randf()<.7: sitter(Vector3(-3.9,0,1.4),X.rotated(Y,.4),true)
+	box(Vector3(-3.2,.1,.8),.12,.2,.12,Color("d6d2c4"),LIGHT)
+
+func war_home(level):
+	war_room(level)
+	sheltering(level)
+	# The television fell, a chair lies on its back.
+	solid(Vector3(2.9,.04,2.6),X*.58,Z*.34,Y*.03,DARK,PANE)
+	scan_prop("plastic_monobloc_chair_01",Vector3(-1.2,.33,-.2),.6,Vector3(PI*.5,0,0))
+
+func war_shop(level):
+	war_room(level)
+	# Stock spilled and trampled, the counter pushed over.
+	for k in 30:
+		var at=Vector3(rng.randf_range(-2.6,2.6),.02,rng.randf_range(-3.5,3.5))
+		var a=rng.randf()*TAU
+		solid(at+Y*.05,Vector3(cos(a),0,sin(a))*.14,Y*.05,Vector3(-sin(a),0,cos(a))*.09,[Color("b55835"),Color("c68a40"),Color("677344"),IVORY][k%4])
+	for k in 3: scan_prop("plastic_crate_02",Vector3(-1.5+k*1.1,0,1.2+k*.4),rng.randf()*TAU,Vector3(0,0,(k%2)*1.4))
+
+func cast(key):
+	# Who is here and what they are doing, before and during the war.
+	var war=damage>0
+	match key:
+		"home":
+			if war:
+				occupant(Vector3(4.05,0,-.55),PI/2,"mother","hug",5,0,1,.14)
+				var carrier=occupant(Vector3(-1.2,0,2.45),-PI/2,"father","",10,1,2)
+				carrier.path=[Vector3(-1.2,0,2.45),Vector3(2.3,0,1.95)]
+				occupant(Vector3(-3.7,0,-.9),-PI/2,"","hug",14,1,2,0.,.62)
+			else:
+				occupant(Vector3(-2.6,0,-4.92),0.,"mother","cook",5,0,1)
+				occupant(Vector3(4.22,0,.3),PI/2,"father","read",3,1,2,.57)
+		"shop":
+			if war:
+				occupant(Vector3(.6,0,-1.1),PI+.4,"grocer","sweep",11,1,0)
+			else:
+				occupant(Vector3(0,0,-3.3),PI,"grocer","lean",11,1,0)
+				var shopper=occupant(Vector3(-1.8,0,2.1),PI/2,"customer","browse",9,0,1)
+				shopper.path=[Vector3(-1.8,0,2.1),Vector3(-1.8,0,-1.)]
+		"hall":
+			if war:
+				occupant(Vector3(3.7,0,-.4),PI/2,"shelter","hug",7,0,1,.14)
+				occupant(Vector3(3.6,0,1.),PI/2,"","hug",12,1,2,0.,.6)
+			else:
+				scan_prop("plastic_monobloc_chair_01",Vector3(-2.4,0,-1.6),-PI/2+.5)
+				occupant(Vector3(-2.4,0,-1.6),-PI/2+.5,"elder","read",3,1,2,.44)
+
+func occupant(p,facing,role,activity,look,gender,style,seat=.45,size=1.):
+	var b=preload("res://walker.gd").new()
+	b.npc=true
+	b.crew=false
+	b.variant=look
+	b.identity.gender=gender
+	b.identity.style=style
+	b.identity.tone=look%3
+	b.activity=activity
+	b.seat=seat
+	b.seated=activity in ["sit","read","hug"]
+	b.carries=damage>0 and activity==""
+	b.position=p
+	b.rotation.y=facing
+	b.base_yaw=facing
+	b.scale=Vector3.ONE*size
+	add_child(b)
+	b.collision_layer=0
+	b.collision_mask=0
+	var o={"body":b,"role":role,"path":[],"wait":0.}
+	occupants.append(o)
+	if activity not in ["","browse"]: obstacle(p,.55,.55)
+	return o
+
+func tend(eye_at,forward,dt):
+	near=-1
+	var best=2.8
+	for i in occupants.size():
+		var o=occupants[i]
+		var b=o.body
+		var to=b.global_position+Y*1.1*b.scale.y-eye_at
+		var d=Vector2(to.x,to.z).length()
+		b.attention=eye_at if d<4.6 or i==speaking else null
+		b.talking=i==speaking and not choosing and not lines.is_empty() and lines[line][0]==0
+		if i==speaking or d<1.1:
+			b.walk_speed=0.
+		elif o.path.size()==2:
+			stroll(o,dt)
+		if o.role!="" and d<best and forward.dot(to.normalized())>.5:
+			best=d
+			near=i
+	if speaking>=0:
+		var b=occupants[speaking].body
+		if Vector2(b.global_position.x-eye_at.x,b.global_position.z-eye_at.z).length()>3.8:
+			end_talk()
+		elif not choosing:
+			reading-=dt
+			if reading<=0: advance()
+
+func stroll(o,dt):
+	var b=o.body
+	if o.wait>0:
+		o.wait-=dt
+		b.walk_speed=0.
+		return
+	var goal=o.path[1]
+	var flat=goal-b.position
+	flat.y=0
+	if flat.length()<.1:
+		o.path.reverse()
+		o.wait=randf_range(2.5,6.)
+		return
+	var heading=atan2(-flat.x,-flat.z)
+	b.rotation.y=lerp_angle(b.rotation.y,heading,minf(1,dt*4))
+	if absf(angle_difference(b.rotation.y,heading))<.5:
+		b.walk_speed=.95*clampf(flat.length()/.8,.35,1.)
+		b.position+=flat.normalized()*minf(flat.length(),maxf(b.gait,.12)*dt)
+	else:
+		b.walk_speed=0.
+
+func talk_data(role):
+	if lines_data.is_empty():
+		lines_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms.json"))
+	var entry=lines_data.roles[role]
+	return entry["war" if damage>0 and entry.has("war") else "peace"]
+
+func speaker_name(i=speaking):
+	if i<0: return ""
+	if lines_data.is_empty(): talk_data(occupants[i].role)
+	return lines_data.roles[occupants[i].role].name
+
+func doing(i):
+	return talk_data(occupants[i].role).doing
+
+func interact():
+	if speaking>=0:
+		advance()
+		return
+	if near<0: return
+	speaking=near
+	ending=false
+	var data=talk_data(occupants[speaking].role)
+	options=range(data.choices.size())
+	show_lines([[0,data.open]])
+
+func show_lines(rows):
+	lines=rows
+	line=0
+	choosing=false
+	reading=clampf(len(lines[0][1][1])*.065,2.4,6.5)
+
+func advance():
+	if speaking<0 or choosing: return
+	if line<lines.size()-1:
+		line+=1
+		reading=clampf(len(lines[line][1][1])*.065,2.4,6.5)
+	elif ending:
+		end_talk()
+	else:
+		choosing=true
+
+func replies():
+	# Questions not yet asked, then goodbye.
+	var data=talk_data(occupants[speaking].role)
+	var rows=[]
+	for k in options: rows.append(data.choices[k].say)
+	rows.append(lines_data.say_bye)
+	return rows
+
+func pick(k):
+	if speaking<0 or not choosing or k<0 or k>options.size(): return
+	var data=talk_data(occupants[speaking].role)
+	if k==options.size():
+		ending=true
+		show_lines([[1,lines_data.say_bye],[0,data.bye]])
+		return
+	var chosen=data.choices[options[k]]
+	options.remove_at(k)
+	var rows=[[1,chosen.say]]
+	for r in chosen.reply: rows.append([0,r])
+	show_lines(rows)
+
+func end_talk():
+	speaking=-1
+	lines=[]
+	choosing=false
+	ending=false

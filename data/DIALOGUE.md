@@ -22,6 +22,23 @@ These pieces from **We Are Not Numbers** informed the scenes set in the remember
 
 The dispatch board summarizes gameplay conditions. Voice notes are written in character. The routes, times, names, delivery outcomes and radio traffic are invented. [The historical reporting cards](sources.json) give context for the separate cargo and movement decisions.
 
+## Choices and wartime conversations
+
+[talks.json](talks.json) adds branching replies to the same fifteen residents. In January 2023 the voiced exchange stays as the first reply, and two more subtitled replies lead to other memories. In wartime each resident opens with a new line and offers three replies. The wartime scenes describe conditions reported across 2024 and 2025: displacement into tents and schools, queues for water and flour, cooking on wood fires, charging phones from solar panels, and the destruction of markets, bookshops and orchards. The people, places and events in them are invented.
+
+Background reading for the wartime scenes:
+
+| Reading | Connection to the script |
+| --- | --- |
+| UN OCHA, [Gaza Humanitarian Response Update, 13 to 19 May 2024](https://ochaopt.org/content/gaza-humanitarian-response-update-13-19-may-2024) | Water distribution points and queues. |
+| UN OCHA, [Humanitarian Situation Update 190](https://www.ochaopt.org/content/humanitarian-situation-update-190-gaza-strip) | Families returning to destroyed residential areas. |
+| UNRWA, [Situation Report 124](https://www.un.org/unispal/document/unrwa-situation-report-124-26jul24), 26 July 2024 | Shelters in schools and flour distributions. |
+| Al-Monitor, [Gazans walk miles for bread and flour amid war shortages](https://www.al-monitor.com/originals/2024/12/gazans-walk-miles-bread-and-flour-amid-war-shortages), December 2024 | Carrying flour home on foot. |
+
+The new lines are subtitles only and have no recorded voice. A Gazan speaker has yet to review them.
+
+[rooms.json](rooms.json) holds the people inside homes, shops and mosque halls. Each has an opening line, three questions the player can ask in any order, and a goodbye, with separate lines for January 2023 and wartime. A mother cooks maqluba and later shelters relatives on mattresses; her husband reads the paper and later carries water from the truck; a grocer leans on his counter and later sweeps up glass; an older man reads in the mosque, which in wartime shelters a family from Beit Hanoun. These are subtitles only, written for this game.
+
 ## Performance and limitations
 
 The script uses colloquial Palestinian Arabic with English translations. Regional vocabulary, pronunciation and conversational rhythm vary. A Gazan speaker has yet to review this rendition. It is a synthetic dub, with shared base voices and audible limitations in accent, emphasis and timing.
