@@ -2042,16 +2042,9 @@ static var extras_material
 var extras_here=0
 
 static func bake_extras():
-	var low=SphereMesh.new()
-	low.radial_segments=8
-	low.rings=4
-	low.radius=.5
-	low.height=1.0
-	var hand=SphereMesh.new()
-	hand.radial_segments=6
-	hand.rings=3
-	hand.radius=.045
-	hand.height=.11
+	# Background people: the rigged street figures, posed once (standing at
+	# rest or sitting on a chair) and frozen into plain vertex-coloured
+	# meshes from their low-detail copies, so a street can hold dozens.
 	# gender (1 man), style (0 cap, 1 headscarf, 2 uncovered), tone, sitting
 	var looks=[[1,2,0,false],[0,1,1,false],[1,0,2,false],[0,1,0,false],[1,2,1,false],[1,2,2,true],[0,1,2,true],[1,0,1,true]]
 	for n in looks.size():
@@ -2064,62 +2057,14 @@ static func bake_extras():
 		w.identity.tone=looks[n][2]
 		w.carries=false
 		w.seated=looks[n][3]
+		w.activity="sit" if looks[n][3] else ""
 		w.rebuild()
-		var sitting=looks[n][3]
-		if sitting:
-			w.model.position.y=-.43
-			for i in 2:
-				w.hips[i].rotation.x=1.5
-				w.knees[i].rotation.x=-1.5
-				w.arms[i].rotation.x=.35
-				w.elbows[i].rotation.x=.8
-		else:
-			w.arms[0].rotation.x=-.1
-			w.elbows[1].rotation.x=.5
-		var st=SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		bake_node(st,w,Transform3D.IDENTITY,low,hand)
-		st.index()
-		st.generate_normals()
-		var mesh=st.commit()
-		extras_meshes.append(mesh)
+		w.pose_still("sit" if looks[n][3] else "idle")
+		extras_meshes.append(w.figure.bake_static())
 		w.free()
 	extras_material=StandardMaterial3D.new()
 	extras_material.vertex_color_use_as_albedo=true
 	extras_material.roughness=.9
-
-static func bake_node(st,node,xf,low,hand):
-	for child in node.get_children():
-		if not child is Node3D: continue
-		var t=xf*child.transform
-		if child is MeshInstance3D and child.mesh:
-			var mesh=child.mesh
-			# Skip the eye parts; they are too small to read at street distance.
-			if child.scale.x<.04 and child.scale.y<.04: continue
-			if mesh is SphereMesh: mesh=low
-			elif mesh is ArrayMesh and mesh.surface_get_array_len(0)>=4000:
-				# The sculpted head: a low sphere reads the same from the street.
-				mesh=low
-				t=t*Transform3D(Basis.from_scale(Vector3(.19,.235,.215)),Vector3(0,.035,0))
-			elif mesh is ArrayMesh and mesh.surface_get_array_len(0)>1500 and mesh.surface_get_array_len(0)<4000: mesh=hand
-			var tint=Color.GRAY
-			var mat=child.material_override
-			if mat is StandardMaterial3D: tint=mat.albedo_color
-			elif mat is ShaderMaterial:
-				var dye=mat.get_shader_parameter("dye")
-				var skin=mat.get_shader_parameter("complexion")
-				tint=dye if dye!=null else (skin if skin!=null else Color.GRAY)
-			var arrays=mesh.surface_get_arrays(0)
-			var verts=arrays[Mesh.ARRAY_VERTEX]
-			var indices=arrays[Mesh.ARRAY_INDEX]
-			st.set_color(tint)
-			if indices!=null and indices.size()>0:
-				for k in indices:
-					st.add_vertex(t*verts[k])
-			else:
-				for v in verts:
-					st.add_vertex(t*v)
-		bake_node(st,child,t,low,hand)
 
 func passerby(p,facing,sitting):
 	if distant or extras_here>=16: return

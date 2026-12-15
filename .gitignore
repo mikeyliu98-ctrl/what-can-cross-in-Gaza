@@ -2,3 +2,4 @@
 build/
 .DS_Store
 export_credentials.cfg
+__pycache__/
