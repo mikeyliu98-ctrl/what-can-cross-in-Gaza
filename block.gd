@@ -1695,6 +1695,11 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 			quad(props,rail-dir*.035,rail+dir*.035,rail+dir*.035+UP*2.56,rail-dir*.035+UP*2.56,Color("4b4f4d"),1,1,outward)
 		var roll=local_rng.randf()
 		var paint=shades[local_rng.randi()%shades.size()]
+		if wartime:
+			# The souq is shut: shutters down and scorched, or blown in to
+			# leave a dark empty bay.
+			roll=local_rng.randf()*.37 if roll<.65 else .9
+			paint=paint.lerp(Color("2b2622"),local_rng.randf_range(.2,.6))
 		if roll<.38:
 			# Shutter down: ribbed steel with a faded paint band.
 			var bottom=face+UP*.05
@@ -1772,7 +1777,7 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 				var arm=face+half*sgn*.95+UP*1.95
 				var tip=lip+half*sgn*.95
 				quad(props,arm,tip,tip+UP*.03,arm+UP*.03,METAL)
-		if blade_signs<14 and local_rng.randf()<.12:
+		if blade_signs<14 and not wartime and local_rng.randf()<.12:
 			# A sign hung at right angles so it reads from along the lane.
 			blade_signs+=1
 			var board_tone=[Color("f2ead3"),Color("1f4f3a"),Color("7a1f22"),Color("1d3d63")][local_rng.randi()%4]

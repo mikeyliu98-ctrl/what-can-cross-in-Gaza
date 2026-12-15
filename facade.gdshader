@@ -195,7 +195,7 @@ void fragment() {
 	// Spalled render around the opening shows the grey hollow block beneath.
 	float spall=holed*smoothstep(hole_r+.16,hole_r+.04,hd+.1*(stucco.g-.5));
 	wall=mix(wall,vec3(.36,.35,.33)*(.75+.5*stucco.r),spall*.85);
-	wall=mix(wall,vec3(.028,.024,.02),holed*smoothstep(hole_r,hole_r-.025,hd));
+	wall=mix(wall,vec3(.028,.024,.02),holed*smoothstep(hole_r,hole_r-.008,hd));
 	// Shrapnel pockmarks spray across damaged walls.
 	float pock=smoothstep(.8,.86,texture(damp,UV*7.3+.37).r)*step(.01,dmg)*smoothstep(.2,.7,dmg+.3*weather);
 	wall=mix(wall,vec3(.26,.25,.23),pock*.8);

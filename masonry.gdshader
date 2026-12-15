@@ -44,7 +44,7 @@ void fragment(){
 		float next=hash(vec2(floor(u/3.1)+1.,ruin_seed));
 		float coarse=mix(slump,next,smoothstep(.2,.8,fract(u/3.1)));
 		float fine=hash(vec2(floor(u/(.45+.5*coarse)),ruin_seed+3.));
-		float grit=texture(grain,vec2(u*.9,local.y*.2)).r;
+		float grit=texture(grain,vec2(u*.35,ruin_seed*.13)).r;
 		broken_top=ruin*(.35+1.1*coarse)+.32*fine+.35*(grit-.5);
 		broken_top=mix(broken_top,floor(broken_top/.42)*.42+.2,.6);
 		if(local.y>broken_top) discard;
