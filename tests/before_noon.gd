@@ -95,7 +95,7 @@ func resume():
 	return await choose("play")
 
 func branch(wait_for_reply):
-	if not await choose("chapter"): return
+	if not await choose("classic_chapter",KEY_UP): return
 	if not check(game.page=="plan" and game.book.minutes==590,"Open Before Noon at 09:50"): return
 	for i in 2:
 		press(KEY_DOWN)

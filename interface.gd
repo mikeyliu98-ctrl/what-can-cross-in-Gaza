@@ -1,5 +1,8 @@
 extends Control
 
+const DriveHUD=preload("res://campaign_hud.gd")
+const Nav=preload("res://campaign_navigation.gd")
+
 const regular=preload("res://fonts/barlow-Barlow-Medium.ttf")
 const bold=preload("res://fonts/barlow-Barlow-Bold.ttf")
 const title=preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf")
@@ -70,7 +73,23 @@ func _draw():
 	match last:
 		"title": opening()
 		"loading_film": loading_film()
-		"arrival","signed","handoff": visit()
+		"tickets": game.journal.draw(self)
+		"incident": game.events.draw(self)
+		"leg": DriveHUD.leg(self)
+		"passage": DriveHUD.passage(self)
+		"choice":
+			if game.campaign.active: DriveHUD.decision(self)
+			else:
+				rect(0,0,1440,900,Color(.02,.09,.1,.55))
+				dialog()
+		"arrival","signed","handoff":
+			if last=="arrival" and game.campaign.active: DriveHUD.arrival(self)
+			else: visit()
+		"letters":
+			if game.campaign.active and game.journal_saved: DriveHUD.ending(self)
+			else:
+				rect(0,0,1440,900,Color(.02,.09,.1,.55))
+				letters()
 		"city_load":
 			rect(0,0,1440,900,ink)
 			txt("EXPLORATION    /    GAZA CITY",108,516,21,pop,bold)
@@ -92,7 +111,7 @@ func _draw():
 			match last:
 				"board": board()
 				"plan": planner()
-				"letters": letters()
+				"notebook": letters()
 				"debrief": debrief()
 				"sources": history()
 				_: dialog()
@@ -109,27 +128,29 @@ func opening():
 	txt("G A Z A     /     F I E L D    J O U R N A L",141,92,17,amber,bold)
 	txt("WHAT CAN",79,218,122,pale,title)
 	txt("CROSS?",78,355,165,pale,title)
-	paragraph("You’re "+game.player.identity.first_name()+", a Palestinian aid coordinator. Three people are waiting for your truck. Who gets a call before noon?",86,412,498,22,pale)
+	paragraph("Drive across Gaza City as "+game.player.identity.first_name()+". Three partners. One truck.",86,401,485,22,pale)
 	var buttons_list=[
-		["chapter","Before Noon","STORY"],
+		["chapter","Before Noon","CITY DRIVE"],
 		["start","Single shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]],
 		["explore","Explore Gaza City","FREE ROAM"],
 		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
 		["settings","Effects & subtitles",""],
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
+	if game.journal.available(): buttons_list.insert(2,["tickets","Two Bus Tickets","DAY 2"])
+	buttons_list.append(["classic_chapter","Short route","LOCAL"])
 	if game.checkpoint.saved:
 		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])
-	var height=35 if game.checkpoint.saved else 40
+	var height=mini(39,floori(300./buttons_list.size()))
 	for i in buttons_list.size():
-		var y=478+i*height
+		var y=454+i*height
 		var r=Rect2(84,y,503,height-1)
 		var sel=focus==i or r.has_point(mouse)
 		if sel:
 			rect(84,y,503,height-1,Color(.89,.84,.69,.1))
 			rect(84,y+5,3,height-10,amber)
-		txt(buttons_list[i][1],105,y+height/2+9,26,pale if sel else light,bold)
-		draw_string(bold,Vector2(406,y+height/2+7),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
+		txt(buttons_list[i][1],105,y+height/2+8,24,pale if sel else light,bold)
+		draw_string(bold,Vector2(354,y+height/2+6),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,213,16,amber)
 		actions.append([buttons_list[i][0],r])
 	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
 	paragraph(LIGHT,86,855,990,17,light)
@@ -209,8 +230,9 @@ func show_map(bounds,here):
 	var angle=game.truck.global_rotation.y
 	var zoom=1.5
 	if game.page=="board":
-		var span=Rect2(game.route.path[0],Vector2.ZERO)
-		for p in game.route.path: span=span.expand(p)
+		var leg=Nav.active_path(game)
+		var span=Rect2(leg[0],Vector2.ZERO)
+		for p in leg: span=span.expand(p)
 		# Keep all six stops readable even when the driver explores away
 		# from the shift. Tab still shows the whole city at any time.
 		if span.grow(100.).has_point(here): span=span.expand(here)
@@ -239,12 +261,12 @@ func draw_marks():
 	var overview=game.page=="board"
 	var size=chart.size
 	var inset=Rect2(Vector2.ONE*17.,size-Vector2.ONE*34.)
-	var path=map_xform*game.route.path
+	var path=map_xform*Nav.active_path(game)
 	var target=game.target_stop()
 	var here=map_xform*city_point(game.truck)
 	marks.draw_polyline(path,CHART,8.,true)
 	marks.draw_polyline(path,Color("d2c19a"),3.5,true)
-	for i in STOPS.size():
+	for i in Nav.pins(game):
 		var p=map_xform*game.route.stop(i)
 		if not inset.has_point(p): continue
 		var active=target==i
@@ -264,7 +286,7 @@ func draw_marks():
 			p=badge
 		marks.draw_circle(p,15.,CHART,true,-1,true)
 		marks.draw_circle(p,12.,c,true,-1,true)
-		map_label(str(i+1),p,17,CHART)
+		map_label(Nav.pin_label(game,i),p,17,CHART)
 		if active: marks.draw_arc(p,18.,0,TAU,32,pop,2.,true)
 	if overview:
 		marks.draw_line(Vector2(24,22),Vector2(24,44),paper,2.)
@@ -274,7 +296,7 @@ func draw_marks():
 			marks.draw_rect(Rect2(9,size.y-32,226,25),CHART)
 			marks.draw_string(bold,Vector2(16,size.y-14),"Truck off map     /     Tab   Atlas",HORIZONTAL_ALIGNMENT_LEFT,-1,16,paper)
 	else:
-		var offset=map_xform*game.route.stop(target)-here
+		var offset=map_xform*Nav.arrow_point(game)-here
 		if not inset.has_point(here+offset):
 			# Put an indicator on the correct edge including when the
 			# selected destination is behind the moving vehicle.
@@ -313,32 +335,37 @@ func board():
 				rect(x,641,58,46,teal if id[0]=="R" else red)
 				txt(id,x+17,672,21,paper,bold)
 	txt("At yard     %d ready   /   %d dry"%[b.ids("yard","R").size(),b.ids("yard","D").size()],90,720,20,grey)
-	txt("F3   Graphics     /     I   Performance     /     V   Walking camera",90,744,18,grey)
-	txt("REQUESTS    /    Select a delivery stop",650,178,20,grey,bold)
+	txt("F3   Graphics     /     I   Performance     /     V   Camera",90,744,18,grey)
+	txt("PARTNERS    /    Listen" if game.campaign.active else "REQUESTS    /    Select a delivery stop",650,178,20,grey,bold)
 	for i in 3:
 		var site=b.sites[i]
 		var stop=game.route.SITES[i]
 		var y=196+155*i
 		var row=Rect2(650,y,702,143)
-		var pin=game.chosen_stop==stop
+		var pin=game.target_stop()==stop if game.campaign.active else game.chosen_stop==stop
 		var hover=focus==actions.size() or row.has_point(mouse)
 		draw_rect(row,Color("e0ece1") if pin else soft)
 		if hover: draw_rect(row,teal,false,2.)
 		rect(650,y,5,143,teal if pin else Color("cdcbbd"))
 		draw_circle(Vector2(689,y+34),17.,teal if pin else ink,true,-1,true)
-		txt(str(stop+1),683,y+41,20,paper,bold)
+		txt(Nav.pin_label(game,stop),683,y+41,20,paper,bold)
 		txt(site.name,720,y+43,29,ink,bold)
-		draw_string(bold,Vector2(1111,y+39),("Selected" if pin else "Select") + "    /    "+site.access.to_upper(),HORIZONTAL_ALIGNMENT_RIGHT,219,18,teal if site.access=="Open" else red)
+		draw_string(bold,Vector2(1111,y+39),(Nav.district(stop) if game.campaign.active else ("Selected" if pin else "Select")) + "    /    "+site.access.to_upper(),HORIZONTAL_ALIGNMENT_RIGHT,219,18,teal if site.access=="Open" else red)
 		txt("%s   ·   %s   ·   %s"%[site.lead,site.job,site.time],673,y+72,18,grey)
 		draw_string(bold,Vector2(1072,y+72),"%d × %s"%[site.need-site.received,b.cargo[site.kind].name],HORIZONTAL_ALIGNMENT_RIGHT,258,19,ink)
 		paragraph(site.get("line","No current report."),673,y+102,644,20,ink,2)
-		actions.append(["target"+str(stop),row])
+		actions.append(["voice"+str(i) if game.campaign.active else "target"+str(stop),row])
 	txt("Entry   ·   "+b.entry+"        Inland   ·   "+b.sites[2].access,650,689,20,teal,bold)
-	paragraph("WASD   Move or steer     E   Lift or place     Q   Drop     R   Rotate     G   Dolly\nB   Second crate     Z   Recover     T   Straps     F   Drive or park     H   Receipt",650,720,702,19,grey,2)
+	if game.campaign.active and game.driving:
+		paragraph("WASD   Drive       Space   Brake       F   Park       Hold Q   Rear view\nDelete   Rejoin the route when stopped",650,720,702,19,grey,2)
+	else:
+		paragraph("WASD   Move or steer     E   Lift or place     Q   Drop     R   Rotate     G   Dolly\nB   Second crate     Z   Recover     T   Straps     F   Drive or park     H   Receipt",650,720,702,19,grey,2)
 	btn("settings","Effects & subtitles",426,776,253,61)
 	if ready: btn("play","Load by hand",699,776,195,61)
 	elif b.entry=="Pending": btn("plan","Load   /   P",699,776,195,61)
+	elif game.campaign.can_continue(game): btn("next_leg","Drive to Rana",699,776,195,61)
 	elif game.Manifest.available(game,game.site_here())>0: btn("handoff","Hand over",699,776,195,61)
+	elif game.campaign.can_ride(game) and (game.strapped or not b.ids("truck")): btn("ride","Adel   /   J",699,776,195,61)
 	btn("save_shift","Save shift   /   S",914,776,212,61)
 	btn("finish","End shift",1146,776,206,61)
 
@@ -353,6 +380,9 @@ func key_marker(at,key):
 	draw_string(bold,p+Vector2(-width/2,-24),key,HORIZONTAL_ALIGNMENT_CENTER,width,18,paper)
 
 func hud():
+	if game.campaign.active and game.driving:
+		DriveHUD.drive(self)
+		return
 	var stop=game.target_stop()
 	var truck=city_point(game.truck)
 	var delta=game.route.stop(stop)-truck
@@ -464,6 +494,8 @@ func subtitles(spoken,x,top):
 
 func dialog():
 	match last:
+		"journal_error":
+			card("COULD NOT SAVE TOMORROW","The previous notebook is intact. Check free space and retry.",[["finish","Retry"],["journal_skip","Read today’s replies"]])
 		"saved_shift":
 			card("SHIFT SAVED","Resume from the main menu or the city briefing. The truck will be stopped. Your city journal is saved separately.",[["play","Resume shift"],["board","Return to dispatch"],["restart","Main menu"]],game.checkpoint.describe())
 		"save_error":
@@ -489,6 +521,9 @@ func dialog():
 			buttons.append(["back","Return"])
 			card("EFFECTS & SUBTITLES","Arabic voices are synthetic. Spoken lines have Arabic and English subtitles. Sound captions describe effects. Dispatch reports stay visible.",buttons,"PREFERENCES")
 		"border":
+			if game.campaign.active:
+				card("CARGO ENTRY","%d ready    ·    %d dry    /    Crew transfer   +25 min"%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Clear load and transfer"],["hold","End shift"]],b.clock()+"    /    TRANSFER BAY")
+				return
 			card("CARGO CROSSING","Manifest    /    %d ready-to-eat    ·    %d dry.\nFood entry is pending. The inland checkpoint requires a separate movement decision."%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Present manifest   /   25 min"],["hold","Hold outside and close shift"]])
 		"wait":
 			card("WAITING FOR A REPLY","Dispatch is checking access. Skipping the wait still advances the shift clock.",[["skip","Skip wait   /   %d s"%ceil(game.wait)]])
@@ -650,7 +685,8 @@ func planner():
 		txt("%d / %d"%[game.goal(kind),b.cargo[kind].count],1238,y,22,paper,bold)
 	rect(921,515,400,1,Color("45706a"))
 	var hint="Rana and Hala share six ready-to-eat crates. You can change their split on arrival."
-	if game.chapter: hint="Waiting for Hala’s reply takes 65 minutes. If you wait, you’ll miss the kitchen. If you leave, Hala can’t meet you."
+	if game.campaign.active: hint="WASD    Drive       Space    Brake       F    Park\n\nSami closes at noon. Waiting for Hala means missing his kitchen."
+	elif game.chapter: hint="Waiting for Hala’s reply takes 65 minutes. If you wait, you’ll miss the kitchen. If you leave, Hala can’t meet you."
 	if b.ids("truck"): hint="Confirming replaces the current load with this split."
 	paragraph(hint,921,558,400,22,paper,5)
 	paragraph(game.planning_note if game.planning_note else warn,921,692,399,19,pop,2)
@@ -703,11 +739,14 @@ func visit():
 			"“Watch the jasmine. My sister’s been growing that since it was a cutting.”"
 		][game.arrived]
 		if game.just_signed<game.give_count: reply="The kitchen closed at noon. Unsigned crates stayed aboard."
-		if game.target_stop()!=game.route.SITES[game.arrived]:
+		if game.campaign.active:
+			if game.campaign.can_continue(game): opts.append(["next_leg","Drive to Rana   /   Rimal"])
+			else: opts.append(["finish","Call in and finish" if game.arrived!=0 else "Finish the shift"])
+		elif game.target_stop()!=game.route.SITES[game.arrived]:
 			opts.append(["drive_on","Drive on to "+STOPS[game.target_stop()]])
 		if available: opts.append(["handoff","Offer more to "+site.lead])
 		opts.append(["board","Review requests"])
-		opts.append(["finish","End shift"])
+		if not game.campaign.active or game.campaign.can_continue(game): opts.append(["finish","End shift"])
 	var top=450-(286+68*opts.size())*.5
 	rect(901,top,483,900-top*2,paper)
 	rect(901,top,82,7,pop)
@@ -770,6 +809,8 @@ func letters():
 		txt(s.lead,197,y+24,29,teal,bold)
 		txt("%d of %d signed"%[s.received,s.need],197,y+58,19,grey)
 		paragraph(game.Morning.message(game,i),419,y+27,810,25,ink,3)
-	btn("debrief","Read the shift log",197,717,342,63,true)
-	btn("roam","Explore the city",555,717,331,63)
+	if game.campaign.active and game.journal_saved: btn("letters","Back to results",197,717,342,63,true)
+	else: btn("debrief","Read the shift log",197,717,342,63,true)
+	if game.campaign.active and game.journal_saved: btn("debrief","Read shift log",555,717,331,63)
+	else: btn("roam","Explore the city",555,717,331,63)
 	btn("restart","Main menu",902,717,340,63)

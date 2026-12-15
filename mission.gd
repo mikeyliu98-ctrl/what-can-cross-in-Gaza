@@ -30,9 +30,15 @@ var bodies = {}
 var carried = []
 var held_angles={}
 const Manifest=preload("res://dispatch_manifest.gd")
+const RoadGuide=preload("res://campaign_navigation.gd")
 const Morning=preload("res://before_noon.gd")
 var film=preload("res://dispatch_film.gd").new()
 var chapter=false
+var campaign=preload("res://campaign_drive.gd").new()
+var events=preload("res://campaign_events.gd").new()
+var journal=preload("res://campaign_journal.gd").new()
+var journal_saved=false
+var saving_event=false
 var give_count=0
 var just_signed=0
 var plan_row=0
@@ -69,7 +75,7 @@ var speed = 0.0
 var fuel = 30.0
 var page = "title"
 var back = "title"
-var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true,"Arabic voices":true}
+var options = {"Camera shake":true,"Impact flash":true,"Sudden sounds":true,"Sound captions":true,"Arabic voices":true,"Quiet drive":false}
 var speech=preload("res://dialogue.gd").new()
 var note_site=0
 var notice = ""
@@ -98,6 +104,7 @@ var city_progress=0.
 func _ready():
 	DisplayServer.window_set_title("What Can Cross?")
 	checkpoint.setup(journal_path)
+	journal.setup(journal_path)
 	cfg.load("user://settings.cfg")
 	for k in options:
 		options[k] = cfg.get_value("effects",k,options[k])
@@ -172,7 +179,13 @@ func start_dispatch(resuming=false):
 	world.add_child(sites_root)
 	sites_root.build(city,route,book)
 	cargo()
-	if resuming: checkpoint.restore_cargo(self)
+	if resuming:
+		checkpoint.restore_cargo(self)
+		if campaign.active and events.pending():
+			page="incident"
+		elif campaign.active and campaign.once_parked and arrived>=0 and not driving and site_here()==arrived:
+			campaign.prepare_offer(self)
+			page="arrival"
 	cam.current=true
 	camera_pose()
 	if not resuming: tell("Load crates beside the truck    /    Tab   City map")
@@ -207,16 +220,21 @@ func leave_dispatch(cancelled=false):
 		set_physics_process(false)
 
 func target_stop():
+	if campaign.active: return campaign.to_stop
 	if book.entry!="Cleared": return 0 if chosen_stop==0 else 1
 	if chosen_stop==5 and book.sites[2].access=="Pending": return 4
 	return chosen_stop
 
 func select_stop(index):
+	if campaign.active: return
 	if index<0 or index>=route.DISTANCES.size(): return
 	chosen_stop=index
 	ui.queue_redraw()
 
 func next_request(skip=-1):
+	if campaign.active:
+		chosen_stop=campaign.to_stop
+		return
 	var order=[0,1,2]
 	if skip>=0:
 		order.erase(skip)
@@ -289,6 +307,7 @@ func reset_crate(id):
 func site_here():
 	if book.entry!="Cleared": return -1
 	for i in book.sites.size():
+		if campaign.active and route.SITES[i]!=campaign.to_stop: continue
 		if route.parked(route.SITES[i],truck.position): return i
 	return -1
 
@@ -424,6 +443,11 @@ func confirm_crate(i,id):
 			page="evac"
 		else:
 			begin_strike(i)
+	elif campaign.active and page!="handoff" and not book.ids("zone"):
+		arrived=i
+		just_signed=1
+		give_count=1
+		page="signed"
 	elif s.received>=s.need:
 		page="complete"
 	return true
@@ -466,7 +490,11 @@ func drive_toggle():
 		player.rotation.y=truck.rotation.y
 		yaw=truck.rotation.y
 		pitch=-.29
-		if book.entry=="Pending" and route.parked(1,truck.position):
+		if campaign.active and route.parked(campaign.to_stop,truck.position):
+			campaign.arrive(self)
+		elif campaign.active:
+			tell("F    Return to the cab")
+		elif book.entry=="Pending" and route.parked(1,truck.position):
 			page="border"
 		elif book.entry=="Cleared" and book.sites[2].access=="Pending" and route.parked(4,truck.position):
 			page="checkpoint"
@@ -483,6 +511,9 @@ func drive_toggle():
 	if book.ids("zone") or book.ids("held"):
 		tell("Confirm waiting receipts or reload loose food before leaving. Z recovers dropped crates.")
 		return
+	if campaign.active:
+		chosen_stop=campaign.to_stop
+		campaign.steer=0.
 	driving=true
 	city.mounted=true
 	city.drive_yaw=truck.rotation.y
@@ -491,7 +522,10 @@ func drive_toggle():
 	cart.hide()
 	player.visible=false
 	player.collision_layer=0
-	tell("Follow the amber marker. Press M to select another stop.","Engine starts")
+	if campaign.active:
+		fade=0.
+		if campaign.to_stop==1: campaign.pay(self,1)
+	else: tell("Follow the amber marker. Press M to select another stop.","Engine starts")
 
 func axis(a,b):
 	return float(Input.is_physical_key_pressed(a))-float(Input.is_physical_key_pressed(b))
@@ -505,14 +539,29 @@ func drive(dt):
 	var brake = Input.is_physical_key_pressed(KEY_SPACE)
 	var old = speed
 	var accel = 14.0 if brake else (3.4 if not input else 4.5)
-	speed = move_toward(speed,0 if brake else input*9.5,dt*accel/drag)
+	var limit=9.5
+	if campaign.active:
+		# A lower reverse gear and progressive steering for the keyboard.
+		limit=4.8 if input<0 else 14.5
+		accel=17. if brake else (3.1 if not input else 5.2)
+		if campaign.yielding and (input>0 or speed>0.):
+			brake=true
+			accel=17.
+		elif not brake and input*speed<0: accel=12.
+	speed = move_toward(speed,0 if brake else input*limit,dt*accel/drag)
 	var p=truck.position
 	var turn=axis(KEY_A,KEY_D)*minf(1.,absf(speed)/3.)*signf(speed)*dt*1.14
+	if campaign.active:
+		var wheel=axis(KEY_A,KEY_D)
+		campaign.steer=move_toward(campaign.steer,wheel,dt*(6.4 if wheel else 9.))
+		var rate=lerpf(1.16,.60,clampf((absf(speed)-5.)/9.,0.,1.))
+		turn=campaign.steer*minf(1.,absf(speed)/3.)*signf(speed)*dt*rate
 	var proposed=truck.rotation.y+turn
 	if turn and city.clear_at(p,1.28,3.62,proposed,true):
 		truck.rotation.y=proposed
 	var step=-truck.basis.z*speed*dt
 	var stop_index=1 if book.entry=="Pending" else (4 if book.sites[2].access!="Open" else -1)
+	if campaign.active: stop_index=campaign.to_stop
 	if stop_index>=0:
 		# Assist a stop only inside the painted bay on approach. Elsewhere
 		# the player can turn around and drive the entire street network.
@@ -527,11 +576,15 @@ func drive(dt):
 	yaw=lerp_angle(yaw,truck.rotation.y,minf(1.,dt*5.))
 	player.position=truck.position
 	var delta = truck.position.distance_to(p)
-	fuel = maxf(0,fuel-delta*0.047)
-	next_clock += delta*0.22
-	if next_clock>=1:
-		book.advance(int(next_clock))
-		next_clock -= int(next_clock)
+	if campaign.active:
+		world.brake_lenses.emission_enabled=brake or input*old<0.
+		campaign.tick(self,city.point(truck.position),RoadGuide.trace(self))
+	else:
+		fuel = maxf(0,fuel-delta*0.047)
+		next_clock += delta*0.22
+		if next_clock>=1:
+			book.advance(int(next_clock))
+			next_clock -= int(next_clock)
 	if fuel<=0:
 		speed=0
 		book.record.append("Fuel exhausted. Dispatch stopped the movement.")
@@ -629,14 +682,14 @@ func camera_pose():
 	elif page=="title" or (page=="settings" and back=="title"):
 		cam.position=Vector3(-8.6+sin(elapsed*.13)*.25,2.1,-10.7)
 		cam.look_at(Vector3(2.4,1.75,-2.3))
-	elif page in ["arrival","handoff","signed"] and arrived>=0 and sites_root:
+	elif page in ["arrival","incident","handoff","signed"] and arrived>=0 and sites_root:
 		# Keep the receiving crew and the table visible beside the choice.
 		var station=route.frame(route.DISTANCES[route.SITES[arrived]])
 		if page=="signed":
 			# Cut on the signature to the marked register, the pot, or the
 			# table of parcels. Menu time never advances the shift clock.
-			var eyes=[Vector3(7.98,1.52,1.35),Vector3(7.67,1.38,.26),Vector3(5.83,1.48,-1.24)]
-			var targets=[Vector3(8.91,.934,1.44),Vector3(9.,.94,.52),Vector3(9.,1.25,-.27)]
+			var eyes=[Vector3(8.08,1.54,.60),Vector3(7.67,1.38,.26),Vector3(5.83,1.48,-1.24)]
+			var targets=[Vector3(8.94,.97,.45),Vector3(9.,.94,.52),Vector3(9.,1.25,-.27)]
 			cam.position=station*eyes[arrived]
 			cam.look_at(station*targets[arrived])
 		else:
@@ -649,9 +702,20 @@ func camera_pose():
 		cam.position=truck.to_global(Vector3(7,5.5,11))+j
 		cam.look_at(truck.to_global(Vector3(-2,3.5,-5)))
 	elif driving:
-		cam.fov=61
+		cam.fov=61.+(4.*smoothstep(4.,14.,absf(speed)) if campaign.active else 0.)
+		if campaign.active and page=="" and Input.is_physical_key_pressed(KEY_Q):
+			cam.fov=78.
+			cam.position=truck.to_global(Vector3(0,2.99,-1.4))
+			cam.look_at(truck.to_global(Vector3(0,.35,11.)))
+			return
+		if campaign.active and campaign.hood_view and page!="passage":
+			cam.fov=71.
+			cam.position=truck.to_global(Vector3(0,2.52,-3.69))
+			cam.look_at(truck.to_global(Vector3(0,.92,-17)))
+			return
 		var pivot=truck.position+Vector3.UP*2.7
-		var eye=pivot+Basis(Vector3.UP,yaw)*Vector3(0,2.4,9.3)
+		var lift=events.chase_lift() if campaign.active else 0.
+		var eye=pivot+Basis(Vector3.UP,yaw)*Vector3(0,2.4+lift,9.3)
 		var query=PhysicsRayQueryParameters3D.create(pivot,eye,1,[truck.get_rid()])
 		var hit=get_world_3d().direct_space_state.intersect_ray(query)
 		cam.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
@@ -705,8 +769,15 @@ func update_cargo_pause():
 		crate.process_mode=Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 func _physics_process(dt):
+	if page=="tickets" and journal.tick(self,dt): return
+	if campaign.active:
+		campaign.saved_flash=maxf(0.,campaign.saved_flash-dt)
+		if page=="passage":
+			campaign.remaining_cut-=dt
+			if campaign.remaining_cut<=0.: campaign.complete_cut(self)
 	if city and not bodies.is_empty(): update_cargo_pause()
 	if city and city.mode not in ["shift","brief"]: return
+	if campaign.active: campaign.yielding=events.tick(self,dt)
 	if page=="city_load":
 		var fraction=[]
 		var state=ResourceLoader.load_threaded_get_status(loading_scene,fraction)
@@ -734,15 +805,28 @@ func _physics_process(dt):
 		else:
 			walk(dt)
 	if driving and page=="":
-		engine.pitch_scale=1+abs(speed)*0.08
+		if campaign.active:
+			# The motor climbs and drops through three gears. Smooth the
+			# transition so letting go of a key never snaps to idle.
+			var v=absf(speed)
+			var rpm=1.+v*.16 if v<5. else (1.22+(v-5.)*.122 if v<10. else 1.36+(v-10.)*.10)
+			if Input.is_physical_key_pressed(KEY_W): rpm+=.075
+			engine.pitch_scale=lerpf(engine.pitch_scale,rpm,1.-exp(-dt*7.))
+			engine.volume_db=lerpf(-28.,-23.,minf(1.,v/14.5))
+		else:
+			engine.pitch_scale=1+abs(speed)*0.08
+			engine.volume_db=-25.
 		if not engine.playing:
 			engine.play()
 	else:
+		if campaign.active: world.brake_lenses.emission_enabled=false
 		engine.stop()
 	var capture=page=="" and (driving or not overhead)
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	sync_speech()
-	if sites_root: sites_root.update(truck.position if driving else player.position,book,dt)
+	if sites_root:
+		sites_root.presentation(page,arrived,options["Sudden sounds"])
+		sites_root.update(truck.position if driving else player.position,book,dt)
 	if page=="loading_film":
 		if film.tick(self,dt): action("skip_film")
 	elif page!="brief" and not (city and city.mode=="brief"): camera_pose()
@@ -750,11 +834,39 @@ func _physics_process(dt):
 
 func finish():
 	book.close()
+	if campaign.active and book.entry=="Cleared" and campaign.to_stop!=1:
+		journal_saved=journal.persist(self)
+		if not journal_saved:
+			page="journal_error"
+			return
 	checkpoint.clear_finished()
 	page="letters" if chapter else "debrief"
 
 func action(key):
+	if key.begins_with("ticket"):
+		if key=="tickets" and page in ["letters","title"] and journal.available(): journal.begin(self)
+		elif page=="tickets": journal.action(self,key)
+		ui.queue_redraw()
+		return
 	match key:
+		"incident0","incident1","incident2":
+			campaign.resolve(self,int(key.right(1)))
+		"incident_save":
+			if page!="incident": return
+			saving_event=true
+			action("save_shift")
+		"next_leg":
+			campaign.next(self)
+		"ride":
+			if page=="leg": campaign.launch(self,true)
+			elif page=="board" and driving: campaign.ride_with_adel(self)
+		"skip_ride":
+			campaign.complete_cut(self)
+		"detour":
+			if page=="leg" and campaign.to_stop==3:
+				campaign.detour=not campaign.detour
+		"journal_skip":
+			if page=="journal_error": page="letters"
 		"profile":
 			page="profile"
 			preview_turn=0
@@ -776,8 +888,11 @@ func action(key):
 				ui.queue_redraw()
 			else: get_tree().change_scene_to_file(loading_scene)
 			return
-		"chapter":
+		"chapter","classic_chapter":
 			if page not in ["title","brief"]: return
+			if key=="chapter":
+				campaign.begin(self)
+				plan=[2,3,3]
 			shift=Morning.VARIANT
 			chapter=true
 			start_dispatch()
@@ -797,15 +912,22 @@ func action(key):
 		"handoff":
 			if page in ["","arrival","signed","board"]: Manifest.offer(self)
 		"give_more","give_less":
-			if page=="handoff":
+			if page=="handoff" or (campaign.active and page=="arrival" and give_count>0):
 				give_count=clampi(give_count+(1 if key=="give_more" else -1),1,Manifest.available(self,arrived))
 		"send_load":
+			if campaign.active and page=="arrival" and give_count>0:
+				if give_count>Manifest.available(self,arrived): return
+				page="handoff"
 			Manifest.sign(self)
 		"drive_on":
+			if campaign.active and page=="leg":
+				campaign.launch(self,false)
+				return
 			page=""
 			if not driving: drive_toggle()
 		"call_hala","leave_now":
-			Morning.choose(self,key=="call_hala")
+			if campaign.active: campaign.choose(self,key=="call_hala")
+			else: Morning.choose(self,key=="call_hala")
 		"continue_shift":
 			if page not in ["title","brief"]: return
 			checkpoint.refresh()
@@ -814,12 +936,17 @@ func action(key):
 		"return_to_start":
 			page="brief" if city else "title"
 		"save_shift","replace_shift":
-			if page not in ["board","replace_shift"] or not city: return
+			if page not in ["board","replace_shift","incident"] or not city: return
 			if key=="save_shift": checkpoint.refresh()
 			if key=="save_shift" and (checkpoint.unreadable or (checkpoint.saved and not checkpoint.owned())):
 				page="replace_shift"
 			else:
-				page="saved_shift" if checkpoint.write(self) else "save_error"
+				if not checkpoint.write(self): page="save_error"
+				elif saving_event:
+					campaign.saved_flash=2.
+					saving_event=false
+					page="incident"
+				else: page="saved_shift"
 		"cancel_shift":
 			leave_dispatch(true)
 			return
@@ -853,12 +980,17 @@ func action(key):
 			if book.entry=="Pending" and (page=="board" or (page=="note" and note_back=="plan")):
 				planning_note=""
 				page="plan"
-		"board","debrief","credits","sources","closing","letters":
-			page=key
+		"board","debrief","credits","sources","closing","letters","notebook":
+			if key=="board" and saving_event:
+				page="incident"
+				saving_event=false
+			else: page=key
 		"present","inland","check":
+			if campaign.active and (key!="present" or page!="border"): return
 			pending=key
 			wait=3.0
 			page="wait"
+			if campaign.active: action("skip")
 		"skip":
 			if page!="wait":
 				return
@@ -872,6 +1004,7 @@ func action(key):
 					if page=="storage":
 						for id in book.ids("storage")+book.ids("yard"):
 							hide_crate(id)
+						if campaign.active: action("transfer")
 				"inland":
 					book.inland()
 					if chosen_stop in [4,5]:
@@ -884,7 +1017,7 @@ func action(key):
 					book.verify()
 					page="board"
 		"transfer":
-			if book.entry!="Cleared":
+			if book.entry!="Cleared" or page!="storage":
 				return
 			book.transfer()
 			truck.transform=route.frame(route.HANDOVER)
@@ -937,7 +1070,14 @@ func action(key):
 	ui.queue_redraw()
 
 func _input(e):
+	if page=="tickets" and journal.input(self,e):
+		get_tree().root.set_input_as_handled()
+		return
 	if city and city.mode not in ["shift","brief"]: return
+	if page=="passage" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		action("skip_ride")
+		return
 	if page=="loading_film" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		action("skip_film")
@@ -980,7 +1120,13 @@ func _input(e):
 	var k=e.physical_keycode
 	if city: get_viewport().set_input_as_handled()
 	if page!="":
-		if page=="loading_film":
+		if page=="passage":
+			if k in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE,KEY_W]: action("skip_ride")
+		elif page=="arrival" and campaign.active and k in [KEY_F,KEY_ESCAPE]:
+			action("play")
+		elif page=="leg" and k==KEY_W:
+			action("drive_on")
+		elif page=="loading_film":
 			if k in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE]: action("skip_film")
 		elif page=="plan" and k in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_MINUS,KEY_EQUAL,KEY_PLUS,KEY_KP_ADD,KEY_KP_SUBTRACT]:
 			ui.focus=0
@@ -988,11 +1134,13 @@ func _input(e):
 				plan_row=posmod(plan_row+(1 if k==KEY_DOWN else -1),3)
 			else:
 				adjust(plan_row,-1 if k in [KEY_LEFT,KEY_MINUS,KEY_KP_SUBTRACT] else 1)
-		elif page=="handoff" and k in [KEY_LEFT,KEY_RIGHT]:
+		elif (page=="handoff" or (campaign.active and page=="arrival" and give_count>0)) and k in [KEY_LEFT,KEY_RIGHT]:
 			ui.focus=0
 			action("give_less" if k==KEY_LEFT else "give_more")
 		elif page=="handoff" and k==KEY_ESCAPE:
 			action("play")
+		elif page=="board" and k==KEY_J and campaign.can_ride(self) and (strapped or not book.ids("truck")):
+			action("ride")
 		elif page=="board" and k==KEY_P:
 			action("plan")
 		elif page in ["board","plan","note"] and k in [KEY_1,KEY_2,KEY_3]:
@@ -1016,11 +1164,15 @@ func _input(e):
 		return
 	match k:
 		KEY_V:
-			overhead=not overhead
+			if campaign.active and driving: campaign.hood_view=not campaign.hood_view
+			else: overhead=not overhead
 		KEY_M,KEY_ESCAPE,KEY_TAB:
 			page="board"
 		KEY_F:
-			drive_toggle()
+			if not driving and campaign.can_continue(self) and site_here()==arrived: action("next_leg")
+			else: drive_toggle()
+		KEY_J:
+			if campaign.active and driving: campaign.ride_with_adel(self)
 		KEY_E:
 			if not driving: interact()
 		KEY_T:
@@ -1030,7 +1182,9 @@ func _input(e):
 		KEY_B:
 			if dolly and not driving: interact(true)
 		KEY_Q:
-			drop()
+			if not driving: drop()
+		KEY_DELETE,KEY_BACKSPACE:
+			campaign.recover(self)
 		KEY_R:
 			for id in carried:
 				held_angles[id]+=PI/2

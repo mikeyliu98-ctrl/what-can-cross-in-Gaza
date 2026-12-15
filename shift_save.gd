@@ -3,6 +3,8 @@ extends RefCounted
 # A separate local slot. The exploration journal can autosave without
 # overwriting dispatch and the two can be resumed independently.
 const FORMAT=1
+const CITY_FORMAT=2
+const Drive=preload("res://campaign_drive.gd")
 const Ledger=preload("res://ledger.gd")
 const BOOK=["minutes","entry","incident","coordinator","affected","meals","record","crates","sites"]
 const SHIFT=["shift","chosen_stop","plan","arrived","fuel","next_clock","strapped","driving","dolly","overhead","yaw","pitch","carried","held_angles"]
@@ -46,7 +48,7 @@ func read_file(filename):
 	return data if valid(data) else {}
 
 func valid(d):
-	if not d is Dictionary or d.get("format")!=FORMAT or not d.get("id") is String: return false
+	if not d is Dictionary or d.get("format") not in [FORMAT,CITY_FORMAT] or not d.get("id") is String: return false
 	if d.id.length()!=32 or not d.id.is_valid_hex_number(false): return false
 	if not d.has_all(SHIFT) or not d.get("book") is Dictionary or not d.book.has_all(BOOK): return false
 	if not d.shift is int or d.shift<0 or d.shift>=Ledger.new().data.variants.size(): return false
@@ -54,6 +56,7 @@ func valid(d):
 	if d.get("chapter",false) and d.shift!=preload("res://before_noon.gd").VARIANT: return false
 	if not d.arrived is int or d.arrived< -1 or d.arrived>2: return false
 	if not d.chosen_stop is int or d.chosen_stop<0 or d.chosen_stop>5: return false
+	if d.format==FORMAT and "campaign" in d: return false
 	if not d.get("profile") is Array or d.profile.size()!=3: return false
 	for option in d.profile:
 		if not option is int or option<0 or option>2: return false
@@ -102,6 +105,7 @@ func valid(d):
 	for id in d.carried:
 		if not id is String or d.carried.count(id)!=1 or id not in b.crates or b.crates[id].state!="held" or not d.held_angles.get(id) is float: return false
 		if not is_finite(d.held_angles[id]): return false
+	if d.format==CITY_FORMAT and not Drive.valid(d): return false
 	return true
 
 func valid_pose(p):
@@ -109,9 +113,13 @@ func valid_pose(p):
 
 func write(game):
 	var profile=game.player.identity
+	if game.campaign.active: run_id=game.campaign.run_id
 	if run_id.is_empty(): run_id=Crypto.new().generate_random_bytes(16).hex_encode()
 	var data={"format":FORMAT,"chapter":game.chapter,"id":run_id,"profile":[profile.gender,profile.style,profile.tone],
 		"truck":game.truck.transform,"player":game.player.transform,"cargo":{},"book":{}}
+	if game.campaign.active:
+		data.format=CITY_FORMAT
+		data.campaign=game.campaign.snapshot(game)
 	for k in SHIFT: data[k]=game.get(k)
 	for k in BOOK: data.book[k]=game.book.get(k)
 	for id in game.bodies: data.cargo[id]=game.bodies[id].transform
@@ -147,6 +155,7 @@ func restore_manifest(game):
 	for k in SHIFT: game.set(k,data[k])
 	for k in BOOK: game.book.set(k,data.book[k])
 	game.book.data.sites=game.book.sites
+	if data.format==CITY_FORMAT: game.campaign.restore(game,data)
 	game.speed=0.
 	game.truck.transform=data.truck
 	game.player.transform=data.truck if game.driving else data.player

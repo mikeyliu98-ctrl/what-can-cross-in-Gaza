@@ -10,15 +10,29 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · 1.9.0 beta 4
+## Before Noon · 1.10.0 beta 1
 
-Dima has three people on the line. You have eight spaces for fourteen requests. At noon Sami loses his kitchen pump. Hala needs you to wait for a reply. Rana can use whatever ready-to-eat food you can spare.
+Select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
-Choose **Before Noon** for a fictional morning beginning at 09:50. **↑/↓** selects a partner and **←/→** changes the quantity. **1–3** plays a message. **Esc** returns to the load. Press **Enter** to have the crew pack, secure and depart. **Space** skips the opening shot. At a stop, park with **F**, choose the quantity to hand over and confirm with **Enter**. A signature takes five game minutes. The crew stops if access changes.
+| In the cab | Control |
+|---|---|
+| Accelerate, steer and reverse | W, A/D, S |
+| Brake, then park in the gold bay | Space, then F |
+| Switch between chase and forward views | V |
+| Look behind | Hold Q |
+| Rejoin the route when stopped | Delete or Backspace |
+| Open the map or dispatch | Tab or M |
+| Let Adel drive most of a long leg | J |
 
-Try four dry crates for Sami and four ready-to-eat crates for Hala. Take the same load twice and change just the answer to Dima’s call. Compare the three written replies and the log. The [campaign treatment and production plan](docs/before-noon.md) describes the playable chapter and four proposed follow-ups. The chapter adds written dialogue. Only the existing recorded lines have Arabic audio and bilingual subtitles.
+Follow the arrows to cargo entry. Press **Return** to transfer the load. At 10:34, leave for Sami’s kitchen or wait for Hala and miss the noon cutoff. With only ready food, leaving early takes you straight to Rana. Hold **W** to begin the next drive. The route crosses city streets with one destination at a time. Taking over from Adel leaves you the last 66 metres. Either way, fuel and time are charged once per leg. Backtracking costs no extra game time.
 
-The [citywide campaign workplan](docs/campaign-workplan.html) maps the proposed chapters and includes an interactive timing example. Open the HTML file in a browser to compare incidents or print the plan. The preview runs separately from the game.
+At a delivery, **←/→** changes the amount and **Return** confirms. The crew stops when the kitchen closes. **F** lets you walk instead. You can play without moving a single crate by hand. Watch for a crossing cart or a short decision at a stop. **Effects & subtitles → Quiet drive** turns off both. The new decisions use short on-screen prompts. Existing Arabic audio and bilingual subtitles remain available.
+
+On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up two illustrated tickets and decide what to do about the second address. Your first morning affects the clue. Taking 40 minutes to verify the address before driving to Sami matches the tickets in advance. **H** helps with the sketch. **Tab** skips the market drive. This preview ends with the runner’s answer. The notebook and full replies are optional.
+
+Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
+
+See the [campaign treatment](docs/before-noon.md) and [original workplan](docs/campaign-workplan.html) for the design and proposed later chapters. The plan’s interactive timing example runs in a browser.
 
 ## Walk the city
 
@@ -171,9 +185,9 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.9.0-beta.4-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.4-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
-## First trip
+## First trip in a single shift
 
 1. In **Single shift**, press **P** at the yard to choose quantities. Six ready-to-eat and six dry crates are available. The flatbed holds eight. Confirming replaces any manual load with the selected quantities. Leave the planner with **Esc** to review dispatch.
 2. **Load and drive** puts the crew to work. For optional manual play, choose **Handle crates by hand**. Press **E** to lift a crate and **E** again beside the flatbed. Use **T** to secure the load and **F** to enter.
@@ -207,7 +221,7 @@ mkdir -p ../build
 godot --headless --import
 godot --rendering-method gl_compatibility --audio-driver Dummy --script tools/bake_city.gd
 godot --headless --import
-godot --headless --export-release macOS ../build/WhatCanCross-1.9.0-macOS.zip
+godot --headless --export-release macOS ../build/WhatCanCross-1.10.0-macOS.zip
 ```
 
 The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
@@ -226,6 +240,19 @@ Before distributing on macOS, validate launch, keyboard and trackpad input, audi
 ## Checks
 
 Run after import. A failing assertion gives a nonzero exit status.
+
+The steering test drives both branches under keyboard input and checks actual parking. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
+
+```sh
+for rate in 10 30 60; do
+    godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
+done
+for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal campaign_navigation cedar; do
+    godot --headless --fixed-fps 60 --script "tests/$test.gd"
+done
+```
+
+Other game checks
 
 ```sh
 godot --headless --fixed-fps 60 --script tests/before_noon.gd

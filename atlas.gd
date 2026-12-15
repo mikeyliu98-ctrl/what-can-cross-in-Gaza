@@ -18,6 +18,7 @@ const START_SHIFT=Rect2(733,15,199,49)
 const FIT_ROUTE=START_SHIFT
 const SHIFT_ROW_HEIGHT=76
 const STOPS=preload("res://dispatch_route.gd").STOPS
+const Nav=preload("res://campaign_navigation.gd")
 const SHIFT_ROWS=Rect2(962,146,440,SHIFT_ROW_HEIGHT*6)
 var saved_view=[]
 var shift_selection=-1
@@ -224,18 +225,18 @@ func toggle_sites():
 		reset_view()
 	queue_redraw()
 
-# During a shift the road network stays live but the only destinations
-# are the six stops. Keep the player's journal zoom and tab for later.
+# Fit the active road in the campaign or the six stops in a single shift.
+# Keep the player's journal zoom and tab for later.
 func focus_shift():
 	if city.mode!="map" or not city.shift_game: return
-	if shift_selection<0: shift_selection=city.shift_game.target_stop()
+	if shift_selection<0 or Nav.enabled(city.shift_game): shift_selection=city.shift_game.target_stop()
 	if saved_view.is_empty(): saved_view=[pan,zoom,landmarks]
 	reset_drag()
 	landmarks=false
 	var game=city.shift_game
 	var area=Rect2(city.point(game.truck.global_position),Vector2.ZERO)
 	if not game.driving: area=area.expand(city.point(game.player.global_position))
-	for p in game.route.path: area=area.expand(p)
+	for p in Nav.active_path(game): area=area.expand(p)
 	var margin=Vector2(230,150)
 	var fit=(bounds.size-margin)/area.size.max(Vector2.ONE)/SCALE
 	zoom=clampf(minf(fit.x,fit.y),1.,20.)
@@ -254,6 +255,7 @@ func exit_shift():
 
 func set_shift_target(index):
 	var game=city.shift_game
+	if Nav.enabled(game): return
 	shift_selection=index
 	game.select_stop(index)
 	reveal(game.route.stop(index))
@@ -281,6 +283,7 @@ func shift_click(p):
 	elif RESUME.has_point(p): city.resume_shift(true)
 	elif OLD_TOWN.has_point(p): city.graphics.cycle(city)
 	elif FIT_ROUTE.has_point(p): focus_shift()
+	elif Nav.enabled(city.shift_game): return
 	elif bounds.has_point(p):
 		var game=city.shift_game
 		var pick=-1
@@ -305,7 +308,7 @@ func shift_click(p):
 func row_at(p):
 	if city.mode!="map": return -1
 	if city.shift_game:
-		if SHIFT_ROWS.has_point(p): return int((p.y-SHIFT_ROWS.position.y)/SHIFT_ROW_HEIGHT)
+		if not Nav.enabled(city.shift_game) and SHIFT_ROWS.has_point(p): return int((p.y-SHIFT_ROWS.position.y)/SHIFT_ROW_HEIGHT)
 		return -1
 	if shopping:
 		if SHOP_ROWS.has_point(p): return int((p.y-SHOP_ROWS.position.y)/69)
@@ -608,31 +611,47 @@ func draw_roam_symbols():
 # clear of the player arrow at a stop and use the same positions for input.
 func shift_marker(game,i):
 	var p=project(game.route.stop(i))-bounds.position
-	if zoom<8. and i!=game.target_stop():
+	if (zoom<8. or Nav.enabled(game)) and i!=game.target_stop():
 		return {"center":p,"label":Rect2()}
 	var side=-1 if i%2==0 else 1
-	var offset=Vector2.ONE*side
+	var above=side
+	if Nav.enabled(game):
+		side=1 if p.x<bounds.size.x*.5 else -1
+		var path=Nav.active_path(game)
+		above=-1 if path[-2].y>=path[-1].y else 1
+		if p.y<80.: above=1
+		elif p.y>bounds.size.y-80.: above=-1
+	var offset=Vector2(side,above)
 	var width=bold.get_string_size(STOPS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
 	var truck=project(city.point(game.truck.global_position))-bounds.position
 	var avatar=truck if game.driving else project(city.point(game.player.global_position))-bounds.position
 	if p.distance_to(avatar)<24. or p.distance_to(truck)<24.:
 		p+=offset*24.
-	var label=p+Vector2((width*.5+14)*side,25*side)
+	var label=p+Vector2((width*.5+14)*side,25*above)
 	return {"center":p,"label":Rect2(label-Vector2(width*.5,15),Vector2(width,30))}
 
 func draw_shift_symbols():
 	var game=city.shift_game
 	var line=PackedVector2Array()
-	for p in game.route.path: line.append(project(p)-bounds.position)
-	symbols.draw_polyline(line,dark,10,true)
-	symbols.draw_polyline(line,amber,5,true)
+	for p in Nav.active_path(game): line.append(project(p)-bounds.position)
+	if Nav.enabled(game):
+		var cue=Nav.trace(game)
+		if cue.along>.1:
+			symbols.draw_polyline(line,dark,7,true)
+			symbols.draw_polyline(line,muted,3,true)
+			line=line.slice(cue.meters.bsearch(cue.along,false))
+			line.insert(0,project(cue.foot)-bounds.position)
+	if line.size()>=2:
+		symbols.draw_polyline(line,dark,10,true)
+		symbols.draw_polyline(line,amber,5,true)
 	var target=game.target_stop()
 	var truck=project(city.point(game.truck.global_position))-bounds.position
 	var avatar=truck if game.driving else project(city.point(game.player.global_position))-bounds.position
 	var angle=game.truck.global_rotation.y if game.driving else game.player.global_rotation.y
 	# Draw the required stop last so it stays legible at city scale.
-	for j in STOPS.size():
-		var i=(target+1+j)%STOPS.size()
+	var visible_stops=Nav.pins(game)
+	for j in visible_stops.size():
+		var i=visible_stops[(visible_stops.find(target)+1+j)%visible_stops.size()]
 		var marker=shift_marker(game,i)
 		var p=marker.center
 		var rect=marker.label
@@ -646,7 +665,7 @@ func draw_shift_symbols():
 		symbols.draw_string(bold,rect.position+Vector2(0,21),STOPS[i],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,17,dark if i==target else tone)
 		symbols.draw_circle(p,14,dark,true,-1,true)
 		symbols.draw_arc(p,14,0,TAU,32,tone,2,true)
-		symbols.draw_string(bold,p+Vector2(-10,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,17,tone)
+		symbols.draw_string(bold,p+Vector2(-10,6),Nav.pin_label(game,i),HORIZONTAL_ALIGNMENT_CENTER,20,17,tone)
 	if not game.driving and truck.distance_to(avatar)>20.:
 		symbols.draw_rect(Rect2(truck-Vector2(10,10),Vector2(20,20)),pale)
 		symbols.draw_string(bold,truck+Vector2(-8,6),"T",HORIZONTAL_ALIGNMENT_CENTER,16,16,dark)
@@ -670,6 +689,9 @@ func draw_shift_map():
 	draw_rect(bounds,Color("20261f"))
 	symbols.queue_redraw()
 	draw_circle(Vector2(44,834),6,cyan)
+	if Nav.enabled(game):
+		draw_campaign_card(game,target)
+		return
 	text("You     ·     T   Parked truck     ·     Click a stop to mark it     ·     Scroll to zoom     ·     Drag to pan",59,841,19)
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional stops and route. No live access information.",35,878,17,muted)
 	text("SHIFT  %02d    /    ROUTE"%(game.shift+1),961,73,43,pale,title)
@@ -690,6 +712,59 @@ func draw_shift_map():
 	button(OLD_TOWN,city.graphics.NAMES[city.graphics.tier]+"    /    G")
 	text("Next stop    /    "+STOPS[target],964,833,21,amber,bold)
 	text("Travel by truck or on foot during your shift.",964,871,19,muted)
+
+func draw_campaign_card(game,target):
+	text("You     ·     T   Parked truck     ·     Scroll to zoom     ·     Drag to pan     ·     0   Fit route",59,841,19)
+	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional stops and route. No live access information.",35,878,17,muted)
+	text("BEFORE NOON",962,73,43,pale,title)
+	text("NEXT STOP" if game.campaign.stage<3 else "AT DESTINATION",963,121,18,muted,bold)
+	if game.campaign.stage<3:
+		draw_string(bold,Vector2(1201,121),"ETA    "+game.campaign.eta(),HORIZONTAL_ALIGNMENT_RIGHT,201,18,cyan)
+	box(962,142,440,187,Color("2d382f"))
+	box(962,142,5,187,amber)
+	text(STOPS[target],985,190,34,amber,title)
+	var cue=Nav.trace(game)
+	var at_bay=game.route.parked(target,game.truck.global_position)
+	var district="Staging yard" if target==1 else Nav.district(target)
+	text(district,985,222,21,pale)
+	var remaining=distance_label(Nav.distance(game))
+	draw_string(bold,Vector2(1241,222),"Here" if at_bay else remaining,HORIZONTAL_ALIGNMENT_RIGHT,136,20,amber)
+	box(985,247,391,4,Color("4b5a4d"))
+	var ratio=1. if at_bay else clampf(cue.along/maxf(cue.meters[-1],1.),0.,1.)
+	if ratio>0.: box(985,247,391*ratio,4,amber)
+	var action=Nav.guidance(game)
+	if not game.driving:
+		if at_bay: action="M    Open dispatch"
+		elif not game.book.ids("truck"): action="M    Choose your load" if target==1 else "M    Check dispatch"
+		else: action="F    Get in the truck"
+	text(action,985,296,22,pale,bold)
+	if target in game.route.SITES:
+		text("PARTNERS",963,377,18,muted,bold)
+		draw_string(bold,Vector2(1201,377),"SIGNED",HORIZONTAL_ALIGNMENT_RIGHT,201,18,muted)
+		for j in 3:
+			var i=game.route.SITES[j]
+			var s=game.book.sites[j]
+			var y=397+j*72
+			var tone=amber if target==i else pale
+			box(963,y,438,1,Color("424f44"))
+			text(s.lead+"    /    "+Nav.district(i),964,y+30,21,tone,bold)
+			draw_string(bold,Vector2(1284,y+29),"%d / %d"%[s.received,s.need],HORIZONTAL_ALIGNMENT_RIGHT,111,21,tone)
+			text(s.access if s.received<s.need else "Request filled",964,y+56,18,muted)
+	else:
+		text("TRUCK",963,377,18,muted,bold)
+		for j in 2:
+			var kind="R" if j==0 else "D"
+			var y=397+j*60
+			box(963,y,438,1,Color("424f44"))
+			text(game.book.cargo[kind].name,964,y+38,21,pale,bold)
+			draw_string(bold,Vector2(1284,y+38),str(game.book.ids("truck",kind).size()),HORIZONTAL_ALIGNMENT_RIGHT,111,21,pale)
+	button(TRAVEL,("Resume driving" if game.driving else "Resume walking")+"    /    Enter",true)
+	button(RESUME,"Dispatch    /    M")
+	button(OLD_TOWN,city.graphics.NAMES[city.graphics.tier]+"    /    G")
+	draw_line(Vector2(964,842),Vector2(997,842),amber,4)
+	text("Route",1009,849,19,pale)
+	draw_line(Vector2(1100,842),Vector2(1133,842),muted,3)
+	text("Travelled",1145,849,19,pale)
 
 func distance_label(meters):
 	return "%.1f km"%(meters/1000) if meters>=1000 else "%d m"%roundi(meters)

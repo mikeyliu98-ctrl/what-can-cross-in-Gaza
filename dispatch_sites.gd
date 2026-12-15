@@ -17,6 +17,16 @@ var staff=[]
 var arms=[]
 var stock=[]
 var cook
+var rana
+var hala
+var entry
+var at_desk=-1
+var signed=false
+var foley=true
+var previous_lines=0
+var scribble
+var strokes
+var campaign=false
 var steam
 var cube=BoxMesh.new()
 var pieces=[]
@@ -51,10 +61,12 @@ func street_notice(city,route):
 
 func build(city,route,book):
 	prepare(city)
+	campaign=route.campaign
 	for i in route.DISTANCES.size():
 		var section=world.group(self)
 		section.transform=route.frame(route.DISTANCES[i])
 		sections.append(section)
+		if i==4 and campaign: continue
 		bay(0,0,6.8,9.,GOLD)
 		match i:
 			0: yard(section)
@@ -115,7 +127,7 @@ func signboard(parent,x,y,z,width,color,title,arabic,size):
 
 func attendant(parent,p,yaw,variant,gender,style,worker,task=""):
 	# Configure before _ready so residents here have free hands.
-	var actor=preload("res://walker.gd").new()
+	var actor=preload("res://cedar_steward.gd").new() if task=="register" else preload("res://walker.gd").new()
 	actor.npc=true
 	actor.crew=worker
 	actor.variant=variant
@@ -123,7 +135,7 @@ func attendant(parent,p,yaw,variant,gender,style,worker,task=""):
 	actor.identity.style=style
 	actor.identity.tone=variant%3
 	actor.carries=false
-	actor.activity=task
+	actor.activity="" if task=="register" else task
 	actor.position=p
 	actor.scale=Vector3.ONE*(.93+.024*(variant%5))
 	parent.add_child(actor)
@@ -167,24 +179,24 @@ func yard(parent):
 				box(x,.06+i*.135,-3.65+end*.36,1.42,.09,.12,"8e6445")
 	attendant(parent,Vector3(-4.68,.04,-2.16),-.7,1,0,1,true)
 
-func gate(parent,entry):
-	var color=SEA if entry else BLUE
+func gate(parent,is_entry):
+	var color=SEA if is_entry else BLUE
 	for side in [-1,1]:
 		var x=side*4.05
 		box(x,2.41,-5,.18,4.82,.18,STEEL)
 		box(x,.52,-5,.55,1.04,.7,color)
 		for i in 3:
 			box(x,.24+i*.3,-5,.56,.11,.71,CREAM)
-	signboard(parent,0,4.95,-5,8.35,color,"CARGO ENTRY" if entry else "INLAND PASSAGE",
-		"دخول الشحنات" if entry else "العبور الداخلي",.52)
-	floor_text(parent,"ENTRY" if entry else "INLAND",0,3.8)
+	signboard(parent,0,4.95,-5,8.35,color,"CARGO ENTRY" if is_entry else "INLAND PASSAGE",
+		"دخول الشحنات" if is_entry else "العبور الداخلي",.52)
+	floor_text(parent,"ENTRY" if is_entry else "INLAND",0,3.8)
 	flush(parent)
 	var arm=world.group(parent,Vector3(-3.92,1.03,-4.58))
 	arms.append(arm)
 	for j in 16:
 		box((j+.5)*.49,0,0,.49,.155,.14,CREAM if j%2==0 else "ba4436")
 	flush(arm)
-	attendant(parent,Vector3(4.05,.04,-2.8),1.96,6 if entry else 7,1,0,true)
+	attendant(parent,Vector3(4.05,.04,-2.8),1.96,6 if is_entry else 7,1,0,true)
 
 # Each signed receipt adds a strapped carton behind the right-of-way.
 # One draw per stack, with no additional physics bodies.
@@ -202,7 +214,6 @@ func stockpile(parent,book,i):
 			box(9.,y,z+side*.26,.764,.55,.047,"ffdfad")
 		box(8.62,y,z,.015,.122,.22,CREAM)
 		box(8.61,y+.018,z,.01,.025,.16,STEEL)
-		if i==0: box(8.83+n*.049,.949,1.176,.021,.009,.021,BLUE)
 	var draw=flush(parent)
 	draw.visibility_range_end=48.
 	draw.visibility_range_end_margin=3.
@@ -254,31 +265,44 @@ func shelter(parent):
 	# Folded blankets bound with cotton tape, high seams on the fold.
 	for j in 4:
 		var y=.973+j*.146
-		var z=.40+.026*(j%2)
+		var z=1.27+.026*(j%2)
 		var c=Color(["466067","d0b58a","925446","587c78"][j])
 		box(9.,y,z,.54,.14,.79,c)
 		box(8.726,y-.017,z,.012,.014,.78,c.darkened(.38))
 		for side in [-1,1]: box(9.,y,z+side*.24,.568,.148,.037,CREAM)
-	# Rana's register lies open next to Adel's pencil. The ink marks
-	# share the carton batch so they also survive revisits and reloads.
-	box(8.96,.908,1.29,.445,.016,.68,"6a4635")
+	# The edge nearest the writer carries the five receipt marks.
+	flush(parent)
+	for n in 5:
+		var tip=rana.POINT+Vector3(rana.STEP*n,0,.01)
+		box(tip.x,.944,tip.z,.01,.004,.021,BLUE)
+	strokes=flush(parent).multimesh
+	strokes.visible_instance_count=0
+	box(8.96,.908,.333,.445,.016,.68,"6a4635")
 	for side in [-1,1]:
-		var z=1.29+side*.157
+		var z=.333+side*.157
 		box(8.96,.928,z,.41,.026,.30,CREAM)
 		box(9.114,.944,z-.016,.011,.003,.201,"975740")
-		box(8.95,.942,z+.103,.336,.002,.003,"b0937e")
+		box(8.95,.942,z-.04,.336,.002,.003,"b0937e")
 		for j in 6:
-			var x=8.83+j*.049
+			var x=8.842+j*.049
 			box(x-.014,.942,z,.001,.001,.264,"b4aa93")
 			# Short strokes stand in for handwriting. No real names.
 			for k in 4:
-				box(x+.002*sin(j+k),.943,z+.054-k*.046,.004+.003*(k%2),.002,
+				box(x+.002*sin(j+k),.943,z+.108-k*.041,.004+.003*(k%2),.002,
 					.013+.006*((j+2*k+side+2)%5),"5f665e")
-	box(8.684,.912,1.25,.019,.02,.335,GOLD)
-	box(8.684,.912,1.406,.021,.022,.021,"909480")
-	box(8.684,.912,1.424,.019,.02,.018,"34302b")
-	box(8.684,.912,1.074,.013,.014,.019,"c69e68")
-	box(8.684,.912,1.061,.007,.008,.009,"322e26")
+	# Frayed green bookmark and a binding seam, visible in the close-up.
+	box(8.957,.941,.334,.437,.005,.008,"856139")
+	box(8.723,.942,.282,.146,.006,.02,SEA)
+	box(8.686,.918,.282,.032,.006,.018,"226558")
+	scribble=AudioStreamPlayer3D.new()
+	scribble.position=rana.POINT
+	scribble.volume_db=-6.
+	scribble.max_distance=7.
+	parent.add_child(scribble)
+	if campaign:
+		entry=preload("res://cedar_entry.gd").new()
+		parent.add_child(entry)
+		entry.fit(world)
 
 func kitchen(parent):
 	posts(7.,5.25)
@@ -338,6 +362,86 @@ func gardens(parent):
 	plants.place(Souq.JASMINE,Vector3(9.,1.16,.45),Vector3.LEFT,Color.WHITE,Vector3.ONE*.68)
 	plants.build(parent)
 
+func table_details(parent,i):
+	# A single nearby draw call for the small metalwork, glaze and props.
+	# Nothing extends into the loading lattice at x=6,7,8.
+	var m=preload("res://architecture.gd").new()
+	parent.add_child(m)
+	m.begin()
+	var wood=m.TIMBER
+	var brass=m.BRASS
+	var ceramic=m.MARBLE
+	if i==1:
+		# A copper backsplash rail with bowls, shared ladles and a dented lid.
+		var copper=Color("da9859")
+		m.beam(Vector3(9.18,1.48,.57),Vector3(9.18,1.48,1.56),.018,copper,brass)
+		for j in 3:
+			var p=Vector3(9.16,1.48,.72+j*.176)
+			var q=p+Vector3(-.064,-.302-.084*(j%2),0)
+			m.beam(p+Vector3(.034,.024,0),q,.015,m.IRON,brass)
+			m.drum(q-Vector3.UP*.064,.019,.066,copper,brass,12,.065)
+			m.drum(q+Vector3.UP*.003,.059,.002,Color("875238"),brass)
+		m.drum(Vector3(9.22,.604,.99),.128,.01,copper,brass)
+		m.dome(Vector3(9.22,.611,.99),.124,.043,copper,brass,14)
+		m.drum(Vector3(9.22,.649,.99),.017,.026,m.IRON,brass)
+		# A halved lemon, seeds and a sprig on the cutting board.
+		m.box(Vector3(8.78,.612,.924),.218,.023,.163,Color("a67145"),wood)
+		m.drum(Vector3(8.77,.624,.911),.014,.042,Color("d69315"),0,12,.044)
+		m.drum(Vector3(8.77,.665,.911),.043,.003,Color("ffe5a7"),0,12)
+		for n in 7:
+			var radial=Vector3.RIGHT.rotated(Vector3.UP,TAU*n/7)
+			m.beam(Vector3(8.77,.669,.911)+radial*.006,Vector3(8.77,.669,.911)+radial*.037,.009,Color("edc14c"))
+		m.planter(Vector3(9.28,.6,1.51),.19)
+		# A crate of lemons under the awning. Leave the walking aisle free.
+		var fruit=Souq.new()
+		for j in 2:
+			var p=Vector3(7.21+j*.694,.45,2.1)
+			m.box(p,.657,.05,.64,Color("995739"),wood)
+			for side in [-1,1]:
+				m.box(p+Vector3(side*.31,.07,0),.035,.162,.641,m.WOOD,wood)
+				m.box(p+Vector3(0,.07,side*.30),.641,.162,.047,m.WOOD,wood)
+				for k in [-1,1]:
+					m.box(p+Vector3(side*.265,-.21,.26*k),.05,.42,.05,m.WOOD,wood)
+			fruit.place(Souq.FRUIT,p+Vector3.UP*.08,Vector3.LEFT,Color("e9be3f" if j==0 else "ce6032"))
+		fruit.build(parent)
+	else:
+		# Low limewashed garden wall and tiled bench. Two enamel cups
+		# belong to Hala and her sister. A string of twine binds the stack.
+		m.box(Vector3(9.52,.341,0.),.152,.66,4.809,Color("cdb286"),m.BLOCK)
+		m.box(Vector3(9.5,.695,0.),.18,.042,4.832,Color("366f77"),m.INLAY)
+		m.box(Vector3(7.40,.41,2.214),1.81,.12,.43,m.WOOD,wood)
+		for side in [-1,1]:
+			m.box(Vector3(7.4+side*.753,.21,2.214),.102,.409,.385,Color("8a5329"),wood)
+		m.planter(Vector3(8.95,.058,2.061),.566,true)
+		m.planter(Vector3(6.10,.058,2.175),.536)
+		for j in 2:
+			var p=Vector3(8.744+.182*j,.903,.751-.065*j)
+			m.drum(p,.038,.105,m.TRIM,ceramic,12,.047)
+			m.drum(p+Vector3.UP*.097,.05,.009,Color(BLUE),ceramic)
+			m.drum(p+Vector3.UP*.107,.041,.002,Color("764628"))
+			m.beam(p+Vector3(.002,.063,.029),p+Vector3(.003,.060,.076),.014,m.TRIM,ceramic)
+			m.beam(p+Vector3(.003,.060,.076),p+Vector3(.002,.024,.044),.015,m.TRIM,ceramic)
+		m.lamp(Vector3(7.683,2.755,1.79),.17)
+		m.lamp(Vector3(6.365,2.755,-1.98),.10)
+	var view=m.bake()
+	view.visibility_range_end=33.
+	view.visibility_range_end_margin=3.
+
+func pennant(parent,color):
+	# Delineate the near corner from the cab. The low edge is above the
+	# sign and the innermost edge stays outside the painted parking bay.
+	box(4.79,4.23,2.95,.069,2.04,.066,STEEL)
+	box(4.23,5.183,2.95,1.31,.048,.045,GOLD)
+	box(4.79,5.268,2.95,.093,.092,.093,GOLD)
+	for x in [3.77,4.567]:
+		box(x,5.162,2.95,.044,.127,.062,CREAM)
+	var flag=Souq.new()
+	flag.place(Souq.CLOTH,Vector3(4.161,5.141,2.95),Vector3.BACK,Color(color).lightened(.08),Vector3(.986,1.379,1.37))
+	flag.build(parent)
+	var canvas=parent.get_child(-1)
+	canvas.visibility_range_end=116.
+	canvas.visibility_range_end_margin=6.
+
 func station(parent,i,book):
 	var site=book.sites[i]
 	var color=[SEA,RUST,BLUE][i]
@@ -366,18 +470,27 @@ func station(parent,i,book):
 	bounce.distance_fade_length=6.
 	parent.add_child(bounce)
 	signboard(parent,7.,3.13,2.82,4.7,color,site.name.to_upper(),TITLES[i],.42)
-	floor_text(parent,"RECEIVE  /  "+site.kind,7.,1.85)
+	if campaign:
+		pennant(parent,color)
+		var mark=world.sign_text(parent,"RECEIVE  /  "+site.kind,Vector3(6.23,.063,1.51),.338,CREAM)
+		mark.rotation.x=-PI/2
+		mark.visibility_range_end=27.
+	else: floor_text(parent,"RECEIVE  /  "+site.kind,7.,1.85)
 	if i==1:
 		cook=attendant(parent,Vector3(9.1,.04,-.31),PI,6,1,2,false,"cook")
+	elif i==0:
+		rana=attendant(parent,Vector3(9.06,.04,-.20),2.75,2,0,1,false,"register")
 	else:
-		attendant(parent,Vector3(8.82,.04,-.41),2.1,2 if i==0 else 5,0,1,false)
+		hala=attendant(parent,Vector3(8.82,.04,-.41),2.1,5,0,1,false)
 	# Workbench along the far edge. Lower the kitchen stove to match
 	# the reach of the stirring animation, leaving the crate slots free.
 	var h=.56 if i==1 else .86
-	box(9.,h,.84,.73,.08,1.8,"b88b60")
-	for x in [8.72,9.28]:
-		for z in [.02,1.61]: box(x,h*.5,z,.065,h,.065,STEEL)
+	if not campaign or i!=0:
+		box(9.,h,.84,.73,.08,1.8,"b88b60")
+		for x in [8.72,9.28]:
+			for z in [.02,1.61]: box(x,h*.5,z,.065,h,.065,STEEL)
 	if i!=0:
+		if campaign: table_details(parent,i)
 		box(8.91,h+.064,1.27,.33,.045,.46,CREAM)
 		box(8.86,h+.093,1.27,.018,.016,.27,BLUE)
 	match i:
@@ -410,6 +523,11 @@ func station(parent,i,book):
 				steam.add_child(draw)
 		2: gardens(parent)
 
+func presentation(page:String,arrived:int,effects=true):
+	at_desk=arrived if page in ["arrival","incident","handoff","signed"] else -1
+	signed=page=="signed"
+	foley=effects
+
 func update(eye:Vector3,book,elapsed):
 	for section in sections:
 		section.visible=section.global_position.distance_squared_to(eye)<155.*155.
@@ -417,6 +535,22 @@ func update(eye:Vector3,book,elapsed):
 		var distance2=actor.global_position.distance_squared_to(eye)
 		actor.visible=distance2<50.*50.
 		actor.attention=eye+Vector3.UP*1.52 if distance2<6.*6. else null
+	if entry: entry.advance(eye,at_desk==0,elapsed,foley)
+	rana.register(book.sites[0].received,at_desk==0 and signed)
+	rana.work_near=at_desk==0 or rana.global_position.distance_squared_to(eye)<22.*22.
+	var lines=rana.lines
+	if rana.writing:
+		lines=mini(lines,rana.starting_line+maxi(0,1+floori((rana.writing_time-.35)/.32+.00001)))
+		if lines>previous_lines and foley:
+			if not scribble.stream: scribble.stream=preload("res://cedar_entry.gd").scratch()
+			scribble.pitch_scale=.97+.025*(lines%3)
+			scribble.play()
+	if strokes.visible_instance_count!=lines: strokes.visible_instance_count=lines
+	previous_lines=lines
+	if at_desk>=0:
+		var actor=[rana,cook,hala][at_desk]
+		actor.attention=actor.get_parent().to_global(Vector3(4.27,1.66,-.16))
+	if rana.writing: rana.attention=rana.get_parent().to_global(rana.POINT)
 	for i in arms.size():
 		var opened=book.entry=="Cleared" if i==0 else book.sites[2].access=="Open"
 		arms[i].rotation.z=move_toward(arms[i].rotation.z,1.51 if opened else 0.,elapsed*2.2)

@@ -1,0 +1,201 @@
+extends RefCounted
+
+# A completed run belongs to the story, independently of the resumable shift
+# and the free-roam journal. Replaying a receipt after an interrupted close
+# must not erase the next day's decision.
+const Events=preload("res://campaign_events.gd")
+const Trip=preload("res://ticket_trip.gd")
+const Sketch=preload("res://ticket_sketch.gd")
+const VERSION=1
+var path=""
+var record={}
+var origin="title"
+var stage=""
+var trip
+var offset=2
+var hint=""
+
+func setup(journal_path:String):
+	path=journal_path+".campaign"
+	record=_read(path)
+
+func available()->bool:
+	return not record.is_empty()
+
+func recent()->Array:
+	return record.get("recent",[]).duplicate()
+
+func _digest(bytes):
+	return preload("res://shift_save.gd").new().digest(bytes)
+
+func _valid(value)->bool:
+	if not value is Dictionary or value.get("format")!=VERSION: return false
+	if not value.get("run") is String or value.run.is_empty(): return false
+	if not value.get("callback") is String or not value.get("outcome") is String: return false
+	if value.outcome!="" and value.outcome not in Events.NOTES: return false
+	if value.get("choice") not in ["","visit","verify"]: return false
+	if value.get("north","Pending") not in ["Pending","Open","Closed"]: return false
+	if not value.get("verified",false) is bool: return false
+	if not value.get("meals",false) is bool: return false
+	if not value.get("recent") is Array or value.recent.size()>2: return false
+	for outcome in value.recent:
+		if not outcome is String or outcome not in Events.NOTES: return false
+	for key in ["promised","signed"]:
+		if not value.get(key) is Array or value[key].size()!=3: return false
+		for i in 3:
+			var n=value[key][i]
+			if not n is int or n<0 or n>[5,5,4][i]: return false
+	if not value.get("held") is Dictionary: return false
+	for kind in ["R","D"]:
+		var n=value.held.get(kind)
+		if not n is int or n<0 or n>6: return false
+	return true
+
+func _read(file_path):
+	if not FileAccess.file_exists(file_path): return {}
+	var file=FileAccess.open(file_path,FileAccess.READ)
+	if not file or file.get_length()<=32 or file.get_length()>16384: return {}
+	var expected=file.get_buffer(32)
+	var bytes=file.get_buffer(file.get_length()-32)
+	if _digest(bytes)!=expected: return {}
+	var value=bytes_to_var(bytes)
+	return value if _valid(value) else {}
+
+func _write(value):
+	if path.is_empty() or not _valid(value): return false
+	var bytes=var_to_bytes(value)
+	var temp=path+".tmp"
+	var file=FileAccess.open(temp,FileAccess.WRITE)
+	if not file: return false
+	file.store_buffer(_digest(bytes))
+	file.store_buffer(bytes)
+	file.flush()
+	var ok=file.get_error()==OK
+	file.close()
+	if not ok or _read(temp)!=value: return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(path))!=OK: return false
+	record=value
+	return true
+
+func persist(game)->bool:
+	var run=game.campaign.run_id
+	if record.get("run")==run: return true
+	var signed=[]
+	for site in game.book.sites: signed.append(int(site.received))
+	var held={}
+	for kind in ["R","D"]:
+		held[kind]=0
+		for state in ["truck","zone","held","storage"]:
+			held[kind]+=game.book.ids(state,kind).size()
+	var history=recent()
+	var outcome=game.events.outcome()
+	if outcome:
+		history.append(outcome)
+		if history.size()>2: history.pop_front()
+	return _write({"format":VERSION,"run":run,"promised":game.plan.duplicate(),
+		"verified":game.campaign.verified,"north":game.book.sites[2].access,"meals":game.book.meals,
+		"signed":signed,"held":held,"outcome":outcome,"callback":game.events.callback(),
+		"recent":history,"choice":""})
+
+func begin(game):
+	if not available() or game.page not in ["title","letters","debrief"]: return
+	origin=game.page
+	game.page="tickets"
+	hint=""
+	offset=1 if record.outcome in ["checked","runner","copy"] else 2
+	game.ui.focus=0
+	if record.get("verified",false): offset=0
+	if record.choice!="":
+		stage="receipt"
+	else:
+		_start_trip(game)
+
+func _start_trip(game):
+	stage="drive"
+	trip=Trip.new()
+	trip.start(game)
+
+func _stop_trip(game):
+	if trip:
+		trip.finish(game)
+		trip=null
+
+func _desk(game):
+	if stage!="drive": return
+	_stop_trip(game)
+	stage="align"
+	game.ui.focus=0
+
+func action(game,key:String):
+	if game.page!="tickets": return
+	match key:
+		"ticket_back":
+			_stop_trip(game)
+			game.page=origin
+			stage=""
+		"ticket_drive":
+			if not trip: _start_trip(game)
+		"ticket_sketch":
+			_desk(game)
+		"ticket_guide":
+			_desk(game)
+			if stage=="align":
+				offset=0
+				hint="The grocer lined up the green stripe."
+		"ticket_up","ticket_down":
+			if stage=="align":
+				offset=clampi(offset+(-1 if key=="ticket_up" else 1),-2,2)
+				hint=""
+		"ticket_find":
+			if stage=="align":
+				if offset==0:
+					hint=""
+					stage="receipt" if record.choice else "choose"
+				else: hint="Slide the right ticket "+("up." if offset>0 else "down.")
+		"ticket_visit","ticket_verify":
+			if stage!="choose" or record.choice: return
+			var next=record.duplicate(true)
+			next.choice="visit" if key=="ticket_visit" else "verify"
+			if _write(next):
+				stage="receipt"
+				hint=""
+			else: hint="Couldn’t save. Check disk space and try again."
+	game.ui.focus=0
+	game.ui.queue_redraw()
+
+func input(game,e)->bool:
+	if game.page!="tickets": return false
+	if e is InputEventKey and e.pressed and not e.echo:
+		var k=e.physical_keycode
+		if k==KEY_ESCAPE:
+			action(game,"ticket_back")
+			return true
+		if stage=="drive":
+			if k==KEY_TAB:
+				action(game,"ticket_sketch")
+			elif k==KEY_H:
+				action(game,"ticket_guide")
+			elif trip.key(game,k):
+				action(game,"ticket_sketch")
+			return true
+		if stage=="align":
+			match k:
+				KEY_UP,KEY_W: action(game,"ticket_up")
+				KEY_DOWN,KEY_S: action(game,"ticket_down")
+				KEY_H: action(game,"ticket_guide")
+				_: return false
+			return true
+	if stage=="drive":
+		if e is InputEventMouseMotion: trip.look(game,e.relative)
+		return true
+	return false
+
+func tick(game,dt)->bool:
+	if stage!="drive": return false
+	trip.tick(game,dt)
+	game.ui.queue_redraw()
+	return true
+
+func draw(ui):
+	if stage=="drive": trip.draw(ui)
+	else: Sketch.draw(ui,self)

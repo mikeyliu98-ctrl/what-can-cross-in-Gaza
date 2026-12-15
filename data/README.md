@@ -10,6 +10,8 @@ This is a historical interpretation with a game boundary. It is not a municipal 
 
 ## Street scenery
 
+`campaign_routes.json` contains hand-adjusted game routes and fictional delivery bays derived from the same historical OpenStreetMap extract, © OpenStreetMap contributors under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Coordinates are local game metres (east, south). If streets or scenery change, rerun `tests/campaign_roads.gd` and `tests/campaign_steering.gd` to check truck clearance and parking. These routes serve gameplay only.
+
 After rebuilding the map, run `python3 tools/streets.py` from the project root using Shapely 2.x and GEOS 3.10 or later. This generates `data/streets.json`, a derived table under the same ODbL 1.0 terms. Tile names and zero-based road indices match `city.zip`. Rebuild both together if changing geometry. The game loads the prepared files offline.
 
 - `parking` adjusts a decorative vehicle’s distance from the start of a street segment, or skips the space when it would obstruct a road or building.

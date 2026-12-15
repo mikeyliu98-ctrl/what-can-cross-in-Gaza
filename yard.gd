@@ -4,6 +4,7 @@ const DISPLAY = preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf")
 var mats = {}
 var rng = RandomNumberGenerator.new()
 var tires = []
+var brake_lenses=StandardMaterial3D.new()
 var smoke = []
 var palm_mesh
 var sky_sun
@@ -107,6 +108,9 @@ func crate(parent, id, type, spawn):
 func truck():
 	var profile=preload("res://profile.gd")
 	var blue="006da9"
+	brake_lenses.albedo_color=Color("ad392c")
+	brake_lenses.emission=Color("ff2f0f")
+	brake_lenses.emission_energy_multiplier=3.0
 	var b = AnimatableBody3D.new()
 	b.sync_to_physics = false
 	add_child(b)
@@ -147,7 +151,7 @@ func truck():
 			cylinder(wheel,0,0,0,0.56,0.46,"222c33",16).rotation.z = PI/2
 			cylinder(wheel,0.24*side,0,0,0.32,0.06,"9aa39e").rotation.z = PI/2
 			cylinder(wheel,0.29*side,0,0,0.15,0.09,dark,6).rotation.z = PI/2
-		box(b,side,0.74,2.89,0.38,0.15,0.065,"bc4634")
+		box(b,side,0.74,2.89,0.38,0.15,0.065,"bc4634").material_override=brake_lenses
 	box(b,0,1.16,2.82,2.54,0.53,0.12,blue,true)
 	profile.badge(b,Vector3(0,1.16,2.89),1.01)
 	box(b,0,2.37,-1.65,2.31,.92,.07,blue)
