@@ -16,6 +16,8 @@ const Y = Vector3.UP
 const Z = Vector3.BACK
 const HALF = .71
 const HINGE = .36
+const BELLS = [Vector3(-.455, 1.493, .45), Vector3(-.455, 1.20, .45)]
+const Resident = preload("res://ticket_resident.gd")
 
 var recipient
 var _leaves = []
@@ -26,13 +28,22 @@ var _travel = 0.
 var _settle = 0.
 var _visitor = null
 var _glance: Vector3
+var _follow_up = false
+var _evening = false
 
-func build(c, red: bool, helped: bool):
+func build(c, red: bool, helped: bool, follow_up = false):
+	_follow_up = follow_up
+	_evening = red and follow_up
 	var side = 1. if red else -1.
 	var center = -.57 * side
 	var color = RED if red else GREEN
 	var frame = _batch(self)
 	_stonework(frame, center, side, color, red)
+	if _evening:
+		_supper(frame)
+	elif follow_up:
+		_wash_line(frame)
+		_doorbells(frame)
 	_fanlight(frame, center, color, red)
 	var number = c.world.sign_text(self, "01" if red else "02", Vector3(center, 2.385, .479), .292, LINEN)
 	number.double_sided = false
@@ -64,15 +75,16 @@ func build(c, red: bool, helped: bool):
 		var first = _batch(self)
 		_household(c.world, first, -.629, 1.493, false)
 		first.bake().visibility_range_end = 44.
-	var host = preload("res://dispatch_sites.gd").new()
-	recipient = host.attendant(self, Vector3(1.29 * side, .04, .68), PI - .42 * side,
-		0 if red else 3, 0 if red else 1, 1, false)
-	host.free()
+	recipient = Resident.new()
+	recipient.setup(red)
+	add_child(recipient)
+	if _follow_up: recipient.fit_sleeves()
 	var bounce = OmniLight3D.new()
-	bounce.light_color = Color("ffe0b6")
-	bounce.light_energy = 1.12
+	bounce.light_color = Color("ffbf76" if _evening else "ffe0b6")
+	bounce.light_energy = 2.85 if _evening else 1.12
 	bounce.light_specular = .24
 	bounce.omni_range = 2.85
+	if _evening: bounce.omni_attenuation = .91
 	bounce.distance_fade_enabled = true
 	bounce.distance_fade_begin = 9.
 	bounce.distance_fade_length = 4.
@@ -103,10 +115,11 @@ func _stonework(m, center, side, color, red):
 	# Shuttered side window, carved sill and a lamp hooked to a forged arm.
 	var jamb = side * 1.402
 	m.window(Vector3(jamb, 1.675, .103), .625, 1.25, X, false)
-	for s in [-1, 1]:
-		for k in 9:
-			m.box(Vector3(jamb + .153 * s, 1.145 + k * .132, .189), .274, .116, .029,
-				(INK if red else Stone.WOOD).lightened(.025 * (k % 3)), Stone.TIMBER)
+	if not _evening:
+		for s in [-1, 1]:
+			for k in 9:
+				m.box(Vector3(jamb + .153 * s, 1.145 + k * .132, .189), .274, .116, .029,
+					(INK if red else Stone.WOOD).lightened(.025 * (k % 3)), Stone.TIMBER)
 	m.box(Vector3(jamb, 2.483, .184), .973, .144, .237, color, Stone.INLAY)
 	m.planter(Vector3(side * 1.747, 1.131, .273), .216, true)
 	var hook = Vector3(side * .645, 2.563, .772)
@@ -126,6 +139,65 @@ func _stonework(m, center, side, color, red):
 		m.box(Vector3(-.629, 1.347, .223), .57, .702, .221, Stone.WOOD, Stone.TIMBER)
 		for y in [1.052, 1.348, 1.643]:
 			m.box(Vector3(-.629, y, .348), .52, .026, .035, HONEY, Stone.BRASS)
+
+func _supper(m):
+	# A household lamp still burns when the city's grid lights are off.
+	# The lantern glass and open window share a single emissive draw.
+	var glow = _batch(self)
+	glow.box(Vector3(1.402, 1.675, .191), .608, 1.23, .008, LINEN)
+	glow.drum(Vector3(.645, 2.11, .772), .163, .354, LINEN, 0, 8)
+	var view = glow.bake()
+	var glass = StandardMaterial3D.new()
+	glass.albedo_color = Color("eda356")
+	glass.emission_enabled = true
+	glass.emission = Color("ffbb63")
+	glass.emission_energy_multiplier = 1.57
+	view.material_override = glass
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Gathered linen leaves the middle panes open. The tea glass and
+	# copper pot sit forward of the grille on the stone ledge.
+	for side in [-1, 1]:
+		for j in 4:
+			var top = Vector3(1.402 + side * (.149 + j * .045), 2.294, .26 + (j % 2) * .018)
+			var tie = Vector3(1.402 + side * (.245 + j * .018), 1.56, top.z)
+			m.beam(top, tie, .056, Color("be7847").lightened(j * .084), Stone.CARPET)
+			m.beam(tie, top - Y * 1.102, .056, Color("deab71"), Stone.CARPET)
+		m.box(Vector3(1.402 + side * .265, 1.56, .303), .121, .049, .029, INK, Stone.TIMBER)
+	var pot = Vector3(1.136, 1.131, .315)
+	m.drum(pot, .067, .136, HONEY, Stone.BRASS, 12, .077)
+	m.drum(pot + Y * .136, .078, .041, Stone.GOLD, Stone.BRASS, 12, .025)
+	m.drum(pot + Y * .176, .013, .023, Stone.WOOD, Stone.TIMBER, 8)
+	m.beam(pot + Vector3(-.05, .06, 0), pot + Vector3(-.136, .156, 0), .024, HONEY, Stone.BRASS)
+	m.drum(Vector3(1.569, 1.131, .329), .037, .103, Color("a6471e"), Stone.PANE, 12, .05)
+
+func _wash_line(m):
+	# Two embroidered cloths, pegged to the same line above the two bells.
+	var cloth = preload("res://souq.gd").new()
+	for x in [-1.881, -.92]:
+		m.beam(Vector3(x, 2.729, .14), Vector3(x, 2.729, .478), .031, Stone.IRON, Stone.BRASS)
+	m.beam(Vector3(-1.881, 2.729, .475), Vector3(-.92, 2.729, .475), .012, Stone.WOOD)
+	for i in 2:
+		var x = -1.636 + i * .456
+		cloth.place(cloth.CLOTH, Vector3(x, 2.73, .475), Z, Color("b85238" if i else "2c726c"),
+			Vector3(.402, .764 if i else .604, .67))
+		for s in [-1, 1]:
+			m.box(Vector3(x + s * .158, 2.725, .492), .031, .092, .039, HONEY, Stone.TIMBER)
+	cloth.build(self)
+
+func _doorbells(m):
+	for i in 2:
+		var p = BELLS[i]
+		m.box(p - Z * .085, .178, .237, .067, Stone.IRON, Stone.BRASS)
+		_seal(m, p - Z * .04, .081, 20, HONEY)
+		_seal(m, p - Z * .034, .065, 20, INK)
+		# Rounded enamel caps with one and two dark ridges respectively.
+		for k in 12:
+			var a = Y.rotated(Z, TAU * k / 12.)
+			var b = Y.rotated(Z, TAU * (k + 1) / 12.)
+			m.face(p - Z * .033 + a * .057, p - Z * .033 + b * .057, p + b * .05, p + a * .05, Stone.GOLD, Stone.BRASS)
+		_seal(m, p, .05, 12, LINEN)
+		for j in i + 1:
+			m.box(p + Vector3((j - i * .5) * .028, 0, .003), .012, .049, .007, INK)
 
 func _fanlight(m, center, color, red):
 	var foot = Vector3(center, 2.156, .369)
@@ -215,12 +287,13 @@ func _parcel(m):
 		m.box(p + Vector3(-.014 * i, .007 - i * .023, .225), .149 - i * .028, .009, .008, INK)
 
 func _household(world, m, x, y, second):
-	var p = Vector3(x, y, .353)
-	m.box(p, .481, .236, .044, Stone.TRIM, Stone.MARBLE)
-	m.box(p + Z * .026, .462, .212, .014, GREEN.darkened(.32), Stone.TIMBER)
+	var p = Vector3(x - (.099 if _follow_up else 0.), y, .353)
+	var width = .309 if _follow_up else .481
+	m.box(p, width, .236, .044, Stone.TRIM, Stone.MARBLE)
+	m.box(p + Z * .026, width - .019, .212, .014, GREEN.darkened(.32), Stone.TIMBER)
 	for s in [-1, 1]:
-		m.box(p + Vector3(s * .208, 0, .038), .018, .018, .012, HONEY, Stone.BRASS)
-	var sign = world.sign_text(m, "بيت ٢" if second else "بيت ١", p + Z * .045, .117, LINEN)
+		m.box(p + Vector3(s * (width * .5 - .032), 0, .038), .018, .018, .012, HONEY, Stone.BRASS)
+	var sign = world.sign_text(m, "بيت ٢" if second else "بيت ١", p + Z * .045, .094 if _follow_up else .117, LINEN)
 	sign.font = Arabic
 	sign.double_sided = false
 	sign.visibility_range_end = 23.
@@ -231,7 +304,10 @@ func update_view(viewer: Vector3):
 	recipient.visible = d2 < 38. * 38.
 	_visitor = viewer + Y * 1.52 if d2 < 72. else null
 	_inviting = d2 < (21. if _inviting else 15.) and to_local(viewer).z > .25
-	if not _resolved or _settle >= 1.: recipient.attention = _visitor
+	if not _resolved or _settle >= _look_duration(): recipient.attention = _visitor
+
+func _look_duration():
+	return 1.39 if _follow_up else 1.
 
 func resolve():
 	if _resolved: return
@@ -239,12 +315,16 @@ func resolve():
 	_delivery.show()
 	_delivery.position.y = .058
 	recipient.attention = to_global(_glance)
+	if _follow_up: recipient.handoff = 0.
 
 func advance(dt: float):
-	if _resolved and _settle < 1.:
-		_settle = minf(_settle + dt, 1.)
+	if _resolved and _settle < (2. if _follow_up else 1.):
+		_settle = minf(_settle + dt, 2. if _follow_up else 1.)
 		_delivery.position.y = .058 * (1. - smoothstep(0., .39, _settle))
-		if _settle >= 1.: recipient.attention = _visitor
+		if _follow_up:
+			recipient.handoff = _settle
+			if _evening: _delivery.position.x = recipient.pull()
+		if _settle >= _look_duration(): recipient.attention = _visitor
 	var target = 1. if _resolved else (.52 if _inviting else 0.)
 	if target == _travel: return
 	_travel = move_toward(_travel, target, dt * 1.18)

@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 3** · The first shift and both Day 2 visits take place on the shared city streets. Chapters 3–5 and the new performances below are proposals. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 4** · The first shift, grocery, first visit and return appointment take place on shared city streets. Chapters 3–5 and the proposed opening below are in development planning. Aim for 60–80 minutes across five chapters with free exploration between them.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -72,13 +72,20 @@ The grocer’s striped awning joins two halves of a drawing. Match the tickets u
 | Deliver now | 140 m west | A round 01 above a red door. A parcel lands on the bench as the resident looks over. | Come back tomorrow to check the second address. |
 | Check both homes | 254 m east, then a tight left | A diamond 02 above a green door. A second household plate appears below the first. | Bring the parcel at 18:00. |
 
-The choice saves before departure. The visit saves separately when the player knocks. A quit between the two resumes the selected drive. The saved receipt can replay the trip. The next appointment is still a written promise. The doorway scene ends on the pavement, and the interior behind the leaves is a shallow set.
+### Keep the Appointment · playable
 
-## Priorities after the two visits
+The first choice changes the time and the work left for the driver. After the first receipt, turn the truck around and drive the same 394 m of streets in the opposite direction. Pass the grocer’s awning on the way. Each gate has a different silhouette, fanlight, number and sound.
 
-1. **Keep the appointment.** Begin the next drive with the unfinished errand from the ticket. At six, the player should recognise the red door in evening light. On the other branch, the next morning should open on a second stop. A good test is whether two returning players take different first actions without reading the notebook.
-2. **Give the next stop a familiar face.** The two replies currently use short English text. Record the resident and runner in Palestinian Arabic with local review, animate an actual handoff and repeat a recognisable detail from the earlier visit. Test recognition with the HUD hidden, then check that the task is still clear on mute.
-3. **Measure a complete M4 drive.** The hospital benchmark samples four fixed scenes. Include the grocery-to-gate turn, door and return drive when profiling the city. Log the longest stall and actual render scale at the same time as frame rate. Prioritise fixes at the intersection and on the close-up before adding more blocks.
+* **At 18:00** · The lamp and kitchen window at the red gate are lit. Pull into the bay, stop and signal the runner. The resident draws the parcel toward her and invites you in for tea.
+* **At 08:00 the following day** · Embroidered cloth hangs by the green gate. The upper bell sounds once. The lower bell sounds twice. Match the marks with the sound, or ask for help. The resident points out his sister’s nameplate.
+
+The choice and both visits save separately. A quit during a drive resumes at the start of that leg. The saved receipt can replay either drive. An older receipt opens at the outstanding appointment. The sets are shallow and the scene stays outside. The four [Arabic performances](../data/GATE_AUDIO.md) are synthetic and need local review.
+
+## Next goal · Make the kitchen decision change the street
+
+1. **Check the new drives first.** On an M4 Air, run both orders with the same camera and settings, then repeat when warm. Press **I** during the appointment. Compare the grocery turn, worst frame, 95th percentile and minimum render scale in the local report. Record startup separately. Have a Gazan speaker review the four lines, especially the nameplates and tea invitation. Check the interaction on mute with a new player.
+2. **Build one playable kitchen.** Drive from the second gate to Sami’s working kitchen. Let the player recognise it from his stirring rhythm, step inside and match the dented lid by sight or sound. Use the existing first-day delivery count to change the stock visible on the counter. One direct choice sends the van. Keep reading optional.
+3. **Prove the consequence.** Show the pots leaving now or the cooks arriving on the next shift. Revisit the same street to see what changed. Both branches must survive a quit before dispatch and a quit after dispatch, with exactly one van trip. Keep free-roam saves separate. Watch five new players attempt the sequence without coaching. At least four should find the kitchen, send the van and explain who has to wait.
 
 ## Proposed follow-up chapters
 

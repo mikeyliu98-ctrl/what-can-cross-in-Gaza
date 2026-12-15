@@ -86,7 +86,9 @@ static func draw(ui,journal):
 	var note=journal.record
 	ui.rect(0,0,1440,900,DARK)
 	ui.rect(66,56,95,6,ui.pop)
-	ui.txt("DAY  02      /      OLD CITY",66,111,21,ui.pop,ui.bold)
+	var done=note.get("appointment","")=="done"
+	var morning=done and note.choice=="visit"
+	ui.txt("DAY  03      /      OLD CITY" if morning else "DAY  02      /      OLD CITY",66,111,21,ui.pop,ui.bold)
 	ui.txt("TWO BUS TICKETS",64,186,75,ui.paper,ui.title)
 	_line(ui,66,706,910,706,Color("396060"))
 	for right in [false,true]:
@@ -95,14 +97,14 @@ static func draw(ui,journal):
 	ui.draw_set_transform(Vector2.ZERO)
 	if note.outcome=="checked":
 		ui.draw_arc(Vector2(484,405),77.,.05,6.17,44,INK,3.,true)
-	ui.txt("YESTERDAY",66,754,18,ui.pop,ui.bold)
+	ui.txt("DAY  01",66,754,18,ui.pop,ui.bold)
 	ui.txt(_note(journal),66,794,23,ui.paper)
 	var totals="Signed / planned       Rana  %d / %d       Sami  %d / %d       Hala  %d / %d      ·      Held  %d ready,  %d dry"
 	ui.txt(totals%[note.signed[0],note.promised[0],note.signed[1],note.promised[1],
 		note.signed[2],note.promised[2],note.held.R,note.held.D],66,839,19,Color("b4d2c8"))
 	ui.rect(966,56,408,790,ui.paper)
 	ui.rect(966,56,408,6,ui.pop)
-	var speaker="THE RUNNER    /    DAY 2" if stage=="receipt" else "THE GROCER    /    08:15"
+	var speaker="THE RUNNER" if stage=="receipt" else "THE GROCER    /    08:15"
 	ui.txt(speaker,998,123,18,MINT,ui.bold)
 	if stage=="align":
 		ui.txt("MATCH THE STRIPES",997,193,44,ui.ink,ui.title)
@@ -124,19 +126,36 @@ static func draw(ui,journal):
 		if journal.hint: ui.paragraph(journal.hint,998,705,335,20,ORANGE,2)
 	else:
 		var visit=note.choice=="visit"
-		ui.txt("RED GATE" if visit else "GREEN GATE",997,193,54,ORANGE if visit else MINT,ui.title)
-		ui.paragraph("“We got here in time. Keep that other ticket.”" if visit else "“Two entrances. Two families. I’ll go back at six.”",998,260,336,26)
-		ui.rect(998,373,345,121,Color("e4ebdf"))
-		var seal=Vector2(268 if visit else 685,587)
-		var ink=ORANGE if visit else MINT
-		ui.draw_set_transform(seal,-.095)
-		ui.draw_rect(Rect2(-66,-20,132,40),TICKET)
-		ui.draw_rect(Rect2(-66,-20,132,40),ink,false,2.,true)
-		ui.txt("DELIVERED" if visit else "VERIFIED",-47 if visit else -39,7,20,ink,ui.bold)
-		ui.draw_set_transform(Vector2.ZERO)
-		ui.txt("VISIT SAVED",1016,413,17,MINT,ui.bold)
-		ui.paragraph("Check gate two tomorrow." if visit else "First visit due at 18:00.",1016,454,309,22,ui.ink,2)
-		ui.btn("ticket_back","Return",998,595,345,62,true)
-		ui.btn("ticket_drive","Replay this drive",998,674,345,62)
+		for red in [true,false]:
+			if done or red==visit: _stamp(ui,red)
+		ui.txt("BOTH VISITS" if done else ("RED GATE" if visit else "GREEN GATE"),997,193,52,ORANGE if visit and not done else MINT,ui.title)
+		if done:
+			ui.paragraph("“We found his sister’s bell. They share the stairs.”" if visit else "“They waited with a pot of tea. We made it by six.”",998,255,336,25)
+		else:
+			ui.paragraph("“One parcel upstairs. We’ll check the other gate tomorrow.”" if visit else "“Two families. Can you bring the truck back at six?”",998,255,336,25)
+		ui.rect(998,373,345,136,Color("e4ebdf"))
+		ui.txt("BOTH SAVED" if done else "VISIT SAVED    /    NEXT DRIVE",1016,408,17,MINT,ui.bold)
+		if done:
+			ui.txt("Day 2    ·    Parcel delivered" if visit else "Day 2    ·    Homes confirmed",1016,449,21,ui.ink)
+			ui.txt("Day 3    ·    Homes confirmed" if visit else "18:00    ·    Parcel delivered",1016,481,21,ui.ink)
+			ui.btn("ticket_back","Return",998,537,345,62,true)
+			ui.btn("ticket_revisit","Replay the return drive",998,613,345,62)
+			ui.btn("ticket_drive","Replay the first drive",998,689,345,62)
+		else:
+			ui.txt("Find the second bell" if visit else "Deliver from the truck",1016,449,22,ui.ink,ui.bold)
+			ui.txt("Day 3   ·   08:00   ·   394 m" if visit else "Day 2   ·   18:00   ·   394 m",1016,481,20,ui.ink)
+			ui.btn("ticket_continue","Drive to green gate" if visit else "Drive to red gate",998,537,345,62,true)
+			ui.btn("ticket_drive","Replay the first drive",998,613,345,62)
+			ui.btn("ticket_back","Return    /    Esc",998,689,345,62)
+			if journal.hint: ui.paragraph(journal.hint,998,784,335,19,ORANGE,2)
 		return
 	ui.btn("ticket_back","Return    /    Esc",998,754,345,58)
+
+static func _stamp(ui,red):
+	var seal=Vector2(268 if red else 685,587)
+	var ink=ORANGE if red else MINT
+	ui.draw_set_transform(seal,-.095)
+	ui.draw_rect(Rect2(-66,-20,132,40),TICKET)
+	ui.draw_rect(Rect2(-66,-20,132,40),ink,false,2.,true)
+	ui.txt("DELIVERED" if red else "VERIFIED",-47 if red else -39,7,20,ink,ui.bold)
+	ui.draw_set_transform(Vector2.ZERO)

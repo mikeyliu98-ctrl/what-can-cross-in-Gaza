@@ -137,7 +137,7 @@ func opening():
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
 		["settings","Effects & subtitles",""],
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
-	if game.journal.available(): buttons_list.insert(2,["tickets","Two Bus Tickets","DAY 2   /   "+game.journal.next_stop().to_upper()])
+	if game.journal.available(): buttons_list.insert(2,["tickets","Two Bus Tickets",game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
 	buttons_list.append(["classic_chapter","Short route","LOCAL"])
 	if game.checkpoint.saved:
 		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])

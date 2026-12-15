@@ -10,7 +10,7 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · 1.10.0 beta 3
+## Before Noon · Keep the Appointment · 1.10.0 beta 4
 
 Select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
@@ -32,16 +32,24 @@ At a delivery, **←/→** changes the amount and **Return** confirms. The crew 
 
 On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up two illustrated tickets and decide what to do about the second address. Your first morning affects the clue. Taking 40 minutes to verify the address before driving to Sami matches the tickets in advance. **H** helps with the sketch. **Tab** skips the market drive.
 
-**Two Bus Tickets** now continues on the same streets. At the grocery, pick the promise you can keep.
+### Two Bus Tickets · Keep the Appointment
 
-| Choice | Behind the wheel | Consequence |
+At the grocery, choose which household to visit first. The route back passes the same awning. The return drive is 394 m in either direction.
+
+| Choice | First visit | Return drive |
 |---|---|---|
-| 01 · Red gate | Drive 140 m west and deliver the parcel. | The second address waits until tomorrow. |
-| 02 · Green gate | Drive 254 m east, turn left and check the two household plates. | Both homes are confirmed. The first delivery waits until 18:00. |
+| 01 · Red gate | Drive 140 m west and deliver the parcel. | Next morning at 08:00, check the second household at the green gate. |
+| 02 · Green gate | Drive 254 m east, turn left and check the two household plates. | At 18:00, pull up to the red gate and hand the parcel to the runner. |
 
-Use **Space** to brake, **F** to park and **E** on foot to knock. **R** restarts this leg. **Tab** takes you to the doorstep and leaves the visit to you. The gate number matches the ticket. Press **Return** to see the receipt. The later appointments remain in the notebook as future commitments.
+Use **Space** to brake, **F** to park and **E** on foot to knock. **R** restarts this leg. **Tab** skips the drive and leaves the visit to you. At the first door, press **Return** to see the receipt and **Return** again to set off.
 
-Your choice saves before departure. Use **Esc** to leave and **Two Bus Tickets** on the title screen to resume at the grocery with the same destination. A decision from beta 2 also unlocks the new drive. After you knock, the saved receipt lets you replay the drive without making another delivery. Starting and completing a different morning replaces the previous campaign record.
+* At dusk, stop inside the marked bay and press **E** from the cab. You can also walk to the door.
+* In the morning, press **E** at the green gate. Match two chimes to the two marks. Click a bell or press **1** or **2**. A wrong ring gives a hint. **H** assists.
+* The four [synthetic Arabic replies](data/GATE_AUDIO.md) have Arabic and English captions. Press **R** during a reply to hear it again. **Effects & subtitles** controls voices, sudden sounds and camera motion.
+
+Both departures and visits save separately. Use **Esc** to leave and **Two Bus Tickets** on the title screen to resume the current leg. A beta 2 decision continues from the grocery. A beta 3 receipt opens with the return drive ready. Replay keeps both stamps and the original delivery count. Completing a different first morning replaces the previous campaign record.
+
+**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
 
 Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
 
@@ -198,7 +206,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.3-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.3-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.4-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.4-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -254,13 +262,13 @@ Before distributing on macOS, validate launch, keyboard and trackpad input, audi
 
 Run after import. A failing assertion gives a nonzero exit status.
 
-The steering test drives both branches under keyboard input and checks actual parking. The gate driving test steers both Day 2 routes, switches cameras, parks, walks and knocks. The visit test also covers legacy decisions, interrupted writes, replay and resuming a saved route. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
+The steering test drives both branches under keyboard input and checks actual parking. The gate driving test steers four routes, switches cameras, parks, walks and knocks. Appointment tests cover upgrades, interrupted writes, both replays, mouse and keyboard interaction, sound settings and the local frame report. Run the streaming test with a display to exercise background loads. The headless test uses synchronous loads to avoid a Godot 4.6 dummy renderer race. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
 
 ```sh
 for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
 done
-for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits campaign_navigation cedar skyline_event street_reaction distant_rumble; do
+for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits appointments ticket_replies ticket_performance campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done
 ```

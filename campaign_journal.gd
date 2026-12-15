@@ -37,6 +37,11 @@ func _valid(value)->bool:
 	# Beta 2 remembered the decision but had no playable visit.
 	if not value.get("visited",false) is bool: return false
 	if value.get("visited",false) and value.choice=="": return false
+	# Versions through beta 3 stop at the first receipt. Their next job
+	# follows from the original choice, without modifying yesterday's record.
+	var appointment=value.get("appointment","")
+	if appointment not in ["","driving","done"]: return false
+	if appointment!="" and not value.get("visited",false): return false
 	if value.get("north","Pending") not in ["Pending","Open","Closed"]: return false
 	if not value.get("verified",false) is bool: return false
 	if not value.get("meals",false) is bool: return false
@@ -98,10 +103,15 @@ func persist(game)->bool:
 	return _write({"format":VERSION,"run":run,"promised":game.plan.duplicate(),
 		"verified":game.campaign.verified,"north":game.book.sites[2].access,"meals":game.book.meals,
 		"signed":signed,"held":held,"outcome":outcome,"callback":game.events.callback(),
-		"recent":history,"choice":"","visited":false})
+		"recent":history,"choice":"","visited":false,"appointment":""})
+
+func day_label()->String:
+	return "Day 3" if record.get("visited",false) and record.choice=="visit" else "Day 2"
 
 func next_stop()->String:
-	if record.get("visited",false): return "Review visit"
+	if record.get("appointment")=="done": return "Both visits"
+	if record.get("visited",false):
+		return "Morning check" if record.choice=="visit" else "18:00 delivery"
 	match record.get("choice",""):
 		"visit": return "Red gate"
 		"verify": return "Green gate"
@@ -115,18 +125,22 @@ func begin(game):
 	offset=1 if record.outcome in ["checked","runner","copy"] else 2
 	game.ui.focus=0
 	if record.get("verified",false): offset=0
-	if record.get("visited",false):
+	if record.get("appointment")=="driving":
+		_start_trip(game,true)
+	elif record.get("visited",false):
 		stage="receipt"
 	else:
 		_start_trip(game)
 
-func _start_trip(game):
+func _start_trip(game,follow_up=false):
 	if not trip:
 		trip=Trip.new()
 		trip.start(game)
 	if record.choice:
 		stage="gate"
-		trip.depart(game.city,record.choice=="visit",record.outcome=="runner")
+		var red=(record.choice=="visit")!=follow_up
+		trip.depart(game.city,red,record.outcome=="runner",follow_up)
+		hint=""
 	else:
 		stage="drive"
 
@@ -138,18 +152,22 @@ func _stop_trip(game):
 func _desk(game):
 	if stage!="drive": return
 	# Keep the market block resident. The next drive starts on this street.
+	trip.performance.finish()
 	trip.pause(game.city)
 	stage="align"
 	game.ui.focus=0
 
 func _arrive(game):
-	# A replay can show the same outcome, never issue a second parcel.
-	if not record.get("visited",false):
-		var next=record.duplicate(true)
+	# Write the visit before playing the shot. Replaying a completed stop
+	# never changes the original order or issues a second parcel.
+	var next=record.duplicate(true)
+	if trip.follow_up:
+		next.appointment="done"
+	else:
 		next.visited=true
-		if not _write(next):
-			trip.warn("Couldn’t save. Check disk space, then press E to retry.")
-			return
+	if next!=record and not _write(next):
+		trip.warn("Couldn’t save. Check disk space and try again.")
+		return
 	stage="arrival"
 	trip.resolve(game)
 
@@ -162,9 +180,20 @@ func action(game,key:String):
 			stage=""
 		"ticket_drive":
 			if stage=="receipt": _start_trip(game)
+		"ticket_continue":
+			if stage!="receipt" or not record.get("visited",false) or record.get("appointment","")!="": return
+			var next=record.duplicate(true)
+			next.appointment="driving"
+			if _write(next): _start_trip(game,true)
+			else: hint="Couldn’t save. Check disk space and try again."
+		"ticket_revisit":
+			if stage=="receipt" and record.get("appointment")=="done":
+				_start_trip(game,true)
 		"ticket_receipt":
 			if stage!="arrival": return
-			_stop_trip(game)
+			# Keep the city resident between drives, including the first
+			# household at the starting end of the return street.
+			trip.receipt(game.city)
 			stage="receipt"
 		"ticket_sketch":
 			_desk(game)
@@ -201,13 +230,25 @@ func input(game,e)->bool:
 		if k==KEY_ESCAPE:
 			action(game,"ticket_back")
 			return true
+		if k==KEY_I and stage in ["drive","gate","arrival","bells"]:
+			trip.performance.toggle(game.city)
+			return true
+		if stage=="bells":
+			if k in [KEY_1,KEY_KP_1]: trip.wrong_bell(game)
+			elif k in [KEY_2,KEY_KP_2,KEY_H]: _arrive(game)
+			return true
 		if stage=="arrival":
-			if k in [KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			if k==KEY_R: trip.replay_voice(game)
+			elif k in [KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
 				action(game,"ticket_receipt")
 			return true
 		if stage=="gate":
 			if k==KEY_TAB: trip.skip_drive(game.city)
-			elif trip.key(game,k): _arrive(game)
+			elif trip.key(game,k):
+				if trip.follow_up and not trip.red:
+					stage="bells"
+					trip.inspect_bells(game.city)
+				else: _arrive(game)
 			return true
 		if stage=="drive":
 			if k==KEY_TAB:
@@ -224,19 +265,25 @@ func input(game,e)->bool:
 				KEY_H: action(game,"ticket_guide")
 				_: return false
 			return true
-	if stage in ["drive","gate","arrival"]:
-		if stage!="arrival" and e is InputEventMouseMotion: trip.look(game,e.relative)
-		if stage=="arrival" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+	if stage in ["drive","gate","arrival","bells"]:
+		if stage in ["drive","gate"] and e is InputEventMouseMotion: trip.look(game,e.relative)
+		if stage=="bells" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			var hit=trip.bell_at(game.city,e.position)
+			if hit==1: trip.wrong_bell(game)
+			elif hit==2: _arrive(game)
+		elif stage=="arrival" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			action(game,"ticket_receipt")
 		return true
 	return false
 
 func tick(game,dt)->bool:
 	if not trip: return false
-	if stage in ["drive","gate","arrival"]: trip.tick(game,dt)
+	if stage in ["drive","gate","arrival","bells"]: trip.tick(game,dt)
 	game.ui.queue_redraw()
 	return true
 
 func draw(ui):
-	if stage in ["drive","gate","arrival"]: trip.draw(ui)
+	if stage in ["drive","gate","arrival","bells"]:
+		trip.draw(ui)
+		trip.performance.draw(ui)
 	else: Sketch.draw(ui,self)

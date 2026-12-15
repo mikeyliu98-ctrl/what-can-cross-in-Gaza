@@ -595,15 +595,13 @@ func stream(p,immediate=false,background=false):
 					if needed and ready!=null:
 						resource=ready
 						streamed_bakes+=1
-			if baked and resource==null and background and state_ok and distance>24.:
+			# Godot 4.6 can race in the dummy renderer even if the request
+			# is joined immediately. Headless checks use StreetCache.read's
+			# synchronous path. Every graphical build keeps worker streaming.
+			if baked and resource==null and background and state_ok and distance>24. and DisplayServer.get_name()!="headless":
 				if ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
 					loading_block=path
-					# Godot 4.6's dummy renderer can race if the worker and
-					# foreground both allocate mesh RIDs. Keep asynchronous
-					# streaming on every graphical backend.
-					if DisplayServer.get_name()!="headless": return
-					resource=take_loaded_block()
-					if resource!=null: streamed_bakes+=1
+					return
 			pending_data=read_tile(key)
 			if baked:
 				pending=StreetCache.read(key,world.wartime,resource)
@@ -1600,6 +1598,8 @@ func _exit_tree():
 func _process(dt):
 	if ui.city==null: return
 	soundscape.update(self,dt)
+	if shift_game and shift_game.page=="tickets" and mode in ["","note"] and shift_game.journal.trip:
+		shift_game.journal.trip.performance.sample(self,dt)
 	if mode in ["map","brief"]:
 		if not get_viewport().disable_3d: get_viewport().disable_3d=true
 	elif get_viewport().disable_3d:

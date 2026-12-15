@@ -10,6 +10,7 @@ func run():
 	city.journal_path=journal
 	root.add_child(city)
 	city.set_physics_process(false)
+	if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
 	print("Atlas setup (ms) ",(Time.get_ticks_usec()-start)*.001)
 	city.select(5)
 	var before=Time.get_ticks_usec()
@@ -34,11 +35,17 @@ func run():
 				tests_ok=false
 			OS.delay_msec(3)
 		if ResourceLoader.exists(city.StreetCache.path("3_3",false)):
-			print("Worker-loaded blocks ",city.streamed_bakes)
-			tests_ok=tests_ok and city.streamed_bakes>0
+			if DisplayServer.get_name()=="headless":
+				print("Synchronously loaded blocks ",city.bake_hits)
+				tests_ok=tests_ok and city.bake_hits>0 and city.streamed_bakes==0 and city.loading_block.is_empty()
+			else:
+				print("Worker-loaded blocks ",city.streamed_bakes)
+				tests_ok=tests_ok and city.streamed_bakes>0
+	if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
 	city.wind.stop()
 	city.queue_free()
-	await process_frame
+	# Let deferred GPU frees finish before shutting down a displayed test.
+	for frame in 6: await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(journal))
 	OS.delay_msec(300)
 	quit(0 if tests_ok else 1)

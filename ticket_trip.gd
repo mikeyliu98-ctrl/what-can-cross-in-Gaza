@@ -1,15 +1,21 @@
 extends RefCounted
 
-# Day two uses a single city instance from the market to the chosen gate.
+# Both trips use the same city instance from the market to the last gate.
 # Streets, collision, controls and adaptive rendering belong to city.gd.
 const Nav=preload("res://campaign_navigation.gd")
+const Roads=preload("res://ticket_roads.gd")
+const Reply=preload("res://ticket_reply.gd")
 const START=Vector2(190.,482.)
 const PARK=Vector2(325.,614.)
 const SHOP=Vector2(329.33,610.30)
-const SAVE=["mode","mounted","heading","drive_yaw","look","pin","velocity","autosave_in","show_hud","nearest","first_person","destination"]
+const SAVE=["daylight","mode","mounted","heading","drive_yaw","look","pin","velocity","autosave_in","show_hud","nearest","first_person","destination"]
 var cue=Nav.Directions.new()
 var target=SHOP
 var gate
+var follow_up=false
+var previous_gate
+var reply=Reply.new()
+var performance=preload("res://ticket_performance.gd").new()
 var red=false
 var hood_view=false
 var arrival=0.
@@ -36,11 +42,11 @@ func start(g):
 		g.city.journal_path=g.journal_path
 		g.add_child(g.city)
 		g.city.world.set_wartime(true)
-		g.city.world.set_daylight(0)
 	else:
 		var old=g.city
 		for prop in SAVE: prior[prop]=old.get(prop)
 		prior.truck=old.truck.transform
+		prior.truck_shown=old.truck.visible
 		prior.player=old.player.transform
 		prior.shown=old.player.visible
 		prior.layer=old.player.collision_layer
@@ -51,6 +57,8 @@ func start(g):
 		g.cart.hide()
 		g.engine.stop()
 	var c=g.city
+	c.daylight=0
+	c.world.set_daylight(c.daylight)
 	c.ui.hide()
 	c.places.hide()
 	c.set_process_input(false)
@@ -69,6 +77,7 @@ func start(g):
 	if not g.journal.record.choice:
 		cue.set_leg(PackedVector2Array([START,PARK]))
 		_spawn(c)
+		performance.begin(c,performance.GROCERY)
 	_shop(c)
 
 func _spawn(c):
@@ -94,6 +103,11 @@ func _spawn(c):
 	cue.locate(a)
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+func look(game,relative:Vector2):
+	var c=game.city
+	c.heading-=relative.x*.0032
+	c.look=clampf(c.look-relative.y*.0028,-.81,1.18)
+
 func pause(c):
 	c.mode="map"
 	c.velocity=0.
@@ -102,24 +116,44 @@ func pause(c):
 	c.marker.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
-func depart(c,visit:bool,helped:bool):
+func receipt(c):
+	performance.finish()
+	reply.stop(gate.recipient)
+	c.latch.stop()
+	pause(c)
+
+func _gate(c,is_red,helped,returning):
+	var door=preload("res://ticket_gate.gd").new()
+	c.world.add_child(door)
+	door.transform=Roads.gate_pose(is_red)
+	door.build(c,is_red,helped,returning)
+	return door
+
+func depart(c,visit:bool,helped:bool,returning:bool=false):
+	if previous_gate:
+		previous_gate.queue_free()
+		previous_gate=null
+	if returning and gate and not follow_up:
+		previous_gate=gate
+	elif gate:
+		gate.queue_free()
 	red=visit
-	gate=preload("res://ticket_gate.gd").new()
-	c.world.add_child(gate)
-	if red:
-		cue.set_leg(PackedVector2Array([PARK,Vector2(278,567),Vector2(225.1,515.4)]))
-		gate.position=c.pos(Vector2(221.27,520.091))
-		gate.rotation.y=2.45859
-	else:
-		cue.set_leg(PackedVector2Array([PARK,Vector2(390,676),Vector2(451,741),
-			Vector2(454,742.3),Vector2(456.5,741),Vector2(465.7,723),
-			Vector2(478,709),Vector2(487,704),Vector2(501.21,690.50)]))
-		gate.position=c.pos(Vector2(505.585,694.881))
-		gate.rotation.y=-2.35683
-	gate.build(c,red,helped)
+	follow_up=returning
+	arrival=0.
+	c.daylight=2 if returning and red else 0
+	c.world.set_daylight(c.daylight)
+	cue.set_leg(Roads.route(red,follow_up))
+	if returning and not previous_gate:
+		previous_gate=_gate(c,not red,helped,false)
+		previous_gate.resolve()
+		previous_gate.advance(2.)
+	gate=_gate(c,red,helped,follow_up)
 	target=c.point(gate.to_global(Vector3(0.,0.,.52)))
 	_spawn(c)
 	gate.update_view(c.truck.position)
+	if previous_gate: previous_gate.update_view(c.truck.position)
+	if returning: performance.begin(c,performance.RED_FOLLOW if red else performance.GREEN_FOLLOW)
+	else: performance.begin(c,performance.RED if red else performance.GREEN)
 
 func skip_drive(c):
 	# A ride gets the player to the pavement. The interaction still belongs
@@ -130,6 +164,16 @@ func skip_drive(c):
 	c.truck.rotation.y=c.drive_yaw
 	c.truck.position=c.pos(cue.path[last])
 	c.velocity=0.
+	if red and follow_up:
+		c.mounted=true
+		c.heading=c.drive_yaw
+		c.player.hide()
+		c.player.collision_layer=0
+		c.player.position=c.truck.position
+		c.stream(cue.path[last],true)
+		gate.update_view(c.truck.position)
+		alert_for=0.
+		return
 	c.mounted=false
 	c.player.position=gate.to_global(Vector3(0.,.04,2.38))
 	c.player.velocity=Vector3.ZERO
@@ -142,32 +186,72 @@ func skip_drive(c):
 	c.stream(c.point(c.player.position),true)
 	gate.update_view(c.player.position)
 
+func inspect_bells(c):
+	pause(c)
+	c.mode="note"
+	c.player.hide()
+	alert_for=0.
+	c.camera.position=gate.to_global(Vector3(-.52,1.47,2.01))
+	c.camera.look_at(gate.to_global(Vector3(-.94,1.36,.62)))
+	c.camera.fov=37.
+	Reply.chime(c,2)
+
+func _bell(c,i):
+	return c.camera.unproject_position(gate.to_global(gate.BELLS[i]))
+
+func bell_at(c,p:Vector2):
+	for i in 2:
+		var dot=_bell(c,i)
+		if Rect2(dot-Vector2(48,48),Vector2(202,96)).has_point(p): return i+1
+	return 0
+
+func wrong_bell(game):
+	Reply.chime(game.city,1)
+	warn("One ring. Try the lower bell.")
+
 func resolve(game):
 	var c=game.city
 	pause(c)
-	# Map mode disables 3D entirely. Use the city's stationary close-up
-	# mode to keep lighting and animation running without moving the player.
 	c.mode="note"
 	c.player.hide()
-	gate.update_view(c.player.position)
+	alert_for=0.
+	gate.update_view(gate.to_global(Vector3(0.,.02,3.)))
 	gate.resolve()
-	if game.options["Sudden sounds"]:
+	var stem="red" if red else "green"
+	if follow_up: stem="evening" if red else "morning"
+	if follow_up and not red:
+		Reply.chime(c,2)
+	elif game.options["Sudden sounds"]:
 		c.latch.stream=preload("res://threshold.gd").sound(true)
 		c.latch.play()
+	reply.start(game,gate,stem)
 	if not game.options["Camera shake"]:
 		arrival=2.
 		gate.advance(2.)
 	_shot(c)
 
+func replay_voice(_game):
+	reply.replay()
+
 func _shot(c):
 	var t=smoothstep(0.,1.8,arrival)
 	var side=1. if red else -1.
-	c.camera.position=gate.to_global(Vector3(side*(.33-.27*t),1.46,3.98-.40*t))
-	c.camera.look_at(gate.to_global(Vector3(0.,1.35,.4)))
-	c.camera.fov=57.
+	if follow_up:
+		# Keep the hand, doorstep prop and the speaker in the same frame.
+		c.camera.position=gate.to_global(Vector3(side*(.34+.16*t),1.31+.10*t,2.42+.37*t))
+		c.camera.look_at(gate.to_global(Vector3(side*.937,1.11+.10*t,.68)))
+		c.camera.fov=44.
+	else:
+		c.camera.position=gate.to_global(Vector3(side*(.33-.27*t),1.46,3.98-.40*t))
+		c.camera.look_at(gate.to_global(Vector3(0.,1.35,.4)))
+		c.camera.fov=57.
 
 func finish(g):
 	var c=g.city
+	performance.finish()
+	if gate: reply.stop(gate.recipient)
+	if previous_gate: previous_gate.queue_free()
+	c.get_viewport().disable_3d=false
 	store.queue_free()
 	if gate: gate.queue_free()
 	c.latch.stop()
@@ -186,8 +270,11 @@ func finish(g):
 		g.world.show()
 		g.cam.current=true
 		RenderingServer.global_shader_parameter_set("war",0.)
+		RenderingServer.global_shader_parameter_set("dusk",0.)
 	else:
 		for prop in SAVE: c.set(prop,prior[prop])
+		c.world.set_daylight(c.daylight)
+		c.truck.visible=prior.truck_shown
 		c.truck.transform=prior.truck
 		c.player.transform=prior.player
 		c.player.visible=prior.shown
@@ -210,7 +297,9 @@ func warn(message:String):
 	alert_for=3.
 
 func can_interact(c):
-	if c.mounted or c.point(c.player.position).distance_to(target)>=3.2: return false
+	if c.mounted:
+		return follow_up and red and absf(c.velocity)<.45 and c.point(c.truck.position).distance_to(cue.path[-1])<6.
+	if c.point(c.player.position).distance_to(target)>=3.2: return false
 	if gate:
 		var local=gate.to_local(c.player.position)
 		return local.z>.32 and absf(local.x)<2.5
@@ -247,19 +336,24 @@ func key(game,k)->bool:
 
 func tick(game,dt):
 	var c=game.city
+	alert_for=maxf(0.,alert_for-dt)
 	if gate:
 		gate.advance(dt)
+		if game.journal.stage=="bells": return
 		if game.journal.stage=="arrival":
 			arrival+=dt
+			reply.tick(gate.recipient,dt)
 			_shot(c)
 			return
 	var viewer=c.truck if c.mounted else c.player
 	if gate: gate.update_view(viewer.position)
+	if previous_gate:
+		previous_gate.update_view(viewer.position)
+		previous_gate.advance(dt)
 	var d2=viewer.position.distance_squared_to(store.position)
 	store.visible=d2<120.*120.
 	grocer.visible=d2<45.*45.
 	grocer.attention=viewer.position+Vector3.UP*1.5 if d2<100. else null
-	alert_for=maxf(0.,alert_for-dt)
 	# Brake smoothly near the destination. Leave reverse available.
 	if c.mounted and c.velocity>0:
 		var here=c.point(c.truck.position)
@@ -273,15 +367,35 @@ func tick(game,dt):
 			var limit=3.4+maxf(0.,ahead-5.)*.59
 			if c.velocity>limit: c.velocity=move_toward(c.velocity,limit,dt*13.)
 
+func _bells_hud(ui):
+	var c=ui.game.city
+	for i in 2:
+		var p=_bell(c,i)
+		var badge=p+Vector2(114,0)
+		var hover=bell_at(c,ui.get_local_mouse_position())==i+1
+		var tint=ui.paper if hover else ui.pop
+		ui.draw_arc(p,46.,0.,TAU,48,tint,3.,true)
+		ui.draw_line(p+Vector2(46,0),badge-Vector2(26,0),tint,2.,true)
+		ui.draw_circle(badge,26.,ui.PLATE,true,-1,true)
+		ui.draw_string(ui.bold,badge+Vector2(-24,9),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,48,25,tint)
+	ui.rect(0,0,1440,60,ui.PLATE)
+	ui.txt("DAY 03    /    08:00      ·      SECOND HOUSEHOLD",51,39,22,ui.pop,ui.bold)
+	ui.rect(0,792,1440,108,ui.PLATE)
+	var cue_line="[Two chimes]    " if ui.game.options["Sound captions"] else ""
+	ui.txt(alert if alert_for>0. else cue_line+"Ring the bell with two marks.",51,856,26,ui.paper,ui.bold)
+	ui.txt("1   /   2     Ring          H     Assist",1044,855,22,ui.pop,ui.bold)
+
 func _arrival_hud(ui):
 	var cost="Second address tomorrow" if red else "First delivery at 18:00"
 	var result="Parcel delivered" if red else "Two households confirmed"
-	var line="“Leave it here. I’ll take it upstairs.”" if red else "“See the two plates? My sister lives next door.”"
+	if follow_up: cost=("18:00" if red else "Day 3   ·   08:00")+"     /     Both visits complete"
 	ui.rect(0,0,1440,60,ui.PLATE)
 	ui.txt(result.to_upper()+"    /    "+cost,51,39,22,ui.pop,ui.bold)
-	ui.rect(0,792,1440,108,ui.PLATE)
-	ui.txt(line,51,855,30,ui.paper,ui.bold)
-	ui.txt("Enter    Continue",1177,854,23,ui.pop,ui.bold)
+	ui.rect(0,770,1440,130,ui.PLATE)
+	ui.draw_string(ui.game.speech.arabic_font,Vector2(51,823),reply.line.get("ar",""),HORIZONTAL_ALIGNMENT_LEFT,1024,27,ui.paper)
+	ui.txt(reply.line.get("en",""),51,869,26,ui.paper,ui.bold)
+	if is_instance_valid(reply.voice): ui.txt("R    Replay voice",1175,822,21,ui.pop,ui.bold)
+	ui.txt("Enter    Continue",1175,867,23,ui.pop,ui.bold)
 
 # Show the same number as the paper ticket over the doorway, short of
 # the last few steps where the fanlight and the household take over.
@@ -300,7 +414,31 @@ func _mark(ui,c,here):
 	ui.draw_arc(p,23.,0.,TAU,32,tone,2.,true)
 	ui.draw_string(ui.bold,p+Vector2(-22,8),text if gate else "E",HORIZONTAL_ALIGNMENT_CENTER,44,21,ui.paper)
 
+# Corner brackets straddle the truck instead of drawing a solid area over it.
+# The same parking spot starts the next trip back through the market.
+func _bay(ui,c):
+	if cue.remaining()>46. or cue.away>9.: return
+	var center=cue.path[-1]
+	var axis=cue.path[-2].direction_to(center)
+	var tint=Color("82ddb2") if can_interact(c) else ui.pop
+	for side in [-1,1]:
+		for end in [-1,1]:
+			var corner=center+axis*4.45*end+axis.orthogonal()*2.04*side
+			var line=PackedVector2Array()
+			for v in [corner-axis*1.52*end,corner,corner-axis.orthogonal()*.73*side]:
+				var world=c.pos(v,.053)
+				if c.camera.is_position_behind(world): break
+				var p=c.camera.unproject_position(world)
+				if not Rect2(36,144,1368,630).has_point(p): break
+				line.append(p)
+			if line.size()==3:
+				ui.draw_polyline(line,ui.PLATE,6.,true)
+				ui.draw_polyline(line,tint,3.,true)
+
 func draw(ui):
+	if ui.game.journal.stage=="bells":
+		_bells_hud(ui)
+		return
 	if ui.game.journal.stage=="arrival":
 		_arrival_hud(ui)
 		return
@@ -315,12 +453,18 @@ func draw(ui):
 	var prompt=""
 	if driving:
 		cue.locate(here)
-		if not rear: Nav.draw_road(ui,cue,c.camera)
+		if not rear:
+			Nav.draw_road(ui,cue,c.camera)
+			if follow_up and red: _bay(ui,c)
 		dist=cue.remaining()+cue.away
 		aim=cue.at(cue.along+14.)
 		close=here.distance_to(cue.path[-1])<12.
 		if rear:
 			prompt="Rear view"
+		elif close and follow_up and red:
+			if can_interact(c): prompt="E    Hand the parcel to the runner"
+			elif here.distance_to(cue.path[-1])<6.: prompt="Space    Stop by the red gate"
+			else: prompt="Pull into the marked bay"
 		elif close:
 			prompt="Space    Brake" if absf(c.velocity)>.45 else "F    Park and get out"
 		elif cue.away>Nav.OFF_ROUTE:
@@ -336,6 +480,7 @@ func draw(ui):
 			prompt="WASD    Drive      Space    Brake      F    Park"
 	elif close:
 		prompt=("E    Deliver the parcel" if red else "E    Check the household plates") if gate else "E    Compare the bus tickets"
+		if follow_up and not red: prompt="E    Find the second bell"
 	else:
 		prompt="WASD    Walk to the gate" if gate else "WASD    Walk to the striped awning"
 	var pos=Vector2(84,84)
@@ -346,11 +491,16 @@ func draw(ui):
 	ui.rect(32,32,465,104,ui.PLATE)
 	ui.draw_circle(pos,34.,Color("a7422b") if gate and red else ui.teal,true,-1,true)
 	if close:
-		ui.txt("F" if driving else "E",75,94,30,ui.paper,ui.bold)
+		var action="E"
+		if driving and not (red and follow_up): action="F"
+		elif driving and not can_interact(c): action="P"
+		ui.txt(action,75,94,30,ui.paper,ui.bold)
 	else:
 		var normal=direction.orthogonal()
 		ui.draw_colored_polygon(PackedVector2Array([pos+direction*22,pos-direction*15+normal*14,pos-direction*7,pos-direction*15-normal*14]),ui.paper)
-	ui.txt("DAY  02     /     OLD CITY",139,70,19,ui.pop,ui.bold)
+	var stamp="DAY  02     /     OLD CITY"
+	if follow_up: stamp="DAY  02     /     18:00" if red else "DAY  03     /     08:00"
+	ui.txt(stamp,139,70,19,ui.pop,ui.bold)
 	ui.txt(name+"    ·    %d m"%ceili(dist),139,111,26,ui.paper,ui.bold)
 	if driving:
 		ui.rect(1220,32,185,69,ui.PLATE)
@@ -358,9 +508,9 @@ func draw(ui):
 	ui.rect(66,794,1308,66,ui.PLATE)
 	ui.txt(alert if alert_for>0. else prompt,96,836,24,ui.paper,ui.bold)
 	var shortcut="Tab   Skip drive" if gate else "Tab   Sketch"
-	var options="V   Camera      Hold Q   Rear      " if driving else ""
-	var keys=options+shortcut+"      R   Restart      Esc   Return"
-	ui.draw_string(ui.bold,Vector2(728,835),keys,HORIZONTAL_ALIGNMENT_RIGHT,615,19,ui.pop)
+	var options="V   View     Q   Rear     " if driving else ""
+	var keys=options+shortcut+"    I   Stats    R   Restart    Esc   Exit"
+	ui.draw_string(ui.bold,Vector2(728,835),keys,HORIZONTAL_ALIGNMENT_RIGHT,615,18,ui.pop)
 
 # Dress the existing grocery (2827798379 in the game's historic catalogue).
 # The two coloured gates and the central green stripe repeat the drawing.
