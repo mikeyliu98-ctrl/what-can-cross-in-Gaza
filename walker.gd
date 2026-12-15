@@ -1,22 +1,29 @@
 extends CharacterBody3D
 
-# Procedural joint chain shared by the two modes.
+# A person in the city: the player or a resident. Who they are (identity,
+# crew or not, variant) picks a rigged body and its clothes (figure.gd);
+# what they are doing (walking pace, talking, carrying, sitting, cooking...)
+# picks and blends motion-capture clips. Feet keep pace with the ground:
+# the walk, jog and sprint cycles share one phase and their blend follows
+# the real speed. Standing people breathe, shift their weight and glance
+# around; heads hold steady and turn to whoever comes close.
+
+const Profile=preload("res://profile.gd")
+const Figure=preload("res://figure.gd")
+const BLUE="0078bc"
+const NAVY="124879"
+const BOOT="332821"
+const HAIR="271e1b"
+# Kept for code that read the old procedural joints; the rigged figure has
+# no such nodes.
 var hips=[]
 var knees=[]
 var arms=[]
 var elbows=[]
+var eyes=[]
 var phase=0.0
 var trunk
 var materials={}
-const HAIR="271e1b"
-const JACKET="a29780"
-const BOOT="332821"
-const DENIM="30383a"
-const CANVAS="71543b"
-const STRAP="40362a"
-const Profile=preload("res://profile.gd")
-const BLUE="0078bc"
-const NAVY="124879"
 var identity=Profile.new()
 var crew=true
 var variant=0
@@ -29,12 +36,35 @@ var walk_speed=0.0
 var talking=false
 var gesture=0.0
 var face:ShaderMaterial
-var eyes=[]
 var hair=HAIR
 var seated=false
 # Indoor residents: what they are doing, and the height they sit at.
 var activity=""
 var seat=.45
+var gait=0.0
+var weight=0.0
+var weight_target=0.0
+var weight_timer=0.0
+var look=Vector2.ZERO
+var look_target=Vector2.ZERO
+var look_timer=0.0
+var head_base=Vector2.ZERO
+var attention=null
+var load_kind=""
+var carried
+var carries=true
+var figure
+var idle_time=0.0
+var act_time=0.0
+var talk_time=0.0
+var walk_clip="walk"
+var broom
+var base_pose=[]
+var base_pelvis=Vector3.ZERO
+
+const ARMS=["clavicle_l","upperarm_l","lowerarm_l","hand_l","clavicle_r","upperarm_r","lowerarm_r","hand_r"]
+const RIGHT_ARM=["clavicle_r","upperarm_r","lowerarm_r","hand_r"]
+const TORSO=["spine_01","spine_02","spine_03"]
 
 func joint(parent,x,y,z):
 	var j=Node3D.new()
@@ -56,10 +86,7 @@ func part(p,x,y,z,w,h,d,color,round_shape=true):
 	if not materials.has(color):
 		var mat=StandardMaterial3D.new()
 		mat.albedo_color=Color(color)
-		mat.roughness=0.93
-		if color in [BOOT,STRAP]:
-			mat.albedo_texture=preload("res://textures/worn_cracked_plaster.jpg")
-			mat.albedo_color=Color(color).lightened(.15)
+		mat.roughness=0.85
 		materials[color]=mat
 	mesh.material_override=materials[color]
 	mesh.position=Vector3(x,y,z)
@@ -67,78 +94,61 @@ func part(p,x,y,z,w,h,d,color,round_shape=true):
 	p.add_child(mesh)
 	return mesh
 
-# Walking keeps feet planted: cadence follows the real ground speed and the
-# stride lengthens with pace. The pelvis drops at double support and shifts
-# over the standing leg, the shoulders counter-rotate and the head stays
-# level. Standing people breathe, shift their weight and glance around.
-var gait=0.0
-var weight=0.0
-var weight_target=0.0
-var weight_timer=0.0
-var look=Vector2.ZERO
-var look_target=Vector2.ZERO
-var look_timer=0.0
-var head_base=Vector2.ZERO
-var attention=null
-var load_kind=""
-var carried
-var carries=true
-
 func animate(dt,pace,carrying=false):
 	if dt>0:
 		gait=move_toward(gait,pace,dt*(3.2 if pace>gait else 4.5))
+		idle_time+=dt
+		act_time+=dt
+		talk_time+=dt
 	else:
 		gait=pace
+	if figure==null: return
 	var walking=clampf(gait/.45,0,1)
-	var moving=clampf(gait/2,0,1)
 	var clock=Time.get_ticks_msec()*.001+variant*1.37
 	var blink=absf(fposmod(clock,4.33+variant*.21)-2.17)
-	for eye in eyes:
-		eye.scale.y=lerpf(.1,1,smoothstep(.0,.081,blink))
-	var run=clampf((gait-3)/3,0,1)
-	var stride=.85+.42*minf(gait,2.64)
-	var amp=lerpf(asin(clampf(stride/3.32,0,.62)),.75,run)
-	var rate=lerpf(TAU*gait/stride,11.5,run)
-	phase=fmod(phase+dt*rate,TAU*8.)
-	var hauling=load_kind=="can" and carried!=null and carried.visible
-	var hugging=carrying or (load_kind=="sack" and carried!=null and carried.visible)
-	# The pelvis is lowest when both feet are down and rises over the
-	# standing leg; it also sways a little towards that leg.
-	var drop=absf(sin(phase))*.03*walking*(1+run)
-	var sway=cos(phase)*.018*walking*(1-run*.5)
+	# Locomotion: idle, walk, jog and sprint placed at their own ground
+	# speeds; the cycle advances by distance so the feet do not slide.
+	var sw=Figure.clip_speed(walk_clip)
+	var sj=Figure.clip_speed("jog")
+	var ss=Figure.clip_speed("sprint")
+	var a=walk_clip
+	var b="jog"
+	var mix=0.0
+	var cycle=sw*Figure.clip_length(walk_clip)
+	if gait>sj:
+		a="jog"
+		b="sprint"
+		mix=clampf((gait-sj)/(ss-sj),0,1)
+		cycle=lerpf(sj*Figure.clip_length("jog"),ss*Figure.clip_length("sprint"),mix)
+	elif gait>sw:
+		mix=(gait-sw)/(sj-sw)
+		cycle=lerpf(cycle,sj*Figure.clip_length("jog"),mix)
+	var rate=gait/maxf(cycle,.1)
+	phase=fmod(phase+dt*rate*TAU,TAU*8.)
+	var cyc=fmod(phase,TAU)/TAU
+	figure.blend("idle",idle_time,1.)
+	figure.blend(a,cyc*Figure.clip_length(a),minf(1.,gait/sw))
+	if mix>0: figure.blend(b,cyc*Figure.clip_length(b),mix)
+	# Weight shifts while standing: lean into one hip now and then.
 	if dt>0:
 		weight_timer-=dt
 		if weight_timer<=0:
 			weight_timer=randf_range(3.5,9.)
 			weight_target=[-1.,-.6,0.,.6,1.][randi()%5]
 		weight=move_toward(weight,weight_target,dt*.55)
-	var rest=1-walking
-	var lean=weight*rest
-	for i in 2:
-		var t=phase+i*PI
-		var side=1. if i==0 else -1.
-		var free=maxf(0,-lean*side)
-		hips[i].position=Vector3(.104*(1 if i==1 else -1)+sway+lean*.022,.92-drop-free*.018,0)
-		hips[i].rotation.x=(sin(t)*amp+.08)*walking+free*.09
-		hips[i].rotation.z=-lean*.035
-		knees[i].rotation.x=-.04-(.1*maxf(0,-cos(t))*(1-run)+(.62+run*.7)*maxf(0,cos(t)))*walking-free*.16
-		var swing=sin(t-.3)*(.24+.2*moving+run*.3)*walking
-		if hugging:
-			arms[i].rotation.x=.94
-			elbows[i].rotation.x=.65
-		elif hauling and i==1:
-			arms[i].rotation.x=.04-swing*.25
-			arms[i].rotation.z=.16
-			elbows[i].rotation.x=.08
-		else:
-			arms[i].rotation.x=-.07-swing
-			arms[i].rotation.z=(.086+(.2 if hauling else 0.)+.02*walking)*(1 if i==1 else -1)
-			elbows[i].rotation.x=.2+maxf(0,-swing)*.55+run*.86+.06*sin(clock*.9+i)*rest
-	var breath=sin(clock*1.55)
-	trunk.position=Vector3(sway*.6+lean*.02,.91-drop+breath*.0035*rest,0)
-	trunk.rotation.x=-.04-moving*.07-run*.17+breath*.008*rest
-	trunk.rotation.y=sin(phase)*.085*walking*(1+run*.4)
-	trunk.rotation.z=-cos(phase)*.025*walking+lean*.035+(.07 if hauling else 0.)
+	var hauling=load_kind=="can" and carried!=null and carried.visible
+	var hugging=carrying or (load_kind=="sack" and carried!=null and carried.visible)
+	if hauling: figure.blend("carry_can",0.,1.,RIGHT_ARM+TORSO)
+	elif hugging: figure.blend("carry_sack",0.,1.,ARMS+TORSO)
+	var still=1.-walking
+	if activity!="" and is_inside_tree(): figure.rest_skirts_on(global_position.y+.005)
+	if activity in ["sit","read","hug"]:
+		figure.blend(activity,act_time,1.)
+		if activity=="sit": figure.blend("sit_talk",talk_time,gesture)
+	elif activity!="":
+		figure.blend(activity,act_time,still)
+	elif not hauling and not hugging:
+		figure.blend("talk",talk_time,gesture*still)
 	# Glances: quick turns to something new, then a hold.
 	if npc and dt>0:
 		look_timer-=dt
@@ -150,10 +160,26 @@ func animate(dt,pace,carrying=false):
 			look_timer=randf_range(1.2,4.5)
 			look_target=Vector2(randf_range(-.7,.7)*(.4 if walking>.5 else 1.),randf_range(-.12,.06)) if randf()<.7 else Vector2.ZERO
 		look=look.lerp(look_target,1-exp(-dt*7))
-	# The head holds steady against the trunk's swing and bob.
-	head_base=Vector2(-trunk.rotation.x*.7+look.y,-trunk.rotation.y*.85+look.x)
-	head.rotation=Vector3(head_base.x,head_base.y,-trunk.rotation.z*.6)
+	head_base=Vector2(look.y,look.x)
+	if activity in ["read","cook"] and gesture<.5: head_base.x=look.y*.3
+	head.rotation=Vector3(head_base.x,head_base.y,0)
+	base_pose=figure.rot.duplicate()
+	base_pelvis=figure.pelvis_pos
+	figure.face(speech(),1.-smoothstep(.0,.081,blink))
+	finish_pose()
+	if broom: hold_broom()
 
+func speech():
+	var v=face.get_shader_parameter("speech_open") if face else null
+	return float(v) if v!=null else 0.
+
+# The head turn goes on last, over whatever the clips did.
+func finish_pose():
+	if figure==null or base_pose.is_empty(): return
+	figure.rot=base_pose.duplicate()
+	figure.pelvis_pos=base_pelvis
+	figure.look(head.rotation.y,head.rotation.x,head.rotation.z)
+	figure.commit()
 
 func _ready():
 	collision_layer=4
@@ -171,7 +197,6 @@ func _process(dt):
 	if not visible: return
 	if carried: carried.visible=preload("res://block.gd").wartime
 	animate(dt,walk_speed)
-	if activity!="": pose()
 	animate_gesture(dt)
 
 func animate_gesture(dt):
@@ -180,257 +205,126 @@ func animate_gesture(dt):
 	# Nods and small turns while speaking, on top of the steadied head.
 	head.rotation.x=head_base.x+.05*gesture*sin(t*4.9)*maxf(0,sin(t*1.3))
 	head.rotation.y=head_base.y+.07*gesture*sin(t*.83)
-	if gait<.2 and gesture>0:
-		arms[0].rotation.x+=gesture*(.34+.14*sin(t*2.7))
-		elbows[0].rotation.x=lerpf(elbows[0].rotation.x,.4+.2*sin(t*1.58)+(.65+.25*cos(t*3.1)),gesture)
-		elbows[1].rotation.x=lerpf(elbows[1].rotation.x,.3+.1*sin(t*1.47),gesture)
+	if figure:
+		figure.face(speech(),figure.body.get_blend_shape_value(figure.blink_shape) if figure.blink_shape>=0 else 0.)
+	finish_pose()
 
-func shape(p,asset,material):
-	var m=MeshInstance3D.new()
-	m.mesh=asset
-	p.add_child(m)
-	m.material_override=material
-	return m
-
-# Each ring describes height, horizontal radius and front-to-back radius.
-func cloth(parent,rings,color):
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in range(1,rings.size()):
-		for i in 20:
-			for k in ([0,2,1,1,2,3] if rings[row][0]>rings[row-1][0] else [0,1,2,1,3,2]):
-				var angle=(i+k%2)*TAU/20
-				var ring=rings[row-1+int(k/2)]
-				var fold=1+.026*sin(angle*7+row*.58)
-				st.set_normal(Vector3(sin(angle),.065,cos(angle)).normalized())
-				st.set_uv(Vector2((i+k%2)/20.0,ring[0]))
-				st.add_vertex(Vector3(sin(angle)*ring[1]*fold,ring[0],cos(angle)*ring[2]*fold))
-	var key="fabric_"+color
-	if not materials.has(key):
-		var mat=ShaderMaterial.new()
-		mat.shader=preload("res://fabric.gdshader")
-		mat.set_shader_parameter("dye",Color(color))
-		materials[key]=mat
-	return shape(parent,st.commit(),materials[key])
+# Who this is decides the body and the clothes.
+func outfit():
+	var g=identity.gender
+	var style=identity.style
+	var older=not crew and ((g==1 and variant%8==3) or (g==0 and style==1 and variant%7==5))
+	var body=["woman","man","nonbinary"][g]
+	if older: body="elder_man" if g==1 else "elder_woman"
+	var wear=[]
+	var colours={}
+	skin=identity.TONES[identity.tone]
+	colours.body=skin
+	colours.eyes=["3a2414","2a1c12","4a3520","35402a"][variant%4]
+	hair=HAIR if crew else ["271e1b","1d1816","3a2a20","2b201a","241c18"][variant%5]
+	if older: hair="8d8780"
+	colours.brows=Color(hair).get_luminance()*.6+.05
+	var hair_kind="hair_long" if g==0 else "hair_short"
+	if style==1:
+		wear.append("kufiya" if g==1 else ("hijab_crew" if crew else "hijab"))
+		colours.hijab=["d5c9b2","754635","455468","b09177","1d1c20","5b5a40"][variant%6]
+		colours.hijab_crew=["1d2a44","3a3f4a","d5c9b2"][variant%3]
+		colours.kufiya="e6e1d4"
+	else:
+		wear.append(hair_kind)
+		if style==0:
+			wear.append("cap")
+			colours.cap=BLUE if crew else ["4b5345","2c2f36","6b5d4a"][variant%3]
+	if g==1 and (older or (variant%3!=1 if not crew else variant%2==0)): wear.append("beard")
+	for k in ["hair_short","hair_long","beard"]: colours[k]=hair
+	colours.grey=1. if older else 0.
+	if crew:
+		wear+=["shirt","vest","trousers","boots","pack"]
+		colours.shirt=BLUE
+		colours.vest=NAVY
+		colours.trousers="38434a"
+		colours.denim=false
+		colours.boots=BOOT
+		colours.pack=NAVY
+	else:
+		var shirt=["a29780","606c72","823d34","dcc59b","51665c","454459"][variant%6]
+		var outer=""
+		# January in Gaza runs from about 10 to 18 C: most people on the
+		# street wear a jacket, a sweater or, for many women, a long coat
+		# (jilbab) or an embroidered thobe.
+		if body=="elder_man": outer="jalabiya" if variant%2==1 else "jacket"
+		elif g==1: outer=["jacket","sweater","jacket","jacket","sweater","jacket","sweater","jacket"][variant%8]
+		elif g==0 and style==1: outer="thobe" if variant in [2,4] or (older and variant%2==0) else "jilbab"
+		else: outer=["jacket","sweater","shirt"][variant%3]
+		wear.append(outer)
+		# Long dresses hang clear of the legs, which they hide.
+		if not outer in ["jilbab","thobe","jalabiya"]: wear.append("trousers")
+		wear.append("shoes")
+		colours.shirt=shirt
+		colours.sweater=["5d4a3c","606c72","3f4a52","6e6658"][variant%4]
+		colours.jacket=["2b2724","4f5340","3c4048","5a4636"][variant%4]
+		colours.jilbab=["2d2f38","3a3230","24272b","4a4038"][variant%4]
+		colours.thobe=["1b1a1d","20263a","2a1e1c"][variant%3]
+		colours.accent=["a3192a","8c1424","b5452b"][variant%3]
+		colours.jalabiya=["b8b0a0","8a8578","5a5f66","d8d2c4"][variant%4]
+		colours.trousers=["3d3731","364048","635142","2e3440"][variant%4]
+		colours.denim=variant%2==0
+		colours.shoes=["2a211c","3b3f45","4a3a2e","23252a"][variant%4]
+	return [body,wear,colours]
 
 func rebuild():
 	if model: model.queue_free()
-	for chain in [hips,knees,arms,elbows,eyes]: chain.clear()
 	carried=null
+	broom=null
 	load_kind=""
-	model=joint(self,0,0,0)
-	var broad=identity.gender==1
-	skin=identity.TONES[identity.tone]
-	var shirt=[JACKET,"606c72","823d34","dcc59b","51665c","454459"][variant%6]
-	var color=BLUE if crew else shirt
-	var width=.235 if broad else .207
-	# January in Gaza runs from about 10 to 18 C: most people on the street
-	# wear a jacket, a sweater or, for many women, a long coat (jilbab).
-	var outer=""
-	if not crew:
-		if broad: outer=["jacket","sweater","jacket","jacket","sweater","jacket","sweater","jacket"][variant%8]
-		elif identity.style==1 and not variant in [2,4]: outer="jilbab"
-	var sleeve=shirt
-	if outer=="sweater": sleeve=["5d4a3c","606c72","3f4a52","6e6658"][variant%4]
-	elif outer=="jacket": sleeve=["2b2724","4f5340","3c4048","5a4636"][variant%4]
-	elif outer=="jilbab": sleeve=["2d2f38","3a3230","24272b","4a4038"][variant%4]
-	if outer=="sweater": color=sleeve
-	hair=HAIR if crew else ["271e1b","1d1816","3a2a20","2b201a","241c18"][variant%5]
-	if not crew and broad and variant%8==3: hair="8d8780"
-	trunk=joint(model,0,.91,0)
-	cloth(trunk,[[-.073,.219,.156],[.018,.217,.151],[.14,width*.94,.146],[.28,width,.157],[.412,width+.012,.164],[.49,width+.018,.136],[.544,.124,.103],[.562,.095,.089]],color)
-	part(trunk,0,-.013,0,.421,.17,.285,DENIM)
-	part(trunk,0,.53,0,.16,.22,.155,skin)
-	head=joint(trunk,0,.71,-.023)
-	face=ShaderMaterial.new()
-	face.shader=preload("res://skin.gdshader")
-	face.set_shader_parameter("complexion",Color(skin))
-	face.set_shader_parameter("stubble",broad)
-	shape(head,preload("res://people/head.obj"),face)
-	if broad: head.scale=Vector3(1.09,1.02,1.03)
-	for s in [-1,1]:
-		var eye=joint(head,s*.0339,0,-.082)
-		eyes.append(eye)
-		part(eye,0,0,0,.031,.031,.031,"d2bda6")
-		part(eye,0,0,-.015,.013,.013,.003,"31231b")
-		part(eye,0,0,-.016,.007,.007,.003,"100f0e")
-		part(eye,.002,.002,-.018,.002,.002,.001,"f6ebd9")
-	headwear()
-	if crew:
-		uniform()
-	else:
-		local_clothes(shirt,outer,sleeve,width)
-	for s in [-1,1]:
-		var hip=joint(model,.104*s,.92,0)
-		hips.append(hip)
-		var pants="38434a" if crew else ["3d3731","364048","635142"][variant%3]
-		if outer=="jilbab": pants=sleeve
-		cloth(hip,[[.064,.09,.116],[-.09,.11,.126],[-.29,.095,.101],[-.411,.087,.085]],pants)
-		part(hip,s*.091,-.214,0,.027,.169,.145,pants,false)
-		var knee=joint(hip,0,-.409,0)
-		knees.append(knee)
-		part(knee,0,0,0,.178,.174,.178,pants)
-		cloth(knee,[[.01,.087,.084],[-.13,.089,.092],[-.286,.073,.075],[-.36,.083,.086],[-.394,.07,.07]],pants)
-		# Work boots for the crew; trainers or leather shoes for residents.
-		var shoe=BOOT if crew else ["2a211c","3b3f45","4a3a2e","23252a"][variant%4]
-		var sole="201f1e" if crew or variant%2==1 else "c9c2b4"
-		part(knee,0,-.399,0,.148,.176 if crew else .12,.179,shoe)
-		part(knee,0,-.439,-.054,.151,.133 if crew else .11,.28 if crew else .272,shoe)
-		part(knee,0,-.49,-.045,.154,.034,.25 if crew else .262,sole,false)
-		var arm=joint(trunk,(width+.028)*s,.458,0)
-		arms.append(arm)
-		part(arm,0,-.008,0,.15 if crew else .136,.16,.168 if crew else .15,sleeve)
-		if crew:
-			# Reinforced sleeve pocket, button flap and reflective band.
-			part(arm,s*.069,-.143,0,.034,.127,.118,shirt,false)
-			part(arm,s*.081,-.101,0,.021,.04,.125,CANVAS,false)
-			part(arm,s*.092,-.107,0,.009,.012,.012,STRAP)
-			cloth(arm,[[-.215,.074,.081],[-.236,.073,.079]],"d5cfba")
-		cloth(arm,[[0,.079,.089],[-.12,.08,.094],[-.251,.065,.068],[-.293,.068,.071]],sleeve)
-		var elbow=joint(arm,0,-.281,0)
-		elbows.append(elbow)
-		part(elbow,0,0,0,.134,.138,.143,sleeve)
-		cloth(elbow,[[.01,.068,.07],[-.087,.073,.078],[-.144,.062,.063],[-.218,.049,.05],[-.249,.055,.052]],sleeve)
-		if outer=="sweater":
-			cloth(elbow,[[-.2,.052,.053],[-.24,.056,.054]],sleeve)
-		part(elbow,0,-.242,0,.107,.049,.112,"51473b")
-		if crew and s<0:
-			part(elbow,-.053,-.242,0,.023,.052,.054,"24292a")
-			part(elbow,-.061,-.242,0,.019,.04,.04,"8b9994")
-		var hand_mat=StandardMaterial3D.new()
-		hand_mat.albedo_color=Color(skin)
-		var hand=shape(elbow,preload("res://people/right.obj") if s>0 else preload("res://people/left.obj"),hand_mat)
-		hand.rotation=Vector3(-.72,0,-.25*s)
-		hand.position.y=-.248
-		arm.rotation.z=.086*s
+	var look_out=outfit()
+	figure=Figure.new()
+	model=figure
+	add_child(figure)
+	figure.setup(look_out[0],look_out[1],look_out[2])
+	walk_clip="walk_calm" if (variant%2==1 and not crew) or look_out[0].begins_with("elder") else "walk"
+	face=figure.skin_material
+	head=joint(figure,0,1.6,0)
+	trunk=head
+	figure.position.y=seat_offset()
+	if crew: badges()
 	if npc and carries and not crew and not seated:
 		war_load()
 	if activity!="": activity_props()
 	animate(0,0)
 
-func scarf(color):
-	# A single continuous drape around the crown, jaw and shoulders. The front
-	# opening narrows at forehead and chin, leaving the face unobstructed.
-	var rows=[
-		[.163,.006,.008,0.0],[.151,.053,.08,0.0],[.112,.089,.117,0.0],
-		[.075,.102,.127,0.0],[.062,.104,.129,.37],[.042,.105,.131,.60],
-		[.007,.106,.133,.69],[-.046,.108,.13,.65],[-.089,.106,.129,.51],
-		[-.11,.107,.128,.31],[-.128,.112,.128,0.0],[-.16,.124,.133,0.0],
-		[-.188,.141,.15,0.0],[-.213,.162,.148,0.0]]
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in range(1,rows.size()):
-		for i in 42:
-			for k in [0,1,2,1,3,2]:
-				var r=rows[row-1+int(k/2)]
-				var u=(i+k%2)/42.0
-				var a=lerpf(-PI+r[3],PI-r[3],u)
-				var fold=1+(.008+.035*maxf(0,-r[0]*6))*sin(a*9+row*.36)
-				var shift=.12*maxf(0,-r[0]-.09)
-				var slope=clampf((r[0]-.067)*12.,-.06,1.)
-				st.set_normal(Vector3(sin(a),slope,cos(a)).normalized())
-				st.set_uv(Vector2(u,r[0]))
-				st.add_vertex(Vector3(sin(a)*r[1]*fold+shift,r[0],cos(a)*r[2]*fold-.008))
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://fabric.gdshader")
-	mat.set_shader_parameter("dye",Color(color))
-	shape(head,st.commit(),mat)
-	for i in 3:
-		var wrap=joint(trunk,0,.536-i*.028,.0)
-		wrap.rotation.z=.12-i*.105
-		cloth(wrap,[[.048,.13,.135],[.016,.161+i*.015,.16],[-.02,.16+i*.016,.17],[-.04,.132,.155]],color)
+# Sitting clips are lowered or raised so the hips meet the seat.
+func seat_offset():
+	if not activity in ["sit","read","hug"]: return 0.
+	figure.reset_pose()
+	figure.blend(activity,0.,1.)
+	figure.commit()
+	var hips_at=figure.bone_point("pelvis").y
+	return (seat+(.1 if activity=="hug" else .09))-hips_at
 
-func headwear():
-	if identity.style==1:
-		scarf(["d5c9b2","754635","455468","b09177"][variant%4])
-		return
-	part(head,0,.061,.011,.183,.188,.201,hair)
-	part(head,0,.006,.071,.168,.185,.109,hair)
-	for s in [-1,1]:
-		part(head,s*.075,.035,-.005,.037,.127,.126,hair)
-	if identity.gender==1 and not crew and variant%8==3:
-		# An older neighbour: short grey beard and moustache.
-		part(head,0,-.092,-.06,.1,.06,.085,hair)
-		part(head,0,-.044,-.09,.058,.014,.02,hair)
-	if identity.gender!=1:
-		part(head,0,-.029,.124,.124,.102,.107,"35251e")
-		for i in 8:
-			part(head,.006*sin(i*1.6),-.067-i*.028,.125,.061-i*.005,.065,.055,hair)
-	if identity.style==0:
-		var cap=BLUE if crew else "4b5345"
-		part(head,0,.078,.002,.215,.177,.232,cap)
-		part(head,0,.044,-.111,.199,.018,.156,cap).rotation.x=-.14
-		if crew: Profile.badge(head,Vector3(0,.089,-.118),.088,PI)
+func pose_still(clip,overlay="",only=[]):
+	figure.reset_pose()
+	figure.blend(clip,0.,1.)
+	if overlay!="": figure.blend(overlay,0.,1.,only)
+	figure.commit()
 
-func uniform():
-	if identity.style!=1:
-		cloth(trunk,[[.492,.137,.134],[.545,.112,.111],[.575,.111,.113]],NAVY)
-	for s in [-1,1]:
-		part(trunk,s*.16,.493,0,.061,.137,.308,NAVY).rotation.z=-.22*s
-		part(trunk,s*.179,.361,.095,.047,.32,.107,STRAP).rotation.z=.15*s
-		part(trunk,s*.107,.089,-.117,.149,.139,.087,NAVY,false)
-		part(trunk,s*.116,.15,-.162,.166,.041,.013,BLUE,false)
-		part(trunk,s*.104,.407,-.148,.127,.024,.016,"dedacc",false).rotation.y=-s*.32
-	part(trunk,0,.192,-.153,.014,.524,.028,NAVY,false)
-	part(trunk,0,.015,0,.449,.039,.316,NAVY)
-	Profile.badge(trunk,Vector3(.111,.349,-.172),.145,PI)
-	part(trunk,-.113,.301,-.161,.087,.113,.013,"e6e2d4",false)
-	part(trunk,-.113,.342,-.17,.085,.023,.009,NAVY,false)
-	part(trunk,-.113,.299,-.17,.047,.046,.009,"756354",false)
-	# Canvas daypack with a blue identification panel.
-	var pack=joint(trunk,0,.262,.18)
-	part(pack,0,0,.018,.385,.505,.211,NAVY)
-	part(pack,0,-.04,.044,.342,.342,.176,BLUE,false)
-	part(pack,0,.129,.054,.36,.19,.175,BLUE)
-	part(pack,0,-.139,.143,.305,.133,.067,NAVY,false)
-	part(pack,0,-.092,.179,.316,.025,.012,"b8c2bc",false)
-	Profile.badge(pack,Vector3(0,.038,.143),.29)
-	for s in [-1,1]:
-		part(pack,s*.173,-.072,.012,.08,.207,.14,NAVY)
-		part(pack,s*.155,.003,.138,.016,.28,.013,NAVY,false)
-		part(pack,s*.104,-.158,.183,.034,.089,.017,STRAP,false)
-		part(pack,s*.104,-.143,.194,.044,.032,.011,"838781",false)
-		part(trunk,s*.167,.413,.071,.056,.23,.166,NAVY)
+func badges():
+	# Garment surfaces are found on the rest-pose meshes, so place the
+	# badges with the figure at rest.
+	figure.reset_pose()
+	figure.commit()
+	var chest=figure.bone_point("spine_03").y+.17
+	for spot in [["vest",Vector3(.085,chest,0),Vector3(0,0,-1),"spine_03",.11,PI],
+			["pack",Vector3(0,chest-.12,0),Vector3(0,0,1),"spine_03",.2,0.],
+			["cap",Vector3(0,figure.bone_point("head").y+.1,0),Vector3(0,0,-1),"head",.075,PI]]:
+		if not spot[0] in figure.worn: continue
+		var at=figure.surface_point(spot[0],spot[1],spot[2])+spot[2]*.004
+		var anchor=Node3D.new()
+		figure.attach(spot[3],anchor,Transform3D(Basis(),at))
+		Profile.badge(anchor,Vector3.ZERO,spot[4],spot[5])
 
-func local_clothes(shirt,outer="",sleeve="",width=.207):
-	if variant in [2,4] and identity.gender!=1:
-		cloth(trunk,[[-.736,.288,.245],[-.407,.254,.192],[-.05,.235,.17],[.17,.205,.157]],shirt)
-		# Geometric diamond embroidery on the bib and sleeve cuffs.
-		for column in range(-2,3):
-			for row in range(3-abs(column)):
-				part(trunk,column*.036,.411-row*.037,-.17,.022,.022,.009,"d2a35a",false).rotation.z=PI/4
-		for i in 3:
-			cloth(trunk,[[-.66+i*.027,.291,.247],[-.651+i*.027,.291,.247]],"ce995a")
-	elif outer=="jilbab":
-		# A long buttoned coat over trousers, closed to the collar.
-		var rings=[[-.08,.236,.172],[.14,width*.94+.012,.154],[.28,width+.014,.165],[.42,width+.022,.172],[.5,width+.026,.144],[.552,.128,.108],[.575,.104,.1]]
-		if not seated: rings=[[-.79,.27,.236],[-.44,.25,.2]]+rings
-		cloth(trunk,rings,sleeve)
-		for i in (6 if seated else 11):
-			part(trunk,0,.47-i*.085,-(.174 if i<7 else .19+(i-7)*.013),.016,.016,.01,"14110f")
-		part(trunk,0,.02,0,.48,.03,.36,sleeve)
-	else:
-		if outer=="sweater":
-			# Ribbed hem and crew neck with a shirt collar showing.
-			cloth(trunk,[[-.09,.226,.162],[-.03,.224,.158]],sleeve)
-			cloth(trunk,[[.53,.13,.112],[.567,.112,.104]],sleeve)
-			cloth(trunk,[[.556,.104,.1],[.592,.098,.094]],"d8d3c6")
-		else:
-			cloth(trunk,[[.499,.137,.131],[.57,.108,.107]],"3a3933")
-			part(trunk,0,.234,-.159,.015,.52,.014,"404341",false)
-			for i in 5: part(trunk,0,.09+i*.084,-.17,.015,.015,.012,"ccbe9e")
-		if identity.gender==1:
-			# Belt and buckle.
-			part(trunk,0,.045,0,.44,.034,.305,"2b211b")
-			part(trunk,0,.045,-.152,.038,.03,.012,"a3967a",false)
-		if outer=="jacket":
-			# An open zip jacket: collar, zip line, pockets and a hem band.
-			cloth(trunk,[[-.09,.24,.176],[.0,.234,.17],[.14,width*.94+.016,.162],[.28,width+.018,.173],[.42,width+.028,.18],[.495,width+.032,.152],[.535,.152,.126]],sleeve)
-			cloth(trunk,[[.5,.155,.13],[.6,.128,.12]],sleeve)
-			cloth(trunk,[[-.09,.242,.178],[-.05,.24,.176]],Color(sleeve).darkened(.25).to_html(false))
-			part(trunk,0,.21,-.178,.012,.6,.012,"18171a",false)
-			for side in [-1,1]:
-				part(trunk,side*.12,.08,-.17,.11,.012,.02,"18171a",false).rotation.y=side*.28
+func palm(side):
+	return (figure.bone_point("hand_"+side)+figure.bone_point("middle_01_"+side))*.5
 
 func war_load():
 	# Wartime: water in jerrycans and flour from the distributions are
@@ -438,15 +332,21 @@ func war_load():
 	var kind=["", "can_down", "", "sack_down", "can", "sack"][variant%6]
 	if kind=="": return
 	load_kind=kind
-	if kind=="can": carried=joint(elbows[1],0,-.27,0)
-	elif kind=="sack": carried=joint(trunk,0,.17,-.29)
-	else: carried=joint(model,0,0,0)
+	if kind=="can":
+		pose_still("idle","carry_can",RIGHT_ARM+TORSO)
+		carried=Node3D.new()
+		figure.attach("hand_r",carried,Transform3D(Basis(),palm("r")))
+	elif kind=="sack":
+		pose_still("idle","carry_sack",ARMS+TORSO)
+		carried=Node3D.new()
+		var front=(palm("l")+palm("r"))*.5+Vector3(0,.06,.05)
+		figure.attach("spine_03",carried,Transform3D(Basis(),front))
+	else:
+		carried=joint(figure,0,0,0)
 	carried.visible=preload("res://block.gd").wartime
 	if kind.begins_with("can"):
-		var at=Vector3(0,-.19,.02) if kind=="can" else Vector3(.33,.18,.06)
-		part(carried,at.x,at.y,at.z,.15,.34,.27,"d6ab2c",false)
-		part(carried,at.x,at.y+.19,at.z+.06,.05,.05,.05,"2c5b8a")
-		part(carried,at.x,at.y+.185,at.z-.04,.03,.03,.12,"c49c28",false)
+		var at=Vector3(0,-.19,0) if kind=="can" else Vector3(.33,.18,.06)
+		jerrycan(carried,at)
 	else:
 		var at=Vector3.ZERO if kind=="sack" else Vector3(-.32,.2,-.04)
 		# A 25 kg woven flour sack with a printed band, tied at the neck.
@@ -457,89 +357,45 @@ func war_load():
 		for e in [-1,1]: part(sack,0,e*tall*.5,0,.4,.06,.22,"e3ded0")
 		part(sack,0,tall*.08,-.111 if kind=="sack" else .111,.3,.07,.004,"4f86c6",false)
 
+func jerrycan(parent,at):
+	# A 20 litre jerrycan: yellow plastic, a moulded handle and blue cap.
+	part(parent,at.x,at.y,at.z,.15,.34,.27,"d6ab2c",false)
+	part(parent,at.x,at.y+.19,at.z+.06,.05,.05,.05,"2c5b8a")
+	part(parent,at.x,at.y+.185,at.z-.04,.03,.03,.12,"c49c28",false)
+
 func activity_props():
 	match activity:
 		"read":
-			# A newspaper held open in both hands, or a small book.
-			var paper=joint(trunk,0,.27,-.34)
-			paper.rotation.x=-.9
+			pose_still("read")
+			var paper=Node3D.new()
+			var centre=(palm("l")+palm("r"))*.5+Vector3(0,.04,-.02)
+			var eye=figure.bone_point("head")+Vector3(0,.08,0)
+			var frame=Transform3D(Basis.looking_at(eye-centre,Vector3.UP),centre)
+			figure.attach("hand_l",paper,frame)
 			if seat>.5:
 				part(paper,0,0,0,.52,.36,.006,"e8e3d6",false)
-				part(paper,-.13,.05,-.004,.2,.12,.002,"5c5c58",false)
+				part(paper,-.13,.05,.004,.2,.12,.002,"5c5c58",false)
 			else:
 				part(paper,0,0,0,.3,.21,.03,"2f5a43",false)
-				part(paper,0,0,-.016,.28,.19,.004,"ece5d0",false)
+				part(paper,0,0,.016,.28,.19,.004,"ece5d0",false)
 		"sweep":
-			var broom=joint(elbows[1],0,-.25,0)
-			broom.rotation.x=.9
-			part(broom,0,-.35,0,.026,1.2,.026,"8a6a43",false)
-			part(broom,0,-.96,0,.28,.12,.07,"2f3a5a",false)
+			broom=joint(figure,0,0,0)
+			part(broom,0,-.6,0,.026,1.2,.026,"8a6a43",false)
+			part(broom,0,-1.2,0,.28,.12,.07,"2f3a5a",false)
 		"cook":
-			var spoon=joint(elbows[1],0,-.25,0)
-			spoon.rotation.x=.4
+			pose_still("cook")
+			var spoon=Node3D.new()
+			figure.attach("hand_r",spoon,Transform3D(Basis(),palm("r")))
 			part(spoon,0,-.14,0,.018,.34,.018,"a07a4c",false)
 
+# The broom runs from the upper hand through the lower one to the floor.
+func hold_broom():
+	var top=palm("l")
+	var low=palm("r")
+	var down=(low-top).normalized()
+	var x=down.cross(Vector3.FORWARD).normalized()
+	if x.length()<.1: x=Vector3.RIGHT
+	broom.transform=Transform3D(Basis(x,-down,x.cross(-down)).orthonormalized(),top-down*.1)
+
 func pose():
-	# Indoor activities layered over the breathing, glances and weight shifts.
-	var t=Time.get_ticks_msec()*.001+variant*2.3
-	var busy=1-gesture
-	model.position.y=0
-	match activity:
-		"cook":
-			arms[1].rotation.x=1.0
-			arms[1].rotation.z=.12+.16*sin(t*3.1)*busy
-			elbows[1].rotation.x=1.0+.2*cos(t*3.1)*busy
-			arms[0].rotation.x=.55
-			elbows[0].rotation.x=1.05
-			trunk.rotation.x-=.1
-			head_base.x-=.36*busy
-		"sit","read":
-			var hip=seat+.03
-			model.position.y=hip-.92
-			var a=acos(clampf((hip-.49)/.41,-1,1))
-			for i in 2:
-				hips[i].rotation=Vector3(a,0,.05*(1 if i==1 else -1))
-				knees[i].rotation.x=-a+.08
-				arms[i].rotation.x=.42
-				elbows[i].rotation.x=.75
-			if activity=="read":
-				for i in 2:
-					arms[i].rotation.x=.62
-					elbows[i].rotation.x=1.3
-					arms[i].rotation.z=-.18*(1 if i==1 else -1)
-				head_base.x-=.42*busy
-				trunk.rotation.x-=.06
-		"hug":
-			# Sitting on a mattress with the knees drawn up.
-			model.position.y=seat+.05-.92
-			for i in 2:
-				hips[i].rotation=Vector3(2.35,0,.1*(1 if i==1 else -1))
-				knees[i].rotation.x=-2.35
-				arms[i].rotation.x=.95
-				arms[i].rotation.z=.05*(1 if i==1 else -1)
-				elbows[i].rotation.x=.7
-			trunk.rotation.x-=.14
-			head_base.x-=.12*busy
-		"sweep":
-			var stroke=sin(t*1.8)*busy
-			arms[1].rotation.x=.55
-			arms[0].rotation.x=.75
-			elbows[1].rotation.x=.35
-			elbows[0].rotation.x=.9
-			for i in 2: arms[i].rotation.z=.25*stroke
-			trunk.rotation.x-=.2*busy
-			trunk.rotation.y=.25*stroke
-			head_base.x-=.3*busy
-		"lean":
-			# Hands resting on the counter top.
-			for i in 2:
-				arms[i].rotation.x=.5
-				elbows[i].rotation.x=.85
-			trunk.rotation.x-=.06
-		"browse":
-			if gait<.1:
-				var reach=smoothstep(.6,1.,sin(t*.7))*busy
-				arms[1].rotation.x=-.07+1.35*reach
-				elbows[1].rotation.x=.2+.25*reach
-				head_base.x+=.12*reach
-	head.rotation=Vector3(head_base.x,head_base.y,head.rotation.z)
+	pass

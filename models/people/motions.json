@@ -1,0 +1,106 @@
+{
+ "clips": {
+  "browse": {
+   "length": 5.0,
+   "loop": true
+  },
+  "carry_can": {
+   "length": 0.06666666666666667,
+   "loop": true
+  },
+  "carry_sack": {
+   "length": 0.06666666666666667,
+   "loop": true
+  },
+  "cook": {
+   "length": 2.0,
+   "loop": true
+  },
+  "crouch": {
+   "length": 2.9,
+   "loop": true
+  },
+  "drive": {
+   "length": 1.6666666666666667,
+   "loop": true
+  },
+  "hug": {
+   "length": 2.6666666666666665,
+   "loop": true
+  },
+  "idle": {
+   "length": 2.5,
+   "loop": true
+  },
+  "jog": {
+   "length": 0.9,
+   "loop": true,
+   "speed": 3.831
+  },
+  "kneel_work": {
+   "length": 5.166666666666667,
+   "loop": true
+  },
+  "lean": {
+   "length": 2.0,
+   "loop": true
+  },
+  "pick_up": {
+   "length": 0.8333333333333334,
+   "loop": false
+  },
+  "push": {
+   "length": 2.6666666666666665,
+   "loop": true
+  },
+  "reach": {
+   "length": 2.0,
+   "loop": false
+  },
+  "read": {
+   "length": 2.0,
+   "loop": true
+  },
+  "sit": {
+   "length": 1.6666666666666667,
+   "loop": true
+  },
+  "sit_down": {
+   "length": 1.2666666666666666,
+   "loop": false
+  },
+  "sit_talk": {
+   "length": 2.9,
+   "loop": true
+  },
+  "sprint": {
+   "length": 0.6666666666666666,
+   "loop": true,
+   "speed": 6.229
+  },
+  "stand_up": {
+   "length": 1.0,
+   "loop": false
+  },
+  "sweep": {
+   "length": 1.6,
+   "loop": true
+  },
+  "talk": {
+   "length": 2.9,
+   "loop": true
+  },
+  "walk": {
+   "length": 1.3333333333333333,
+   "loop": true,
+   "speed": 1.091
+  },
+  "walk_calm": {
+   "length": 1.3333333333333333,
+   "loop": true,
+   "speed": 1.091
+  }
+ },
+ "fps": 30,
+ "hip_height": 0.9438440799713135
+}
