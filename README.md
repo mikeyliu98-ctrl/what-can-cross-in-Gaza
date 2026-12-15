@@ -1,6 +1,6 @@
 # What Can Cross?
 
-**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · One universal Mac download for Apple Silicon and Intel.
+**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · Choose Apple Silicon for M1, M2, M3, M4 and later, or Intel for an older Intel Mac.
 
 ![Approaching the Great Omari Mosque at sunset in the historical game world](docs/omari-entrance.png)
 
@@ -44,7 +44,7 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 | Balanced (default) | 82 m | 252 m | Adaptive 3D scale, ambient occlusion, glow, local reflections |
 | Cinematic | 114 m | 335 m | Four shadow splits, indirect lighting, volumetric fog, screen-space reflections and 2× MSAA |
 
-Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The release ships with prebuilt Old City blocks for both eras.
+Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The Mac downloads include six prebuilt January blocks covering the Old City approaches. The other streets and the wartime layer generate on demand. The full source ZIP includes nine prebuilt blocks in each era.
 
 The implementation uses Godot’s [background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html), [visibility ranges](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html) and [resolution scaling](https://docs.godotengine.org/en/stable/tutorials/3d/resolution_scaling.html). The adaptive profiles use FSR 1 on Forward+. A Mac game can also use [MetalFX](https://developer.apple.com/metal/) for upscaling. This project has no custom MetalFX integration.
 
@@ -90,7 +90,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.6.0-macOS.zip` (Apple Silicon and Intel) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.6.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.6.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -126,6 +126,15 @@ godot --headless --export-release macOS ../build/WhatCanCross-1.6.0-macOS.zip
 ```
 
 The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
+
+To produce the smaller per-architecture ZIPs for the downloads branch, follow the same import and bake steps, then run
+
+```sh
+godot --headless --export-release "Mac downloads" ../build/WhatCanCross-downloads.zip
+python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build
+```
+
+This second preset keeps six prebuilt January blocks. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
