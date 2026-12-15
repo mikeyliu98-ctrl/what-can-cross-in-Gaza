@@ -164,7 +164,7 @@ func run():
 				city.player.position=p
 				city.nearby_door()
 				if city.doorway==door: found[key]=p
-	for key in ["lobby","shop"]:
+	for key in ["home","shop"]:
 		check(key in found,key+" found in streamed streets")
 		if key in found:
 			city.player.position=found[key]
@@ -178,8 +178,9 @@ func run():
 	var saved=city.pin
 	city.world.toggle_layer()
 	await settle()
-	check(city.world.wartime and city.doorway.is_empty(),"No historical visits in wartime")
-	check(city.live.values().all(func(tile):return tile.doors.is_empty()),"No landmark doors in wartime")
+	check(city.world.wartime and (city.doorway.is_empty() or city.DOOR_LABEL.has(city.doorway[2])),"No historical visits in wartime")
+	# Standing homes, shops and mosques keep a door; landmark visits close.
+	check(city.live.values().all(func(tile):return tile.doors.values().all(func(group):return group.all(func(d):return d[2] in ["home","shop","hall"] and d[4]>=1))),"Only standing homes, shops and mosques open in wartime")
 	var ruins=[]
 	for tile in city.live.values():
 		for model in tile.get_children():

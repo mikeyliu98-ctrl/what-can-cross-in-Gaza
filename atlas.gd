@@ -405,19 +405,49 @@ func draw_heading(here):
 		var edge=Vector2(signf(angle)*12,0)
 		draw_polyline(PackedVector2Array([mark+edge+Vector2(0,-6),mark+edge*1.6,mark+edge+Vector2(0,6)]),amber,3,true)
 
+func reply_at(p):
+	# Row of the reply list under a screen position, or -1.
+	if not city.choosing: return -1
+	for i in city.replies.size():
+		if Rect2(96,REPLY_TOP+i*REPLY_ROW-6,1250,REPLY_ROW-4).has_point(p): return i
+	return -1
+
+const REPLY_TOP=712
+const REPLY_ROW=52
+
 func draw_conversation():
 	box(0,635,1440,265,Color(.044,.064,.053,.94))
 	box(111,675,38,3,amber)
 	var who=city.player.identity.first_name() if city.line==1 else city.NAMES[city.speaker]
 	text(who.to_upper()+"    /    "+city.walks[city.nearest][0].to_upper(),166,684,23,amber,bold)
-	text("FICTIONAL CONVERSATION    /    %d OF 3"%(city.line+1),1020,684,17,muted,bold)
+	var era="WARTIME" if city.world.wartime else "JANUARY 2023"
+	if city.choosing:
+		text(era+"    /    YOUR REPLY",1020,684,17,muted,bold)
+		var opening=city.conversation[0]
+		draw_string(regular,Vector2(166,708),"“"+opening[1]+"”",HORIZONTAL_ALIGNMENT_LEFT,1160,18,muted)
+		for i in city.replies.size():
+			var y=REPLY_TOP+18+i*REPLY_ROW
+			var on=i==city.highlighted
+			if on: box(96,y-22,1250,REPLY_ROW-6,Color(1,1,1,.07))
+			text(str(i+1),111,y+8,22,amber if on else muted,bold)
+			var say=city.replies[i].say
+			draw_string(regular,Vector2(150,y+8),say[1],HORIZONTAL_ALIGNMENT_LEFT,640,22,pale if on else muted)
+			draw_string(city.speech.arabic_font,Vector2(800,y+10),say[0],HORIZONTAL_ALIGNMENT_RIGHT,530,24,pale if on else muted)
+		text("1-%d or click    /    Choose a reply"%city.replies.size(),111,882,18,amber,bold)
+		text("Esc    /    Leave",1179,882,18,muted,bold)
+		return
+	text(era+"    /    %d OF %d"%[city.line+1,city.conversation.size()],1020,684,17,muted,bold)
 	var row=city.conversation[city.line]
 	draw_string(city.speech.arabic_font,Vector2(111,745),row[0],HORIZONTAL_ALIGNMENT_RIGHT,1218,33,pale)
 	draw_multiline_string(regular,Vector2(111,795),row[1],HORIZONTAL_ALIGNMENT_LEFT,1218,27,2,pale)
-	text("E or click    /    "+["Reply","Listen","Say goodbye"][city.line],111,868,20,amber,bold)
-	if city.speech.enabled:
+	var action="Continue"
+	if city.line==0 and not city.replies.is_empty(): action="Choose a reply"
+	elif city.line>=city.conversation.size()-1: action="Say goodbye"
+	elif city.line==1: action="Listen"
+	text("E or click    /    "+action,111,868,20,amber,bold)
+	if city.speech.enabled and city.line_voiced():
 		text("R    /    Replay voice",465,868,20,muted,bold)
-		text("P    /    Auto-advance "+("on" if city.auto_reply else "off"),796,868,20,muted,bold)
+	text("P    /    Auto-advance "+("on" if city.auto_reply else "off"),796,868,20,muted,bold)
 	text("Esc    /    Leave",1179,868,20,muted,bold)
 
 func _draw():
@@ -438,7 +468,8 @@ func _draw():
 	if city.mode=="inside":
 		box(38,35,442,84,panel)
 		text(city.room.title.to_upper(),56,73,30,pale,title)
-		text("JANUARY 2023    /    INTERPRETIVE INTERIOR",56,100,17,muted,bold)
+		var era="WARTIME    /    NO GRID POWER" if city.room.damage>0 else "JANUARY 2023    /    INTERPRETIVE INTERIOR"
+		text(era,56,100,17,muted,bold)
 		box(334,806,772,55,panel)
 		var hint="WASD   Walk      Mouse or arrows   Look      B or Esc   Exit      M   Atlas      H   HUD"
 		if city.room.kind=="market":

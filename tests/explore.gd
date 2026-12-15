@@ -85,6 +85,8 @@ func run():
 	press(KEY_P)
 	city.reply_delay=0.0
 	city._physics_process(.016)
+	check(city.line == 0 and city.choosing and city.replies.size() == 3, "Reply choices follow the opening line")
+	press(KEY_1)
 	check(city.line == 1, "Auto-advance waits for speech and pause")
 	check(city.mode == "talk" and city.line == 1 and city.player.talking and not body.talking, "Player responds")
 	check(city.speech.clip.ends_with(city.player.identity.first_name().to_lower()), "Reply matches character")
@@ -94,6 +96,24 @@ func run():
 	check(city.line == 2 and body.talking and not city.player.talking, "Resident follow-up")
 	press(KEY_ESCAPE)
 	check(city.mode == "" and not body.talking and not city.speech.playing, "Resume after conversation")
+	# Wartime conversations are separate and branch on the player's reply.
+	city.world.wartime = true
+	city.player.position = body.position + body.basis.x * 1.72
+	await physics_frame
+	await physics_frame
+	press(KEY_E)
+	var war = city.talks[city.scene_id].war
+	check(city.mode == "talk" and city.conversation[0] == war.open, "Wartime opening line")
+	city.reply_delay = 0.0
+	city._physics_process(.016)
+	check(city.choosing and city.replies == war.choices, "Wartime reply choices")
+	press(KEY_2)
+	check(city.line == 1 and city.conversation[1] == war.choices[1].say and not city.speech.playing, "Chosen reply, subtitled")
+	city.reply_delay = 0.0
+	city._physics_process(.016)
+	check(city.line == 2 and city.conversation[2] == war.choices[1].reply[0], "Resident answers the chosen reply")
+	press(KEY_ESCAPE)
+	city.world.wartime = false
 	press(KEY_M)
 	for i in city.pins.size():
 		check(city.speech.script_data.districts.has(city.walks[i][0]), "District story matches journal")

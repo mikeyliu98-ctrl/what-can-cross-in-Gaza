@@ -106,10 +106,10 @@ func slab(center,x,y,z,tint,st=null):
 	quad(st,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
 	quad(st,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
-func add_door(p,n,kind,seed_value):
+func add_door(p,n,kind,seed_value,war_level=0):
 	var key=Vector2i((Vector2(p.x,p.z)/8.).floor())
 	if not doors.has(key): doors[key]=[]
-	doors[key].append([p,n,kind,seed_value])
+	doors[key].append([p,n,kind,seed_value,war_level])
 
 func building(row):
 	if building_index in replaced: return
@@ -180,10 +180,12 @@ func building(row):
 		if length>1.8 and level<3:
 			var pad=UP*.134
 			quad(contact,a+pad,b+pad,b+pad+outward*.98,a+pad+outward*.98,Color.WHITE)
-		if entry>0 and not wartime:
+		if entry>0:
+			# Every standing building can be entered, in wartime too: only
+			# those UNOSAT rates severely damaged or destroyed are shut.
 			var threshold=a.lerp(b,entry/bays)+UP*.08
-			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "lobby")
-			add_door(threshold,outward,kind,hash(row))
+			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "home")
+			add_door(threshold,outward,kind,hash(row),maxi(1,level) if wartime else 0)
 			var span=dir*length/bays*.247
 			slab(threshold+UP*.025+outward*.12,span*1.18,UP*.045,outward*.26,Color("c3ad92"))
 			slab(threshold+UP*2.52+outward*.07,span*1.12,UP*.071,outward*.15,Color("d4c6ab"))
@@ -2043,6 +2045,8 @@ static func bake_extras():
 		w.identity.gender=looks[n][0]
 		w.identity.style=looks[n][1]
 		w.identity.tone=looks[n][2]
+		w.carries=false
+		w.seated=looks[n][3]
 		w.rebuild()
 		var sitting=looks[n][3]
 		if sitting:

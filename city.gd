@@ -9,7 +9,7 @@ var room
 var camera_distance=2.56
 var first_person=false
 const Interior=preload("res://interior.gd")
-const DOOR_LABEL={"lobby":"Residential entrance","shop":"Neighbourhood shop","hall":"Prayer hall"}
+const DOOR_LABEL={"lobby":"Residential entrance","home":"Family home","shop":"Neighbourhood shop","hall":"Prayer hall"}
 const UP=Vector3.UP
 var lighting=preload("res://illumination.gd").new()
 var world=preload("res://yard.gd").new()
@@ -24,6 +24,15 @@ var speech_levels=JSON.parse_string(FileAccess.get_file_as_string("res://data/sp
 const NAMES=["Samer","Khaled","Hanan","Omar","Salma","Lina"]
 var conversation=[]
 var line=0
+# Branching conversations (data/talks.json): after a resident's opening
+# line the player picks a reply. January 2023 keeps the voiced exchange as
+# the first reply; wartime uses separate, subtitled conversations.
+var talks=JSON.parse_string(FileAccess.get_file_as_string("res://data/talks.json"))
+var replies=[]
+var choosing=false
+var highlighted=0
+var voiced_lines=3
+var reading=0.0
 var speaker=-1
 var strolls={}
 var talk_heading=0.0
@@ -561,6 +570,17 @@ func listen():
 	alert_time=0
 	scene_id=speech.script_data.districts[walks[nearest][0]] if speaker==1 else NAMES[speaker].to_lower()
 	conversation=speech.script_data.residents[scene_id]
+	replies=[]
+	choosing=false
+	highlighted=0
+	voiced_lines=3
+	var options=talks.get(scene_id,{})
+	if world.wartime and options.has("war"):
+		conversation=[options.war.open]
+		voiced_lines=0
+		replies=options.war.choices
+	elif options.has("peace"):
+		replies=[{"say":conversation[1],"reply":[conversation[2]],"voiced":true}]+options.peace
 	speak_line()
 	var toward=people[speaker].position-player.position
 	talk_heading=atan2(-toward.x,-toward.z)
@@ -578,6 +598,10 @@ func animate_speech(dt):
 	var amount=0.0
 	if pos>=0 and int(pos)+1<levels.length():
 		amount=lerpf(float(levels[int(pos)]),float(levels[int(pos)+1]),fposmod(pos,1.0))/9.0
+	if not line_voiced() and not choosing and reply_delay>reading*.25:
+		# Unvoiced subtitle lines: a soft syllable rhythm instead of a clip.
+		var t=Time.get_ticks_msec()*.001
+		amount=maxf(0,.22+.2*sin(t*13.)+.12*sin(t*7.3))
 	actor.face.set_shader_parameter("speech_open",amount)
 	player.animate_gesture(dt)
 
@@ -586,12 +610,40 @@ func speak_line():
 	clear_mouths()
 	people[speaker].talking=line!=1
 	player.talking=line==1
-	speech.cue(speech.line_id(scene_id,line,player.identity))
+	if line<voiced_lines:
+		speech.cue(speech.line_id(scene_id,line,player.identity))
+	else:
+		# Unvoiced lines stay up long enough to read.
+		speech.cue("")
+		reading=clampf(conversation[line][1].length()*.065,2.4,6.5)
+		reply_delay=reading
+
+func line_voiced():
+	return line<voiced_lines and speech.enabled
 
 func advance_talk():
+	if choosing:
+		choose(highlighted)
+		return
+	if line==0 and not replies.is_empty():
+		choosing=true
+		speech.stop()
+		clear_mouths()
+		people[speaker].talking=false
+		ui.queue_redraw()
+		return
 	line+=1
 	if line>=conversation.size(): close_map()
 	else: speak_line()
+
+func choose(i):
+	if not choosing or i<0 or i>=replies.size(): return
+	var pick=replies[i]
+	choosing=false
+	conversation=[conversation[0],pick.say]+pick.reply
+	voiced_lines=3 if pick.get("voiced",false) else mini(voiced_lines,1)
+	line=1
+	speak_line()
 
 func door_label(key):
 	if DOOR_LABEL.has(key): return DOOR_LABEL[key]
@@ -601,7 +653,7 @@ func door_label(key):
 
 func nearby_door():
 	doorway=[]
-	if world.wartime or mounted: return
+	if mounted: return
 	var here=point(player.position)
 	var sector=Vector2i((here/8.).floor())
 	var best=INF
@@ -628,7 +680,7 @@ func nearby_door():
 					best=score
 
 func enter_room():
-	if mounted or world.wartime or mode!="": return
+	if mounted or mode!="": return
 	nearby_door()
 	if doorway.is_empty():
 		caution("Walk up to a door to enter.")
@@ -636,7 +688,7 @@ func enter_room():
 	save_place()
 	room=Interior.new()
 	room.position=Vector3(0,-80,0)
-	room.build(doorway[2],door_label(doorway[2]),doorway[3],daylight,world.sky_environment)
+	room.build(doorway[2],door_label(doorway[2]),doorway[3],daylight,world.sky_environment,doorway[4] if doorway.size()>4 else 0)
 	add_child(room)
 	world.hide()
 	mode="inside"
@@ -694,9 +746,31 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP: camera_distance=maxf(1.82,camera_distance-.52)
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN: camera_distance=minf(5.4,camera_distance+.52)
 	if mode=="talk":
+		if choosing and e is InputEventMouseMotion:
+			var row=ui.reply_at(e.position)
+			if row>=0 and row!=highlighted:
+				highlighted=row
+				ui.queue_redraw()
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			advance_talk()
+			if choosing:
+				var row=ui.reply_at(e.position)
+				if row>=0: choose(row)
+			else:
+				advance_talk()
 		elif e is InputEventKey and e.pressed and not e.echo:
+			if choosing:
+				match e.physical_keycode:
+					KEY_1,KEY_2,KEY_3,KEY_4:
+						choose(e.physical_keycode-KEY_1)
+						return
+					KEY_UP,KEY_W:
+						highlighted=posmod(highlighted-1,replies.size())
+						ui.queue_redraw()
+						return
+					KEY_DOWN,KEY_S:
+						highlighted=posmod(highlighted+1,replies.size())
+						ui.queue_redraw()
+						return
 			match e.physical_keycode:
 				KEY_ESCAPE: close_map()
 				KEY_R:
@@ -794,9 +868,15 @@ func _physics_process(dt):
 		player.animate(dt,0)
 		animate_speech(dt)
 		# A final line stays on screen until the player leaves.
-		if auto_reply and speech.enabled and not speech.playing and line<conversation.size()-1:
-			reply_delay-=dt
-			if reply_delay<=0: advance_talk()
+		var more=line<conversation.size()-1 or (line==0 and not replies.is_empty())
+		if not choosing and more and (line==0 or auto_reply):
+			if line_voiced():
+				if auto_reply and not speech.playing:
+					reply_delay-=dt
+					if reply_delay<=0: advance_talk()
+			elif auto_reply or line==0:
+				reply_delay-=dt
+				if reply_delay<=0: advance_talk()
 	if mode=="":
 		walk_residents(dt)
 		autosave_in-=dt
@@ -920,6 +1000,8 @@ func place_resident(n,p,yaw):
 	body.base_yaw=yaw
 	body.collision_mask=5
 
+var stroll_wait={}
+
 func walk_residents(dt):
 	var avatar=truck if mounted else player
 	for n in people.size():
@@ -927,6 +1009,8 @@ func walk_residents(dt):
 		if not body.visible: continue
 		var distance=body.position.distance_to(avatar.position)
 		var stop=distance<(5.8 if mounted else 2.35)
+		# Residents notice someone coming close and follow them with a look.
+		body.attention=avatar.global_position+UP*1.5 if distance<7. and (mode=="" or (mode=="talk" and n==speaker)) else null
 		body.walk_speed=0.0
 		var yaw=body.base_yaw
 		if stop:
@@ -936,15 +1020,26 @@ func walk_residents(dt):
 			var path=strolls[n]
 			var destination_pos=path[1]
 			var direction=body.position.direction_to(destination_pos)
+			direction.y=0
 			yaw=atan2(-direction.x,-direction.z)
-			if body.position.distance_to(destination_pos)<.08:
+			# Each person keeps their own pace, slows into the turn and
+			# pauses at the end of the walk before heading back.
+			var pace=1.02+.09*(n%4)
+			var left=body.position.distance_to(destination_pos)
+			if stroll_wait.get(n,0.)>0:
+				stroll_wait[n]-=dt
+				yaw=body.rotation.y
+			elif left<.12:
 				path.reverse()
-			elif absf(angle_difference(body.rotation.y,yaw))<.32:
-				if body.move_and_collide(direction*dt*1.14):
+				stroll_wait[n]=randf_range(1.,3.5)
+			elif absf(angle_difference(body.rotation.y,yaw))<.5:
+				var target=pace*clampf(left/.9,.35,1.)
+				body.walk_speed=target
+				var step=maxf(body.gait,.15)*dt
+				if body.move_and_collide(direction*step):
 					path.reverse()
-				else:
-					body.walk_speed=1.14
-		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*5.2))
+					stroll_wait[n]=randf_range(.6,1.5)
+		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*(3.4 if body.gait>.4 else 4.6)))
 
 func _exit_tree():
 	save_place()

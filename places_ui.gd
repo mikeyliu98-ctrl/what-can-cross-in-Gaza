@@ -57,6 +57,8 @@ func _input(e):
 				get_viewport().set_input_as_handled()
 				return
 
+var last_mode=""
+
 func _process(_dt):
 	var c=city()
 	if c==null: return
@@ -68,8 +70,9 @@ func _process(_dt):
 		if d<best_d:
 			best_d=d
 			best=i
-	if best!=near or c.mode=="map":
+	if best!=near or c.mode=="map" or c.mode!=last_mode:
 		near=best
+		last_mode=c.mode
 		queue_redraw()
 
 func diamond(p,r,fill,edge):
