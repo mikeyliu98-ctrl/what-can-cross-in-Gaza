@@ -59,8 +59,16 @@ var act_time=0.0
 var talk_time=0.0
 var walk_clip="walk"
 var broom
-var base_pose=[]
-var base_pelvis=Vector3.ZERO
+var indoor=false
+var base_neck=Quaternion.IDENTITY
+var base_head=Quaternion.IDENTITY
+var pose_elapsed=0.
+var pose_budget=0.
+var blink_amount=0.
+var glance=Vector2.ZERO
+var glance_left=0.
+var gaze_wait=0.
+var skirt_y=INF
 
 const ARMS=["clavicle_l","upperarm_l","lowerarm_l","hand_l","clavicle_r","upperarm_r","lowerarm_r","hand_r"]
 const RIGHT_ARM=["clavicle_r","upperarm_r","lowerarm_r","hand_r"]
@@ -94,14 +102,17 @@ func part(p,x,y,z,w,h,d,color,round_shape=true):
 	p.add_child(mesh)
 	return mesh
 
+func update_gait(dt,pace):
+	gait=move_toward(gait,pace,dt*(3.2 if pace>gait else 4.5)) if dt>0 else pace
+
 func animate(dt,pace,carrying=false):
-	if dt>0:
-		gait=move_toward(gait,pace,dt*(3.2 if pace>gait else 4.5))
-		idle_time+=dt
-		act_time+=dt
-		talk_time+=dt
-	else:
-		gait=pace
+	update_gait(dt,pace)
+	pose_actor(dt,carrying)
+
+func pose_actor(dt,carrying):
+	idle_time+=dt
+	act_time+=dt
+	talk_time+=dt
 	if figure==null: return
 	var walking=clampf(gait/.45,0,1)
 	var clock=Time.get_ticks_msec()*.001+variant*1.37
@@ -126,9 +137,14 @@ func animate(dt,pace,carrying=false):
 	var rate=gait/maxf(cycle,.1)
 	phase=fmod(phase+dt*rate*TAU,TAU*8.)
 	var cyc=fmod(phase,TAU)/TAU
-	figure.blend("idle",idle_time,1.)
-	figure.blend(a,cyc*Figure.clip_length(a),minf(1.,gait/sw))
-	if mix>0: figure.blend(b,cyc*Figure.clip_length(b),mix)
+	# These are full-body clips. Don't sample a pose when the next
+	# clip will immediately overwrite every bone with weight 1.
+	var still=1.-walking
+	var seated_task=activity in ["sit","read","hug"]
+	if not seated_task and (activity=="" or still<1.):
+		if gait<sw: figure.blend("idle",idle_time,1.)
+		if mix<1.: figure.blend(a,cyc*Figure.clip_length(a),minf(1.,gait/sw))
+		if mix>0: figure.blend(b,cyc*Figure.clip_length(b),mix)
 	# Weight shifts while standing: lean into one hip now and then.
 	if dt>0:
 		weight_timer-=dt
@@ -140,44 +156,74 @@ func animate(dt,pace,carrying=false):
 	var hugging=carrying or (load_kind=="sack" and carried!=null and carried.visible)
 	if hauling: figure.blend("carry_can",0.,1.,RIGHT_ARM+TORSO)
 	elif hugging: figure.blend("carry_sack",0.,1.,ARMS+TORSO)
-	var still=1.-walking
-	if activity!="" and is_inside_tree(): figure.rest_skirts_on(global_position.y+.005)
-	if activity in ["sit","read","hug"]:
+	if activity!="" and is_inside_tree() and skirt_y!=global_position.y:
+		skirt_y=global_position.y
+		figure.rest_skirts_on(skirt_y+.005)
+	if seated_task:
 		figure.blend(activity,act_time,1.)
 		if activity=="sit": figure.blend("sit_talk",talk_time,gesture)
 	elif activity!="":
 		figure.blend(activity,act_time,still)
 	elif not hauling and not hugging:
 		figure.blend("talk",talk_time,gesture*still)
-	# Glances: quick turns to something new, then a hold.
-	if npc and dt>0:
-		look_timer-=dt
-		if attention is Vector3:
-			var to=(attention-global_position)
-			var rel=angle_difference(atan2(-to.x,-to.z),global_rotation.y)
-			look_target=Vector2(clampf(rel,-1.05,1.05),-.04)
-		elif look_timer<=0:
-			look_timer=randf_range(1.2,4.5)
-			look_target=Vector2(randf_range(-.7,.7)*(.4 if walking>.5 else 1.),randf_range(-.12,.06)) if randf()<.7 else Vector2.ZERO
-		look=look.lerp(look_target,1-exp(-dt*7))
+	if npc and dt>0: track_attention(dt,walking)
 	head_base=Vector2(look.y,look.x)
-	if activity in ["read","cook"] and gesture<.5: head_base.x=look.y*.3
 	head.rotation=Vector3(head_base.x,head_base.y,0)
-	base_pose=figure.rot.duplicate()
-	base_pelvis=figure.pelvis_pos
-	figure.face(speech(),1.-smoothstep(.0,.081,blink))
-	finish_pose()
+	# Reapplying a head turn during speech only requires these two local
+	# rotations. The other 51 bones stay in place.
+	base_neck=figure.rot[figure.bone.neck_01]
+	base_head=figure.rot[figure.bone.head]
+	blink_amount=1.-smoothstep(.0,.081,blink)
+	if npc:
+		animate_gesture(dt)
+	else:
+		figure.face(speech(),blink_amount)
+		finish_pose()
 	if broom: hold_broom()
 
+func track_attention(dt,walking):
+	look_timer-=dt
+	if attention is Vector3:
+		# Compare the current clip's head direction with the visitor's
+		# eyes in local space. This also works for a seated reader and
+		# a visitor standing above them, on either side of the room.
+		var frame=figure.transform*figure.bone_frame("head")
+		var to=to_local(attention)-(frame.origin+frame.basis.y*.09)
+		var forward=frame.basis.z
+		var yaw=angle_difference(atan2(-forward.x,-forward.z),atan2(-to.x,-to.z))
+		var pitch=atan2(to.y,Vector2(to.x,to.z).length())-asin(clampf(forward.y,-1.,1.))
+		# Occasionally glance aside between phrases instead of staring.
+		gaze_wait-=dt
+		glance_left-=dt
+		if gaze_wait<=0.:
+			gaze_wait=randf_range(2.4,5.1)
+			glance_left=randf_range(.27,.56)
+			glance=Vector2(randf_range(-.16,.16),randf_range(-.11,-.04))
+		look_target=Vector2(clampf(yaw,-1.02,1.02),clampf(pitch,-.68,.64))
+		if glance_left>0.: look_target+=glance
+		look_timer=0.
+	elif look_timer<=0.:
+		gaze_wait=1.6
+		glance_left=0.
+		look_timer=randf_range(1.2,4.5)
+		look_target=Vector2(randf_range(-.7,.7)*(.4 if walking>.5 else 1.),randf_range(-.12,.06)) if randf()<.7 else Vector2.ZERO
+		if activity in ["read","cook"]: look_target=Vector2(look_target.x*.2,-.68)
+	look=look.lerp(look_target,1-exp(-dt*7))
+
 func speech():
+	if indoor and talking:
+		# Indoor lines are subtitled. Let the jaw rest between short
+		# clusters of syllables. Leave recorded speech to the dub.
+		var t=talk_time+variant
+		return maxf(0.,.26+.16*sin(t*16.)+.13*sin(t*23.))*smoothstep(-.85,-.22,sin(t*4.))
+	if not talking: return 0.
 	var v=face.get_shader_parameter("speech_open") if face else null
 	return float(v) if v!=null else 0.
 
-# The head turn goes on last, over whatever the clips did.
 func finish_pose():
-	if figure==null or base_pose.is_empty(): return
-	figure.rot=base_pose.duplicate()
-	figure.pelvis_pos=base_pelvis
+	if figure==null: return
+	figure.rot[figure.bone.neck_01]=base_neck
+	figure.rot[figure.bone.head]=base_head
 	figure.look(head.rotation.y,head.rotation.x,head.rotation.z)
 	figure.commit()
 
@@ -190,14 +236,38 @@ func _ready():
 	col.shape.radius=.29
 	col.position.y=.88
 	add_child(col)
+	if npc:
+		# People should settle their weight and breathe at different times,
+		# even when a whole room or block is populated in one frame.
+		idle_time=fposmod(variant*.793,Figure.clip_length("idle"))
+		act_time=variant*.31
+		pose_budget=fposmod(variant*.618,1.)
 	rebuild()
 	set_process(npc)
 
 func _process(dt):
-	if not visible: return
+	if not is_visible_in_tree(): return
 	if carried: carried.visible=preload("res://block.gd").wartime
-	animate(dt,walk_speed)
-	animate_gesture(dt)
+	# Keep movement and interaction live. Spend animation work on nearby,
+	# visible people, accumulating elapsed time so a stride stays in sync.
+	update_gait(dt,walk_speed)
+	pose_elapsed+=dt
+	var camera=get_viewport().get_camera_3d()
+	if camera and not talking and attention==null:
+		var offset=global_position-camera.global_position
+		var d2=offset.length_squared()
+		var interval=0.
+		if offset.dot(camera.global_basis.z)>1. or d2>65.*65.: interval=.2
+		elif d2>30.*30.: interval=1./12.
+		elif d2>14.*14.: interval=1./24.
+		if interval>0.:
+			# Fractional ticks preserve the requested cadence across different
+			# frame rates and stagger distant actors across frames.
+			pose_budget+=dt/interval
+			if pose_budget<1.: return
+			pose_budget=fmod(pose_budget,1.)
+	pose_actor(pose_elapsed,false)
+	pose_elapsed=0.
 
 func animate_gesture(dt):
 	var t=Time.get_ticks_msec()*.001+variant
@@ -205,8 +275,9 @@ func animate_gesture(dt):
 	# Nods and small turns while speaking, on top of the steadied head.
 	head.rotation.x=head_base.x+.05*gesture*sin(t*4.9)*maxf(0,sin(t*1.3))
 	head.rotation.y=head_base.y+.07*gesture*sin(t*.83)
+	if npc and activity=="": head.rotation.z=weight*.026*(1.-clampf(gait/.5,0.,1.))
 	if figure:
-		figure.face(speech(),figure.body.get_blend_shape_value(figure.blink_shape) if figure.blink_shape>=0 else 0.)
+		figure.face(speech(),blink_amount)
 	finish_pose()
 
 # Who this is decides the body and the clothes.
@@ -280,6 +351,7 @@ func rebuild():
 	var look_out=outfit()
 	figure=Figure.new()
 	model=figure
+	skirt_y=INF
 	add_child(figure)
 	figure.setup(look_out[0],look_out[1],look_out[2])
 	walk_clip="walk_calm" if (variant%2==1 and not crew) or look_out[0].begins_with("elder") else "walk"
@@ -319,9 +391,29 @@ func badges():
 			["cap",Vector3(0,figure.bone_point("head").y+.1,0),Vector3(0,0,-1),"head",.075,PI]]:
 		if not spot[0] in figure.worn: continue
 		var at=figure.surface_point(spot[0],spot[1],spot[2])+spot[2]*.004
+		# The centre of the pack is one broad panel with no vertex near
+		# the logo. Place the pocket on its outer face, clear of the straps.
+		if spot[0]=="pack":
+			var bounds=figure.root.transform*figure.parts.pack.mesh.get_aabb()
+			at=Vector3(0,bounds.get_center().y-.009,bounds.end.z+.006)
 		var anchor=Node3D.new()
 		figure.attach(spot[3],anchor,Transform3D(Basis(),at))
-		Profile.badge(anchor,Vector3.ZERO,spot[4],spot[5])
+		if spot[0]=="pack": pack_pocket(anchor)
+		Profile.badge(anchor,Vector3(0,.026,.032) if spot[0]=="pack" else Vector3.ZERO,spot[4],spot[5])
+
+func pack_pocket(anchor):
+	# Pocket, piping, zipper, pull tab and reflective tape in a single draw.
+	var pocket=preload("res://architecture.gd").new()
+	pocket.begin()
+	pocket.box(Vector3.ZERO,.247,.228,.043,Color("193650"))
+	pocket.box(Vector3(0,.018,.021),.228,.161,.01,Color("244968"))
+	pocket.box(Vector3(0,-.074,.023),.234,.019,.005,Color("a6babb"))
+	pocket.box(Vector3(0,.094,.026),.241,.009,.006,Color("121f2b"))
+	pocket.box(Vector3(-.103,.076,.034),.011,.036,.009,Color("b1aca1"),pocket.BRASS)
+	for side in [-1,1]:
+		pocket.box(Vector3(.118*side,0,.022),.006,.223,.008,Color("476479"))
+	pocket.bake().cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	anchor.add_child(pocket)
 
 func palm(side):
 	return (figure.bone_point("hand_"+side)+figure.bone_point("middle_01_"+side))*.5

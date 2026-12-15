@@ -4,9 +4,9 @@ The six Old City visits in data/landmarks.json have their own models
 (landmark.gd); this list covers places across the rest of the city.
 
 Locations are the coordinates of the English Wikipedia articles (queried
-December 2026). Each landmark with a building kind is matched to the largest
-OpenStreetMap footprint in data/city.zip within its search radius. The
-entrance is the footprint edge nearest a mapped street. Run from the
+December 2026). Matches are inferred from the size and proximity of
+OpenStreetMap footprints in data/city.zip. Entrances are game-specific
+placements on unobstructed edges near mapped streets. Run from the
 project root with Python 3.11+ and shapely 2.x:  python3 tools/places.py
 """
 import json
@@ -14,6 +14,7 @@ import math
 import zipfile
 
 import shapely
+from shapely.ops import nearest_points
 
 # name, Arabic name, kind, lat, lon, search radius in metres, description
 LANDMARKS = [
@@ -74,10 +75,46 @@ def xy(lon, lat):
     return (lon - 34.46) * 95000, (31.51 - lat) * 110900
 
 
+def entrance(poly, kind, streets, street_tree, obstacles, land):
+    # Mirror the corner inset and the opening + frame in Block.landmark_building.
+    points = list(poly.exterior.coords)[:-1]
+    center = tuple(sum(axis) / len(points) for axis in zip(*points))
+    inset = [shapely.LineString([p, center]).interpolate(.22).coords[0] for p in points]
+    width = 3.2 if kind in ("hospital", "university", "cultural") else 2.4
+    candidates = []
+    for edge, b in enumerate(inset):
+        a = inset[edge - 1]
+        if math.dist(a, b) <= width + 1.01:
+            continue
+        mid = shapely.Point((a[0]+b[0])/2, (a[1]+b[1])/2)
+        dx, dz = b[1]-a[1], a[0]-b[0]
+        if dx*(mid.x-center[0]) + dz*(mid.y-center[1]) < 0:
+            dx, dz = -dx, -dz
+        n = math.hypot(dx, dz)
+        approach = (round(mid.x+3*dx/n, 1), round(mid.y+3*dz/n, 1))
+        inside = (mid.x-dx/n, mid.y-dz/n)
+        # Allow room for the player's capsule outside, between the jambs,
+        # and a full step inside. Reject shared walls and neighbouring lots.
+        path = shapely.LineString([approach, inside]).buffer(.45)
+        if not land.contains(path) or not poly.contains(shapely.Point(inside).buffer(.45)):
+            continue
+        if poly.distance(shapely.Point(approach)) < .45:
+            continue
+        if len(obstacles.query(path, predicate="intersects")) != 1:
+            continue
+        distance = streets[street_tree.nearest(mid)].distance(mid)
+        candidates.append((distance, edge, approach, [round(mid.x, 2), round(mid.y, 2)]))
+    if not candidates:
+        raise ValueError(f"No walkable entrance at {poly.centroid}")
+    return min(candidates)[1:]
+
+
 def main():
     city = zipfile.ZipFile("data/city.zip")
     index = json.loads(city.read("index"))
     boundary = shapely.Polygon([(index["boundary"][i], index["boundary"][i + 1]) for i in range(0, len(index["boundary"]) - 1, 2)])
+    water = shapely.Polygon(list(zip(index["coast"][::2], index["coast"][1::2])) + [(-6200, -4400)])
+    land = boundary.difference(water)
     footprints, streets = [], []
     for name in city.namelist():
         if name == "index":
@@ -90,6 +127,9 @@ def main():
         for row in rows:
             streets.append(shapely.LineString([(row[1], row[2]), (row[3], row[4])]))
     tree = shapely.STRtree([f[2] for f in footprints])
+    infill = json.load(open("data/infill.json"))
+    lots = [shapely.Polygon(list(zip(row[2::2], row[3::2]))) for rows in infill.values() for row in rows]
+    obstacles = shapely.STRtree([f[2] for f in footprints] + lots)
     street_tree = shapely.STRtree(streets)
     out = []
     used = set()
@@ -125,26 +165,14 @@ def main():
                 entry["area"] = round(poly.area)
                 c = poly.centroid
                 entry["x"], entry["z"] = round(c.x, 1), round(c.y, 1)
-                # The door faces the nearest street.
-                ring = list(poly.exterior.coords)[:-1]
-                best_edge, best_d = 0, math.inf
-                for e in range(len(ring)):
-                    a, b = ring[e - 1], ring[e]
-                    if math.dist(a, b) < 3:
-                        continue
-                    mid = shapely.Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-                    d = streets[street_tree.nearest(mid)].distance(mid)
-                    if d < best_d:
-                        best_edge, best_d = e, d
-                entry["door"] = best_edge
-                a, b = ring[best_edge - 1], ring[best_edge]
-                mid = shapely.Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-                # Step outside the door, away from the building's centre.
-                dx, dz = mid.x - c.x, mid.y - c.y
-                n = math.hypot(dx, dz) or 1
-                entry["entrance"] = [round(mid.x + dx / n * 3, 1), round(mid.y + dz / n * 3, 1)]
+                entry["door"], entry["entrance"], entry["threshold"] = entrance(
+                    poly, kind, streets, street_tree, obstacles, land)
         if "entrance" not in entry:
-            entry["entrance"] = [entry["x"], entry["z"] + 6]
+            at = shapely.Point(entry["x"], entry["z"] + 6)
+            if not land.contains(at):
+                # The port icon is offshore. Arrive on the waterfront facing it.
+                at = nearest_points(here, land.buffer(-5))[1]
+            entry["entrance"] = [round(at.x, 1), round(at.y, 1)]
         out.append(entry)
         print("%-32s %-12s %s" % (name, kind, entry.get("tile", "-") + ":" + str(entry.get("building", "")) + " area " + str(entry.get("area", ""))))
     with open("data/places.json", "w") as f:

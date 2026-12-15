@@ -6,6 +6,13 @@ var sites=Landmark.sites
 var site_index=-1
 var doorway=[]
 var room
+const Threshold=preload("res://threshold.gd")
+var gate
+var latch=AudioStreamPlayer.new()
+var memories={}
+var indoor_choice=0
+var voice_started=false
+var talk_focus=0.
 var camera_distance=2.56
 var first_person=false
 const Interior=preload("res://interior.gd")
@@ -37,6 +44,8 @@ var speaker=-1
 var strolls={}
 var talk_heading=0.0
 var player=preload("res://walker.gd").new()
+var graphics=preload("res://graphics.gd").new()
+var places=preload("res://places_ui.gd").new()
 var ui=preload("res://atlas.gd").new()
 var camera=Camera3D.new()
 var db=ZIPReader.new()
@@ -105,6 +114,9 @@ func _ready():
 		get_tree().change_scene_to_file.call_deferred("res://mission.tscn")
 		return
 	progress.load(journal_path)
+	var stored=progress.get_value("exploration","conversations",{})
+	if stored is Dictionary: memories=stored
+	auto_reply=progress.get_value("exploration","auto_reply",true)!=false
 	var read=progress.get_value("journal","read",{})
 	if read is Dictionary:
 		for index in walks.size():
@@ -124,6 +136,7 @@ func _ready():
 		pins.append(Vector2(item[1],item[2]))
 	add_child(world)
 	world.lighting(true)
+	graphics.setup(self)
 	world.add_child(lighting)
 	var saved_light=progress.get_value("exploration","lighting",0)
 	if saved_light is int and saved_light>=0 and saved_light<LIGHTS.size():
@@ -170,12 +183,14 @@ func _ready():
 	truck.visible=false
 	camera.fov=58
 	camera.near=.04
-	camera.far=510
+	camera.far=graphics.horizon()
 	add_child(camera)
 	add_child(marker)
 	world.cylinder(marker,0,2.1,0,.13,.24,"f4c77c",4,0).rotation.x=PI
 	world.cylinder(marker,0,2.34,0,.13,.24,"f4c77c",4,0)
 	add_child(foot)
+	add_child(latch)
+	latch.volume_db=-12.
 	add_child(wind)
 	add_child(engine)
 	engine.stream=motor_loop()
@@ -187,7 +202,7 @@ func _ready():
 	wind.play()
 	ui.city=self
 	add_child(ui)
-	ui.add_child(preload("res://places_ui.gd").new())
+	ui.add_child(places)
 	select(0)
 	var saved_place=progress.get_value("exploration","position",Vector2.INF)
 	var saved_heading=progress.get_value("exploration","heading",0.0)
@@ -225,6 +240,8 @@ func save_place():
 	progress.set_value("exploration","destination",destination)
 	progress.set_value("exploration","pin",pin)
 	progress.set_value("exploration","lighting",daylight)
+	progress.set_value("exploration","conversations",memories)
+	progress.set_value("exploration","auto_reply",auto_reply)
 	if progress.save(journal_path)!=OK:
 		caution("Could not save your place on this device.")
 	autosave_in=30.0
@@ -315,42 +332,107 @@ func discard_pending():
 		pending=null
 		pending_data=[]
 
-func stream(p,immediate=false):
+const StreetCache=preload("res://streets_cache.gd")
+var use_bakes=true
+var stream_anchor=Vector2.INF
+var desired={}
+var bake_hits=0
+var loading_block=""
+var streamed_bakes=0
+
+# Only one compressed block can be in flight. A teleport or a layer swap
+# retires the request without ever attaching its geometry to the new world.
+func take_loaded_block():
+	if loading_block.is_empty(): return null
+	var file=loading_block
+	loading_block=""
+	return ResourceLoader.load_threaded_get(file)
+
+
+# Distance to the edge of a block, including diagonal approaches. A small
+# movement across a cell border should never discard the whole build queue.
+func tile_distance(k,p):
+	var d=(p-(Vector2(k)+Vector2(.5,.5))*CELL).abs()-Vector2.ONE*CELL*.5
+	return d.max(Vector2.ZERO).length()
+
+func stream(p,immediate=false,background=false):
 	var current=Vector2i((p/CELL).floor())
-	if current!=cell or immediate:
-		discard_pending()
+	if current!=cell or immediate or stream_anchor.distance_squared_to(p)>64.:
+		stream_anchor=p
 		cell=current
-		for k in live.keys():
-			var offset=(k-cell).abs()
-			if maxi(offset.x,offset.y)>2:
-				live[k].queue_free()
-				nearby_roads.erase(k)
-				live.erase(k)
-		queue.clear()
+		var distances={}
+		var next={}
 		for x in range(-2,3):
 			for y in range(-2,3):
-				var key=cell+Vector2i(x,y)
-				var distant=key.distance_squared_to(cell)>2
-				if key not in live or live[key].distant!=distant:
-					queue.append(key)
-		queue.sort_custom(func(a,b): return a.distance_squared_to(cell)>b.distance_squared_to(cell))
-	# Travel needs the surrounding collision geometry immediately. When walking
-	# or driving, build new blocks in short slices and swap in the finished mesh.
-	var deadline=0 if immediate else Time.get_ticks_usec()+3500
+				var k=cell+Vector2i(x,y)
+				var d=tile_distance(k,p)
+				var retained=live.has(k)
+				if d>graphics.horizon()+(16. if retained else 0.): continue
+				var key="%d_%d"%[k.x,k.y]
+				if not db.file_exists(key): continue
+				distances[k]=d
+				# Hysteresis keeps a near block when pacing along its boundary.
+				var range_m=graphics.detail_distance()+(18. if mounted else 0.)
+				if retained and not live[k].distant: range_m+=18.
+				next[k]=d>range_m
+		for k in live.keys():
+			if next.has(k): continue
+			live[k].queue_free()
+			nearby_roads.erase(k)
+			live.erase(k)
+		desired=next
+		queue.clear()
+		for k in desired:
+			if not live.has(k) or live[k].distant!=desired[k]: queue.append(k)
+		queue.sort_custom(func(a,b): return distances[a]>distances[b])
+		if pending:
+			var old=Vector2i(int(pending.tile_key.get_slice("_",0)),int(pending.tile_key.get_slice("_",1)))
+			if old not in queue or desired[old]!=pending.distant or (old!=queue.back() and distances[queue.back()]<36.):
+				discard_pending()
+			else:
+				queue.erase(old)
+				queue.append(old)
+	if not loading_block.is_empty() and (queue.is_empty() or immediate):
+		take_loaded_block()
+	# Load the collision envelope on travel. Other blocks are constructed
+	# incrementally, or restored from their compressed scene in the Mac build.
+	var deadline=0 if immediate else Time.get_ticks_usec()+1900
 	while not queue.is_empty():
 		var k=queue.back()
-		var distant=k.distance_squared_to(cell)>2
-		if immediate and distant: return
+		var distant=desired[k]
+		var distance=tile_distance(k,p)
+		if immediate and distance>36.: return
 		var key="%d_%d"%[k.x,k.y]
+		var cached=false
 		if not pending:
-			if not db.file_exists(key):
-				queue.pop_back()
-				continue
+			var path=StreetCache.path(key,world.wartime)
+			var baked=use_bakes and not distant and key in StreetCache.KEYS and Block.Kit.enabled and ResourceLoader.exists(path)
+			var resource=null
+			var state_ok=true
+			if not loading_block.is_empty():
+				var state=ResourceLoader.load_threaded_get_status(loading_block)
+				if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS and background and distance>24.: return
+				var match_key=loading_block==path
+				state_ok=not match_key or state==ResourceLoader.THREAD_LOAD_LOADED
+				var ready=take_loaded_block()
+				if match_key and baked and ready!=null:
+					resource=ready
+					streamed_bakes+=1
+			if baked and resource==null and background and state_ok and distance>24.:
+				if ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
+					loading_block=path
+					return
 			pending_data=read_tile(key)
-			pending=Block.new()
-			pending.tile_key=key
-			pending.prepare(trees,distant)
-		if not pending.build_slice(pending_data,materials,scenery.get(key,EMPTY_SCENERY),deadline):
+			if baked:
+				pending=StreetCache.read(key,world.wartime,resource)
+				cached=pending!=null
+			if cached: bake_hits+=1
+			else:
+				pending=Block.new()
+				pending.tile_key=key
+				pending.prepare(trees,distant)
+		# A fast truck must never outrun the collision loader.
+		if not cached and not pending.build_slice(pending_data,materials,scenery.get(key,EMPTY_SCENERY),0 if distance<18. else deadline):
 			return
 		if k in live: live[k].queue_free()
 		nearby_roads[k]=pending_data[0]
@@ -403,6 +485,7 @@ func update_nearest(here):
 		if here.distance_squared_to(pins[i])<here.distance_squared_to(pins[nearest]): nearest=i
 
 func travel():
+	graphics.delay=1.5
 	doorway=[]
 	camera_distance=2.56
 	mounted=false
@@ -435,6 +518,8 @@ func travel():
 		heading=deg_to_rad(sites[site_index].yaw)
 		look=.29 if sites[site_index].id in ["omari","church","hashim"] else .16
 		camera_distance=4.2
+	elif places.selected>=0:
+		heading=places.arrival_heading()
 	player.rotation.y=heading
 	clear_landmark_spawn()
 	close_map()
@@ -606,20 +691,16 @@ func animate_speech(dt):
 	player.animate_gesture(dt)
 
 func speak_line():
-	reply_delay=.55
 	clear_mouths()
 	people[speaker].talking=line!=1
 	player.talking=line==1
-	if line<voiced_lines:
-		speech.cue(speech.line_id(scene_id,line,player.identity))
-	else:
-		# Unvoiced lines stay up long enough to read.
-		speech.cue("")
-		reading=clampf(conversation[line][1].length()*.065,2.4,6.5)
-		reply_delay=reading
+	reading=clampf(maxi(conversation[line][0].length(),conversation[line][1].length())*.068,2.65,9.)
+	speech.cue(speech.line_id(scene_id,line,player.identity) if line<voiced_lines else "")
+	voice_started=speech.playing
+	reply_delay=.55 if voice_started else reading
 
 func line_voiced():
-	return line<voiced_lines and speech.enabled
+	return voice_started and speech.enabled
 
 func advance_talk():
 	if choosing:
@@ -671,7 +752,11 @@ func nearby_door():
 					var dist=delta.length()
 					if dist>(2.65 if regular else 10.) or delta.dot(normal)<-.12: continue
 					if absf(delta.cross(normal))>(1.64 if regular else 4.7): continue
-					var score=dist+(10. if regular else 0.)
+					# Prefer the door directly in view. Avoid jumping to a distant
+					# landmark when standing right at a neighbouring house.
+					var toward=Vector2(sin(heading),cos(heading))
+					var score=dist+1.25*(1.-toward.dot(delta.normalized()))
+					if not regular and site_index>=0 and sites[site_index].id==door[2]: score-=8.
 					if score>=best: continue
 					var target=door[0]+UP*1.35+door[1]*.19
 					var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.35,target,1)
@@ -687,6 +772,10 @@ func enter_room():
 		return
 	save_place()
 	room=Interior.new()
+	room.auto_reply=auto_reply
+	var key="%s_%s_%s"%[doorway[2],doorway[3] if DOOR_LABEL.has(doorway[2]) else 0,world.wartime]
+	if not memories.get(key) is Dictionary: memories[key]={}
+	room.memory=memories[key]
 	room.position=Vector3(0,-80,0)
 	room.build(doorway[2],door_label(doorway[2]),doorway[3],daylight,world.sky_environment,doorway[4] if doorway.size()>4 else 0)
 	add_child(room)
@@ -697,6 +786,29 @@ func enter_room():
 	camera.fov=74
 	camera.far=54
 	room.walk(self,0.)
+	var knock=room.kind=="home"
+	latch.stream=Threshold.sound(knock)
+	latch.pitch_scale=1.08 if room.kind=="shop" else .93
+	latch.play()
+	if shake:
+		gate=Threshold.new()
+		room.add_child(gate)
+		gate.setup(doorway,room.eye,knock)
+		gate.advance(camera,0.)
+	ui.queue_redraw()
+
+func finish_entry():
+	if gate:
+		gate.queue_free()
+		gate=null
+		camera.position=room.position+room.eye
+		ui.queue_redraw()
+
+func focus_replies():
+	var talking=room and room.speaking>=0
+	var mouse=Input.MOUSE_MODE_VISIBLE if talking else Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode!=mouse: Input.mouse_mode=mouse
+	if not talking or not room.choosing: indoor_choice=0
 	ui.queue_redraw()
 
 func across_market():
@@ -704,6 +816,9 @@ func across_market():
 
 func leave_room(crossing=false):
 	if not room: return
+	finish_entry()
+	latch.stop()
+	save_place()
 	if crossing and across_market():
 		for site in sites:
 			if site.id!="market": continue
@@ -722,37 +837,64 @@ func leave_room(crossing=false):
 	lighting.previous=-1
 	camera.environment=null
 	camera.fov=58
-	camera.far=510
+	camera.far=graphics.horizon()
 	wind.volume_db=-21.
 	alert_time=0.
 	close_map()
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode==KEY_G and mode in ["","map"]:
+			graphics.cycle(self)
+			return
+		if e.physical_keycode==KEY_I:
+			graphics.stats=not graphics.stats
+			ui.queue_redraw()
+			return
 	if mode=="inside":
+		if room.inspecting:
+			if e is InputEventKey and e.pressed and not e.echo:
+				if e.physical_keycode==KEY_ESCAPE: room.inspecting=false
+				elif e.physical_keycode in [KEY_ENTER,KEY_E,KEY_SPACE]: room.search_tray()
+				ui.queue_redraw()
+			return
+		if gate and (e is InputEventKey or e is InputEventMouseButton) and e.pressed: finish_entry()
 		if e is InputEventMouseMotion:
-			room.turn(-e.relative.x*.0032,-e.relative.y*.0028)
+			if room.choosing:
+				var row=ui.room_reply_at(e.position)
+				if row>=0 and row!=indoor_choice:
+					indoor_choice=row
+					ui.queue_redraw()
+			elif not gate: room.turn(-e.relative.x*.0032,-e.relative.y*.0028)
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and room.speaking>=0:
 			if room.choosing:
 				var row=ui.room_reply_at(e.position)
 				if row>=0: room.pick(row)
-			else:
-				room.advance()
-			ui.queue_redraw()
+			else: room.advance()
+			focus_replies()
 		if e is InputEventKey and e.pressed and not e.echo:
-			# Talking to the people in the room.
-			if e.physical_keycode in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER] and (room.speaking>=0 or room.near>=0):
-				room.interact()
-				ui.queue_redraw()
+			var key=e.physical_keycode
+			if room.speaking>=0:
+				if key==KEY_ESCAPE: room.end_talk()
+				elif key==KEY_P:
+					auto_reply=not auto_reply
+					room.auto_reply=auto_reply
+				elif room.choosing and key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
+					indoor_choice=posmod(indoor_choice+(1 if key in [KEY_S,KEY_DOWN] else -1),room.replies().size())
+				elif room.choosing and key>=KEY_1 and key<=KEY_5: room.pick(key-KEY_1)
+				elif key in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
+					if room.choosing: room.pick(indoor_choice)
+					else: room.advance()
+				focus_replies()
 				return
-			if room.speaking>=0 and e.physical_keycode>=KEY_1 and e.physical_keycode<=KEY_5:
-				room.pick(e.physical_keycode-KEY_1)
-				ui.queue_redraw()
-				return
-			if room.speaking>=0 and e.physical_keycode==KEY_ESCAPE:
-				room.end_talk()
-				ui.queue_redraw()
-				return
-			match e.physical_keycode:
+			match key:
+				KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:
+					if room.can_search:
+						room.search_tray()
+						ui.queue_redraw()
+					elif room.near>=0:
+						room.interact()
+						focus_replies()
 				KEY_B: leave_room(true)
 				KEY_ESCAPE: leave_room()
 				KEY_H:
@@ -794,11 +936,9 @@ func _input(e):
 			match e.physical_keycode:
 				KEY_ESCAPE: close_map()
 				KEY_R:
-					reply_delay=.55
-					speech.replay()
+					if not choosing and line_voiced(): speak_line()
 				KEY_P:
 					auto_reply=not auto_reply
-					reply_delay=.55
 				KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: advance_talk()
 		return
 	if mode=="map" and ui.map_input(e): return
@@ -814,6 +954,10 @@ func _input(e):
 		cycle_light()
 		return
 	if mode=="map":
+		if k==KEY_O:
+			select_site(4)
+			travel()
+			return
 		if k==KEY_TAB:
 			ui.toggle_sites()
 			return
@@ -853,14 +997,19 @@ func _input(e):
 					listen()
 				elif not mounted and point(player.position).distance_to(pins[nearest])<=14:
 					open_note(nearest)
+				elif not mounted and not doorway.is_empty(): enter_room()
 
 func _physics_process(dt):
 	if ui.city==null: return
 	if room:
+		if gate:
+			camera.position=room.position+room.eye
+			if gate.advance(camera,dt): finish_entry()
+			return
 		var previous_exit=across_market()
-		var before=[room.near,room.speaking,room.line,room.choosing]
+		var before=[room.near,room.speaking,room.line,room.choosing,room.can_search]
 		room.walk(self,dt)
-		if across_market()!=previous_exit or before!=[room.near,room.speaking,room.line,room.choosing]: ui.queue_redraw()
+		if across_market()!=previous_exit or before!=[room.near,room.speaking,room.line,room.choosing,room.can_search]: focus_replies()
 		return
 	time+=dt
 	alert_time-=dt
@@ -876,7 +1025,10 @@ func _physics_process(dt):
 		engine.volume_db=-28+speed*.45
 	elif engine.playing:
 		engine.stop()
-	stream(point(previous))
+	if mode in ["map","note"]:
+		lighting.update(self,previous,dt)
+		return
+	stream(point(previous),false,true)
 	lighting.update(self,previous,dt)
 	if social_cell!=cell:
 		place_people()
@@ -890,12 +1042,11 @@ func _physics_process(dt):
 		animate_speech(dt)
 		# A final line stays on screen until the player leaves.
 		var more=line<conversation.size()-1 or (line==0 and not replies.is_empty())
-		if not choosing and more and (line==0 or auto_reply):
-			if line_voiced():
-				if auto_reply and not speech.playing:
-					reply_delay-=dt
-					if reply_delay<=0: advance_talk()
-			elif auto_reply or line==0:
+		if not choosing and more and auto_reply:
+			if voice_started and not speech.enabled:
+				voice_started=false
+				reply_delay=reading
+			if not speech.playing:
 				reply_delay-=dt
 				if reply_delay<=0: advance_talk()
 	if mode=="":
@@ -950,21 +1101,22 @@ func _physics_process(dt):
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
 	var eye=pivot+basis_view.z*(8.6 if mounted else camera_distance)+basis_view.x*(0 if mounted else .62)+UP*(2.1 if mounted else .26)
 	if not mounted: eye.y=maxf(.53,eye.y)
-	if mode=="talk":
-		eye=pivot+basis_view.z*.93+basis_view.x*.43+UP*.11
+	talk_focus=lerpf(talk_focus,1. if mode=="talk" else 0.,1.-exp(-dt*9.))
+	if not mounted and talk_focus>.001:
+		eye=eye.lerp(pivot+basis_view.z*.80+basis_view.x*.55+UP*.13,talk_focus)
 	var street_view=first_person and not mounted and mode!="talk"
 	player.visible=not mounted and not street_view
 	if street_view: eye=pivot+UP*.11
-	camera.fov=73 if street_view else 58
+	camera.fov=73 if street_view else lerpf(58.,43.,talk_focus)
 	var query=PhysicsRayQueryParameters3D.create(pivot,eye,1,[truck.get_rid()] if mounted else [])
 	var hit={} if street_view else get_world_3d().direct_space_state.intersect_ray(query)
 	camera.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
 	if mode=="talk":
-		basis_view=Basis.looking_at(people[speaker].position+UP*1.31-camera.position,UP)
+		basis_view=basis_view.slerp(Basis.looking_at(people[speaker].position+UP*1.34-camera.position,UP),talk_focus)
 	if shake and not mounted and mode=="":
 		camera.position.y+=sin(player.phase*2)*.019*minf(1,player.velocity.length()/3)
 	camera.basis=basis_view
-	if mode!="map": ui.queue_redraw()
+	if show_hud or mode=="talk" or graphics.stats: ui.queue_redraw()
 
 func place_people():
 	social_cell=cell
@@ -1063,7 +1215,20 @@ func walk_residents(dt):
 		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*(3.4 if body.gait>.4 else 4.6)))
 
 func _exit_tree():
+	take_loaded_block()
+	Block.scan_meshes.clear()
+	graphics.restore(get_viewport())
 	save_place()
 	discard_pending()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	db.close()
+
+func _process(dt):
+	if ui.city==null: return
+	if mode=="map":
+		if not get_viewport().disable_3d: get_viewport().disable_3d=true
+	elif get_viewport().disable_3d:
+		get_viewport().disable_3d=false
+	if mode in ["","inside","talk"]:
+		graphics.sample(get_viewport(),dt)
+		if graphics.stats and room: ui.queue_redraw()

@@ -21,7 +21,8 @@ const HEADS=["hijab","hijab_crew","kufiya"]
 const FEET=["shoes","boots"]
 const SPINE=["spine_01","spine_02","spine_03","neck_01","head"]
 # Beyond this the low-detail copies take over.
-const NEAR=24.0
+const NEAR=18.0
+const FACIAL_DETAIL=["eyes","teeth","lashes"]
 
 static var scenes={}
 static var anims={}
@@ -92,7 +93,6 @@ func setup(name,outfit,colours={}):
 	body_name=name
 	if not scenes.has(name): scenes[name]=load(DIR+name+".glb")
 	root=scenes[name].instantiate()
-	add_child(root)
 	# The glTF faces +Z; walkers face -Z.
 	root.rotation.y=PI
 	skeleton=root.find_children("*","Skeleton3D",true,false)[0]
@@ -124,20 +124,28 @@ func setup(name,outfit,colours={}):
 	worn=["body","eyes","teeth","lashes"]+outfit
 	if "kufiya" in outfit and parts.has("agal"): worn.append("agal")
 	var hide=Vector4(float(has_any(TOPS)),float(has_any(LEGS)),float(has_any(HEADS)),float(has_any(FEET)))
-	for slot in parts:
-		var on=slot in worn
-		parts[slot].visible=on
-		if lows.has(slot):
-			lows[slot].visible=on and slot not in ["eyes","teeth","lashes"]
-			lows[slot].visibility_range_begin=NEAR
-			parts[slot].visibility_range_end=NEAR
-		if not on: continue
+	# Strip all unused clothes before attaching to a world. Otherwise every
+	# instance, even a seated neighbour, registers the entire wardrobe with
+	# the rendering server and Skeleton3D.
+	for slot in parts.keys():
+		if slot not in worn:
+			parts[slot].free()
+			parts.erase(slot)
+			continue
 		var mat=material_for(slot,colours,hide)
 		parts[slot].material_override=mat
-		if lows.has(slot): lows[slot].material_override=mat
-		parts[slot].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if slot in ["eyes","teeth","lashes"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for slot in lows:
-		if not slot in worn: lows[slot].visible=false
+		if lows.has(slot) or slot in FACIAL_DETAIL:
+			parts[slot].visibility_range_end=NEAR
+		if slot in FACIAL_DETAIL:
+			parts[slot].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for slot in lows.keys():
+		if slot not in worn or slot in FACIAL_DETAIL:
+			lows[slot].free()
+			lows.erase(slot)
+			continue
+		lows[slot].visibility_range_begin=NEAR
+		lows[slot].material_override=parts[slot].material_override
+	add_child(root)
 
 func has_any(kinds):
 	for k in kinds:
@@ -219,7 +227,15 @@ func track_map(clip):
 		var kind=anim.track_get_type(t)
 		if kind==Animation.TYPE_ROTATION_3D: rot_tracks[b]=t
 		elif kind==Animation.TYPE_POSITION_3D and b==bone.pelvis: pos=t
-	maps[key]=[rot_tracks,pos]
+	# Most finger joints, among others, have just one key. Retarget
+	# those once per body and clip, including partial arm overlays.
+	var fixed=[]
+	fixed.resize(bone_count)
+	for b in bone_count:
+		var t=rot_tracks[b]
+		if t>=0 and anim.track_get_key_count(t)==1:
+			fixed[b]=pre[b]*anim.rotation_track_interpolate(t,0.)*post[b]
+	maps[key]=[rot_tracks,pos,fixed]
 	return maps[key]
 
 # Blend `clip` at `time` into the pose with `weight` (1 replaces it), over
@@ -229,14 +245,17 @@ func blend(clip,time,weight,only=[]):
 	var anim:Animation=anims[clip]
 	var m=track_map(clip)
 	var tracks:PackedInt32Array=m[0]
+	var fixed:Array=m[2]
 	time=fposmod(time,anim.length) if info.clips.get(clip,{}).get("loop",true) else clampf(time,0,anim.length)
 	var w=minf(weight,1.)
 	if only.is_empty():
 		for b in bone_count:
 			var t=tracks[b]
 			if t<0: continue
-			var q=pre[b]*anim.rotation_track_interpolate(t,time)*post[b]
-			rot[b]=q if w>=1. else rot[b].slerp(q,w)
+			var q=fixed[b]
+			if q==null: q=pre[b]*anim.rotation_track_interpolate(t,time)*post[b]
+			if w>=1.: rot[b]=q
+			elif rot[b]!=q: rot[b]=rot[b].slerp(q,w)
 		if m[1]>=0:
 			var p=anim.position_track_interpolate(m[1],time)*motion
 			pelvis_pos=p if w>=1. else pelvis_pos.lerp(p,w)
@@ -245,18 +264,25 @@ func blend(clip,time,weight,only=[]):
 			var b=bone[name]
 			var t=tracks[b]
 			if t<0: continue
-			var q=pre[b]*anim.rotation_track_interpolate(t,time)*post[b]
-			rot[b]=q if w>=1. else rot[b].slerp(q,w)
+			var q=fixed[b]
+			if q==null: q=pre[b]*anim.rotation_track_interpolate(t,time)*post[b]
+			if w>=1.: rot[b]=q
+			elif rot[b]!=q: rot[b]=rot[b].slerp(q,w)
 
 # Turn the neck and head (yaw left, pitch up, roll) in the body's own frame.
 func look(yaw,pitch,roll=0.):
-	for pair in [["neck_01",.4],["head",.6]]:
-		var b=bone[pair[0]]
-		var parent=skeleton.get_bone_parent(b)
-		var frame=global_rest_basis(parent)
-		var turn=Basis(Vector3.UP,yaw*pair[1])*Basis(Vector3.LEFT,pitch*pair[1])*Basis(Vector3.FORWARD,roll*pair[1])
-		var local=frame.inverse()*turn*frame
-		rot[b]=(local.get_rotation_quaternion()*rot[b]).normalized()
+	# Both rotations use the same parent chain. Only the neck changes
+	# during the first turn, so carry that transform into the second.
+	if is_zero_approx(yaw) and is_zero_approx(pitch) and is_zero_approx(roll): return
+	var neck=bone.neck_01
+	var frame=global_rest_basis(skeleton.get_bone_parent(neck))
+	turn_bone(neck,frame,yaw*.4,pitch*.4,roll*.4)
+	turn_bone(bone.head,frame*Basis(rot[neck]),yaw*.6,pitch*.6,roll*.6)
+
+func turn_bone(b,frame:Basis,yaw:float,pitch:float,roll:float):
+	var turn=Basis(Vector3.UP,yaw)*Basis(Vector3.LEFT,pitch)*Basis(Vector3.FORWARD,roll)
+	var local=frame.transposed()*turn*frame
+	rot[b]=(local.get_rotation_quaternion()*rot[b]).normalized()
 
 # The parent chain's current rotation, for turning bones in body space.
 func global_rest_basis(b):
@@ -387,4 +413,6 @@ func bake_static():
 			st.add_vertex(posed[b])
 			st.add_vertex(posed[c])
 	st.generate_normals()
+	st.index()
+	st.optimize_indices_for_cache()
 	return st.commit()

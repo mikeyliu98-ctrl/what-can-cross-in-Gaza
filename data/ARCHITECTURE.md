@@ -29,7 +29,9 @@ Most street buildings in Gaza City are concrete blocks of flats with shops at gr
 
 ## Rendering
 
-The game uses Godot 4.6 in GL Compatibility mode. Each landmark is batched into a surface and streamed with a city tile. The atlas reads nearby footprints at high zoom. Directional shadows use four blended ranges. Local reflection probes capture nearby surfaces, and up to three nearby lamps illuminate the street. The bathhouse has a reflected camera view of the basin at 576 × 360. Its mesh reuses the room geometry and the reflected scene updates as the player moves. The sea uses wind-driven normals, sky lighting and a separate shoreline strip.
+The game uses Godot 4.6 Forward+. Air and Balanced use two directional shadow ranges. Cinematic uses four, plus SDFGI, screen-space reflections and volumetric fog. Local reflection probes capture nearby surfaces. Up to three nearby lamps illuminate the street. The bathhouse uses a reflected camera view of the basin at 384 × 240 on Air and 576 × 360 otherwise. Its mesh reuses room geometry. The sea uses wind-driven normals, sky lighting and a separate shoreline strip.
+
+The atlas loads its own street lines, reads nearby footprints at high zoom and suspends the 3D viewport. During a walk, the distance to the edge of each 160 m block sets its detail. The renderer keeps recently passed blocks a little longer to avoid rebuilding them repeatedly along a boundary. Critical collisions load on arrival. The remaining work is spread across frames. The release includes compressed static geometry for nine heavily visited blocks in each era. Actors, lighting, dialogue state and the active room stay separate. Each room is a representative space built for that visit. The animated entry is a transition between separate scenes.
 
 ## Modelled street facades
 

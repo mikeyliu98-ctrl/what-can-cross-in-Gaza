@@ -20,8 +20,10 @@ var landmarks=false
 var footprints={}
 var previous_detail=false
 const TRAVEL=Rect2(962,659,440,57)
-const RESUME=Rect2(962,730,440,57)
-const MENU=Rect2(962,801,440,57)
+const RESUME=Rect2(962,730,208,57)
+const MENU=Rect2(962,801,208,57)
+const GRAPHICS=Rect2(1184,801,218,57)
+const OLD_TOWN=Rect2(1184,730,218,57)
 const NEXT=Rect2(962,131,213,43)
 const READ=Rect2(1189,131,213,43)
 var city
@@ -165,6 +167,10 @@ func click(p):
 	elif TRAVEL.has_point(p): city.travel()
 	elif RESUME.has_point(p): city.close_map()
 	elif MENU.has_point(p): city.menu()
+	elif GRAPHICS.has_point(p): city.graphics.cycle(city)
+	elif OLD_TOWN.has_point(p):
+		city.select_site(4)
+		city.travel()
 	elif not landmarks and NEXT.has_point(p):
 		city.next_unread()
 		reveal(city.pin)
@@ -308,9 +314,10 @@ func draw_map(here):
 	var target="Visit landmark" if city.site_index>=0 else "Travel to pin" if city.destination<0 else "Travel"
 	var distance=here.distance_to(city.pin)
 	button(TRAVEL,("Start here" if distance<1 else target+"    ·    "+distance_label(distance))+"    /    Enter",true)
-	var resume="Resume last walk" if city.restored and city.intro else ("Explore from here" if city.intro else "Resume")
-	button(RESUME,resume+"     /     M")
-	button(MENU,"Main menu     /     Q")
+	button(RESUME,"Resume    /    M" if city.restored or not city.intro else "Walk here    /    M")
+	button(OLD_TOWN,"Old City    /    O")
+	button(MENU,"Main menu    /    Q")
+	button(GRAPHICS,city.graphics.NAMES[city.graphics.tier]+"    /    G")
 
 func draw_note():
 	var entry=city.walks[city.note_index]
@@ -435,10 +442,13 @@ func draw_room_talk():
 		for i in rows.size():
 			var y=REPLY_TOP+12+i*ROOM_ROW
 			var last=i==rows.size()-1
+			if i==city.indoor_choice:
+				box(96,y-18,1250,ROOM_ROW-4,Color("3c4436"))
+				box(96,y-18,3,ROOM_ROW-4,amber)
 			text(str(i+1),111,y+8,20,muted if last else amber,bold)
 			draw_string(regular,Vector2(150,y+8),rows[i][1],HORIZONTAL_ALIGNMENT_LEFT,640,21,muted if last else pale)
 			draw_string(city.speech.arabic_font,Vector2(800,y+10),rows[i][0],HORIZONTAL_ALIGNMENT_RIGHT,530,23,muted if last else pale)
-		text("1-%d or click    /    Choose"%rows.size(),111,885,18,amber,bold)
+		text("1–%d, arrows and Enter, or click    /    Choose"%rows.size(),111,885,18,amber,bold)
 		text("Esc    /    Step away",1150,885,18,muted,bold)
 		return
 	var row=room.lines[room.line]
@@ -450,6 +460,7 @@ func draw_room_talk():
 	var action="Continue"
 	if room.line>=room.lines.size()-1: action="Step away" if room.ending else "Reply"
 	text("E or click    /    "+action,111,868,20,amber,bold)
+	text("P    /    Auto-advance "+("on" if city.auto_reply else "off"),796,868,20,muted,bold)
 	text("Esc    /    Step away",1150,868,20,muted,bold)
 
 const REPLY_TOP=712
@@ -504,16 +515,35 @@ func _draw():
 	if city.mode=="talk":
 		draw_conversation()
 		return
-	if not city.show_hud: return
+	if city.graphics.stats:
+		var g=city.graphics
+		var active=0
+		for tile in city.live.values():
+			if not tile.distant: active+=1
+		box(38,134,321,69,panel)
+		text("%d FPS    /    %s    /    3D %d%%"%[Engine.get_frames_per_second(),g.NAMES[g.tier],roundi(g.scale_3d*100.)],54,162,20,amber,bold)
+		text("%d near    ·    %d far    ·    %d queued"%[active,city.live.size()-active,city.queue.size()],54,188,17,pale)
+	if city.mode=="inside" and city.room.speaking>=0:
+		draw_room_talk()
+		return
+	if city.room and city.room.inspecting:
+		box(398,785,644,62,panel)
+		draw_string(bold,Vector2(398,824),"E   Take the gold link        ·        Esc   Put the glass back",HORIZONTAL_ALIGNMENT_CENTER,644,22,amber)
+		return
+	if not city.show_hud or city.gate: return
 	if city.mode=="inside":
 		box(38,35,442,84,panel)
 		text(city.room.title.to_upper(),56,73,30,pale,title)
 		var era="WARTIME    /    NO GRID POWER" if city.room.damage>0 else "JANUARY 2023    /    INTERPRETIVE INTERIOR"
 		text(era,56,100,17,muted,bold)
-		if city.room.speaking>=0:
-			draw_room_talk()
-			return
-		if city.room.near>=0:
+		var task=city.room.memory.get("link",0)
+		if task in [1,2]:
+			box(38,220,460,48,panel)
+			text("Look by Marwan’s tea glass on the counter" if task==1 else "Return the necklace link to Marwan",54,251,20,amber,bold)
+		if city.room.can_search:
+			box(520,700,400,58,panel)
+			text("E    /    Lift the tea glass",540,736,22,amber,bold)
+		elif city.room.near>=0:
 			var who=city.room.speaker_name(city.room.near)
 			box(520,700,400,74,panel)
 			text("E    /    Talk to "+who[1],540,733,22,amber,bold)
@@ -543,7 +573,14 @@ func _draw():
 	elif here.distance_to(city.pins[city.nearest])<=14: hint="E   Read "+city.player.identity.first_name()+"’s journal    /    "+city.walks[city.nearest][3]+"       ·       Shift   Run       F   Truck"
 	elif city.truck.visible and city.player.position.distance_to(city.truck.position)<5: hint="F   Enter truck"
 	if not city.doorway.is_empty() and not city.mounted:
-		var entry="B   Enter   /   "+city.door_label(city.doorway[2])
+		var at=city.doorway[0]+Vector3.UP*1.35
+		if not city.camera.is_position_behind(at):
+			var badge=city.camera.unproject_position(at)
+			if Rect2(65,140,1310,560).has_point(badge):
+				draw_circle(badge,16,panel)
+				draw_arc(badge,15,0,TAU,32,amber,1.3,true)
+				draw_string(bold,badge+Vector2(-13,6),"B",HORIZONTAL_ALIGNMENT_CENTER,26,17,pale)
+		var entry=("B   Knock and enter   /   " if city.doorway[2]=="home" else "B   Open   /   ")+city.door_label(city.doorway[2])
 		hint=entry+("        ·        E   Listen" if city.speaking_to>=0 else "")
 	if city.alert_time>0: hint=city.message
 	if hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):

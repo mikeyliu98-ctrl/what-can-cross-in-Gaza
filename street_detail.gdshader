@@ -14,10 +14,11 @@ void fragment(){
 	float stain=texture(patina,plane*.195).g;
 	// Vertex alpha marks glazed surfaces on cars and solar collectors.
 	float glass=1.-step(.25,COLOR.a);
-	float light=.74+.24*grain+.22*stain;
-	float contact=.73+.27*smoothstep(-.02,.52,height);
+	float light=.71+.31*grain+.27*stain;
+	float contact=.60+.40*smoothstep(-.03,.46,height+.055*stain);
 	ALBEDO=COLOR.rgb*mix(light*contact,.6,glass);
-	ROUGHNESS=mix(.72+.18*stain,.13,glass);
+	ROUGHNESS=mix(.65+.2*stain+.1*grain,.105+.09*stain,glass);
+	AO=mix(contact,1.,glass);
 	METALLIC=glass*.27;
 	SPECULAR=mix(.31,.78,glass);
 }

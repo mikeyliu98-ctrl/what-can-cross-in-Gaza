@@ -72,6 +72,9 @@ var sources = JSON.parse_string(FileAccess.get_file_as_string("res://data/source
 var audio = AudioStreamPlayer.new()
 var engine = AudioStreamPlayer.new()
 var cfg = ConfigFile.new()
+const CITY_SCENE="res://city.tscn"
+var city_progress=0.
+
 
 func _ready():
 	DisplayServer.window_set_title("What Can Cross?")
@@ -484,6 +487,18 @@ func sync_speech():
 		speech.cue(id)
 
 func _physics_process(dt):
+	if page=="city_load":
+		var fraction=[]
+		var state=ResourceLoader.load_threaded_get_status(CITY_SCENE,fraction)
+		if not fraction.is_empty(): city_progress=maxf(city_progress,fraction[0])
+		ui.queue_redraw()
+		if state==ResourceLoader.THREAD_LOAD_LOADED:
+			var scene=ResourceLoader.load_threaded_get(CITY_SCENE)
+			if get_tree().change_scene_to_packed(scene)!=OK: page="title"
+		elif state!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			page="title"
+			push_error("Could not load the city scene")
+		return
 	elapsed+=dt
 	if page=="profile" or page=="title": player.animate(dt,0)
 	fade=maxf(0,fade-dt)
@@ -531,7 +546,11 @@ func action(key):
 			player.rotation.y=0
 			page="title"
 		"explore":
-			get_tree().change_scene_to_file("res://city.tscn")
+			city_progress=0.
+			if ResourceLoader.load_threaded_request(CITY_SCENE)==OK:
+				page="city_load"
+				ui.queue_redraw()
+			else: get_tree().change_scene_to_file(CITY_SCENE)
 			return
 		"start":
 			book=Ledger.new(shift)

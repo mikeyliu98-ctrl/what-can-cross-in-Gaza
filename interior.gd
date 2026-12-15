@@ -23,6 +23,18 @@ var options=[]
 var choosing=false
 var ending=false
 var reading=0.
+var auto_reply=true
+# The city supplies a per-building, per-era dictionary from the journal.
+# Each resident recalls the last subject they and the player discussed.
+var memory={}
+const TRAY=Vector3(1.95,1.015,12.58)
+var tea
+var link
+var inspecting=false
+var can_search=false
+var lift=0.
+var focus=0.
+var partitions=[]
 const TEAL=Color("246059")
 const AZURE=Color("214163")
 const RED=Color("88392d")
@@ -35,7 +47,7 @@ var height
 var blocked=[]
 var eye
 var yaw=0.
-var pitch=.08
+var pitch=.035
 var clock=0.
 var env
 var reflected_view
@@ -62,8 +74,12 @@ func build(key,label,seed_value,lighting,sky,war_level=0):
 	env.fog_sky_affect=.07
 	env.fog_light_color=Color("e6c399") if day!=3 else Color("524335")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy=[.52,.62,.48,.32][day] if court else [.41,.44,.38,.28][day]
-	env.ambient_light_color=Color("f5e4ce") if not court else sky.ambient_light_color
+	env.ambient_light_energy=[.52,.62,.48,.32][day] if court else [.34,.42,.31,.2][day]
+	# Cool bounced skylight against warmer lamps. A narrow, angled pool of
+	# daylight on the floor picks out the rhythm of the windows and vaults.
+	env.ambient_light_color=[Color("d4deed"),Color("cddff1"),Color("efd8cf"),Color("acb9db")][day] if not court else sky.ambient_light_color
+	if not court:
+		env.ambient_light_sky_contribution=0.
 	if damage>0 and day==3 and not court:
 		# No grid power after dark: a battery lamp is most of the light.
 		env.ambient_light_energy=.07
@@ -127,6 +143,7 @@ func build(key,label,seed_value,lighting,sky,war_level=0):
 		"shop": shop()
 		"lobby": lobby()
 		"home": home()
+	local_details()
 	cast(key)
 	if damage>0:
 		match key:
@@ -141,7 +158,11 @@ func build(key,label,seed_value,lighting,sky,war_level=0):
 	architecture.material_override.set_shader_parameter("room_size",Vector3(width,height,depth))
 	if damage>0: architecture.material_override.set_shader_parameter("scorched",true)
 	light_room(modern,court)
+	if key=="market":
+		display_cases(architecture.material_override)
+		tea_service()
 	if key=="bath": build_reflection(architecture)
+	if day!=3 and not court: daylight_pools()
 	contact_shadows()
 	preload("res://illumination.gd").capture(self,Y*height*.43,Vector3(width+.6,height+1.,depth+.6),env,not court)
 
@@ -169,13 +190,22 @@ func light_room(modern,court):
 		var p=Vector3(0,minf(height*.57,4.15),depth*((j+.5)/count-.5))
 		if modern: p.y=height-.76
 		var point=OmniLight3D.new()
+		# Keep the point source clear of the geometry of the lantern itself.
+		if kind=="market":
+			p.x=.68 if j%2==0 else -.68
+			p.y=2.93
 		point.position=p
 		point.omni_range=minf(15.,maxf(6.6,width*.84+depth*.16))
 		point.omni_attenuation=1.36
 		point.light_color=Color("ffd19b") if kind!="bath" else Color("fbdcbc")
 		point.light_energy=(.86 if modern else 1.05)*(.95 if day!=3 else 1.22)
 		point.light_specular=.48
-		point.shadow_enabled=(j==count/2)
+		if kind=="market":
+			point.light_energy*=1.43
+			point.light_specular=.87
+		# The window already casts a shadow by day. Reserve the high cost of
+		# a six-face point shadow for one practical lamp at night.
+		point.shadow_enabled=(day==3 and j==count/2 and env.glow_enabled)
 		point.shadow_bias=.046
 		add_child(point)
 	# Cool daylight crossing the warm light of the suspended lamps.
@@ -192,7 +222,7 @@ func light_room(modern,court):
 		spot.spot_attenuation=1.12
 		spot.light_color=[Color("fff2d6"),Color("d7eaff"),Color("ffb176")][day]
 		spot.light_energy=2.1 if not modern else 1.6
-		spot.shadow_enabled=(j==0)
+		spot.shadow_enabled=(j==windows/2 and hole==null)
 		add_child(spot)
 
 func obstacle(p,w,d):
@@ -205,13 +235,25 @@ func walkable(p):
 	return true
 
 func turn(dx,dy):
+	if speaking>=0 or inspecting: return
 	yaw+=dx
 	pitch=clampf(pitch+dy,-1.34,1.44)
 
 func walk(city,dt):
+	if tea:
+		lift=move_toward(lift,1. if inspecting else 0.,dt*2.7)
+		var t=smoothstep(.0,1.,lift)
+		tea.position=TRAY+Vector3(.022,.14,-.095)*t
+		if inspecting:
+			var view=TRAY+Vector3(-.25,.285,.10)
+			var pose=Transform3D(Basis.looking_at(TRAY-view,Y),position+view)
+			var k=1. if not city.shake else 1.-exp(-dt*12.)
+			city.camera.transform=city.camera.transform.interpolate_with(pose,k)
+			city.camera.fov=lerpf(city.camera.fov,42.,k)
+			return
 	turn(city.axis(KEY_LEFT,KEY_RIGHT)*dt*1.95,city.axis(KEY_UP,KEY_DOWN)*dt*1.36)
 	var movement=Vector3(city.axis(KEY_D,KEY_A),0,city.axis(KEY_S,KEY_W)).normalized().rotated(Y,yaw)
-	var step=movement*dt*(3.92 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.25)
+	var step=Vector3.ZERO if speaking>=0 else movement*dt*(3.92 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.25)
 	var start=eye
 	if walkable(eye+X*step.x): eye.x+=step.x
 	if walkable(eye+Z*step.z): eye.z+=step.z
@@ -221,20 +263,37 @@ func walk(city,dt):
 			clock=0.
 			city.foot.pitch_scale=randf_range(.85,1.03)
 			city.foot.play()
+	# Bring the speaker into the upper third, clear of the subtitle panel.
+	# Keep control angles untouched so the camera eases back on farewell.
+	var aimed_yaw=yaw
+	var aimed_pitch=pitch
+	var reframe=speaking>=0 and city.shake
+	if reframe:
+		var b=occupants[speaking].body
+		var chin=(b.seat+.66 if b.seated else 1.48)*b.scale.y
+		var toward=b.position+Y*chin-eye
+		aimed_yaw=atan2(-toward.x,-toward.z)
+		aimed_pitch=clampf(atan2(toward.y,Vector2(toward.x,toward.z).length())-.13,-1.15,.85)
+	focus=lerpf(focus,1. if reframe else 0.,1.-exp(-dt*7.))
+	city.camera.fov=lerpf(74.,53.,focus)
 	city.camera.position=position+eye
-	city.camera.basis=Basis(Y,yaw)*Basis(X,pitch)
+	var pose=Basis(Y,aimed_yaw)*Basis(X,aimed_pitch)
+	city.camera.basis=city.camera.basis.slerp(pose,1.-exp(-dt*9.)) if focus>.002 else pose
 	tend(city.camera.global_position,-city.camera.global_basis.z,dt)
+	can_search=tea!=null and speaking<0 and memory.get("link")==1 and eye.distance_to(TRAY)<1.86 and (-city.camera.basis.z).dot(eye.direction_to(TRAY))>.68
 	if mirror_camera:
 		var reflect_y=Basis(X,-Y,Z)
 		var orientation=reflect_y*city.camera.basis*reflect_y
 		var reflected=Transform3D(orientation,reflect_y*eye+Y*(2.*WATERLINE))
 		if not reflected.is_equal_approx(mirror_camera.transform):
+			mirror_camera.fov=city.camera.fov
 			mirror_camera.transform=reflected
 			reflected_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func pier(p,h,r=.34):
 	column(p,h,r,IVORY)
 	obstacle(p,r*2.7,r*2.7)
+	partitions.append(AABB(p-Vector3(r,0.,r),Vector3(r*2.,h,r*2.)))
 
 # Intersect two barrel vaults. Their seam follows the diagonals of each bay.
 func vault_point(p,span,length_z,rise,x,z):
@@ -475,9 +534,6 @@ func market():
 				var ledge=stall+Y*(.93+k*.5)+X*(.5 if k else -.07)*s
 				box(ledge,.85 if k==0 else .44,.081,3.58,WOOD,TIMBER)
 				if k==0: box(ledge-Y*.45,.8,.93,3.46,TEAL if j%2==0 else RED,INLAY)
-				for m in 5:
-					var item=ledge+Z*(m-2)*.62+Y*.05
-					jewellery(item,(m+j+k+(1 if s>0 else 0))%4,s)
 			for k in [-1,1]:
 				var rail=stall+Z*k*1.67-X*.46*s
 				box(rail+Y*1.19,.037,.41,.035,GOLD,BRASS)
@@ -605,7 +661,9 @@ func contact_shadows():
 # excludes the water and everything beneath it so there is no feedback.
 func build_reflection(architecture):
 	reflected_view=SubViewport.new()
-	reflected_view.size=Vector2i(576,360)
+	# The Air preset leaves bloom off. Its pool reflection renders 56%
+	# fewer pixels, with the same aspect ratio and one-shot updates.
+	reflected_view.size=Vector2i(576,360) if env.glow_enabled else Vector2i(384,240)
 	reflected_view.own_world_3d=true
 	reflected_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	add_child(reflected_view)
@@ -658,6 +716,7 @@ func partition(x0,z0,x1,z1,tint=PLASTER):
 	box(c,w,height,d,tint)
 	box(Vector3(c.x,.06,c.z),w+.02,.12,d+.02,SHALE,TILE)
 	obstacle(c,w,d)
+	partitions.append(AABB(c-Vector3(w,height,d)*.5,Vector3(w,height,d)))
 
 func scan_prop(name,p,angle=0.,tilt=Vector3.ZERO,size=1.):
 	# The street's photo-scanned props, reused indoors.
@@ -876,6 +935,20 @@ func cast(key):
 	# Who is here and what they are doing, before and during the war.
 	var war=damage>0
 	match key:
+		"market":
+			occupant(Vector3(1.47,0,11.4),1.85,"jeweller","",8,1,2)
+			var browser=occupant(Vector3(-1.44,0,2.),-PI/2,"","browse",9,0,1)
+			browser.path=[browser.body.position,Vector3(-1.44,0,-8.)]
+		"omari":
+			occupant(Vector3(-1.9,0,9.93),-1.95,"binder","",7,1,2)
+		"church":
+			occupant(Vector3(-1.09,0,6.42),-1.89,"choir","",6,0,2)
+		"hashim":
+			occupant(Vector3(4.24,0,7.23),2.22,"gardener","",11,1,2)
+		"bath":
+			occupant(Vector3(-3.09,0,4.78),-2.06,"attendant","",6,1,2)
+		"palace":
+			occupant(Vector3(1.86,0,4.14),2.34,"potter","",12,0,1)
 		"home":
 			if war:
 				occupant(Vector3(4.05,0,-.55),PI/2,"mother","hug",5,0,1,.14)
@@ -903,6 +976,7 @@ func cast(key):
 func occupant(p,facing,role,activity,look,gender,style,seat=.45,size=1.):
 	var b=preload("res://walker.gd").new()
 	b.npc=true
+	b.indoor=true
 	b.crew=false
 	b.variant=look
 	b.identity.gender=gender
@@ -919,7 +993,7 @@ func occupant(p,facing,role,activity,look,gender,style,seat=.45,size=1.):
 	add_child(b)
 	b.collision_layer=0
 	b.collision_mask=0
-	var o={"body":b,"role":role,"path":[],"wait":0.}
+	var o={"body":b,"role":role,"path":[],"wait":0.,"task":activity}
 	occupants.append(o)
 	if activity not in ["","browse"]: obstacle(p,.55,.55)
 	return o
@@ -933,12 +1007,25 @@ func tend(eye_at,forward,dt):
 		var to=b.global_position+Y*1.1*b.scale.y-eye_at
 		var d=Vector2(to.x,to.z).length()
 		b.attention=eye_at if d<4.6 or i==speaking else null
-		b.talking=i==speaking and not choosing and not lines.is_empty() and lines[line][0]==0
+		if o.task in ["cook","browse"]: b.activity="" if i==speaking else o.task
+		b.talking=i==speaking and reading>0 and not choosing and not lines.is_empty() and lines[line][0]==0
 		if i==speaking or d<1.1:
 			b.walk_speed=0.
 		elif o.path.size()==2:
 			stroll(o,dt)
-		if o.role!="" and d<best and forward.dot(to.normalized())>.5:
+		# A cook in the next room should not react through a wall.
+		var clear=true
+		if d<4.6 and not partitions.is_empty():
+			for wall in partitions:
+				if wall.intersects_segment(eye,eye+to)!=null:
+					clear=false
+					b.attention=null
+					break
+		if i==speaking and not b.seated and b.activity not in ["sweep","lean"]:
+			b.rotation.y=lerp_angle(b.rotation.y,atan2(to.x,to.z),1.-exp(-dt*5.))
+		elif o.path.is_empty() and not b.seated:
+			b.rotation.y=lerp_angle(b.rotation.y,b.base_yaw,1.-exp(-dt*3.))
+		if clear and o.role!="" and d<best and forward.dot(to.normalized())>.5:
 			best=d
 			near=i
 	if speaking>=0:
@@ -946,8 +1033,8 @@ func tend(eye_at,forward,dt):
 		if Vector2(b.global_position.x-eye_at.x,b.global_position.z-eye_at.z).length()>3.8:
 			end_talk()
 		elif not choosing:
-			reading-=dt
-			if reading<=0: advance()
+			reading=maxf(0.,reading-dt)
+			if auto_reply and reading<=0: advance()
 
 func stroll(o,dt):
 	var b=o.body
@@ -993,19 +1080,37 @@ func interact():
 	ending=false
 	var data=talk_data(occupants[speaking].role)
 	options=range(data.choices.size())
-	show_lines([[0,data.open]])
+	var last=memory.get(occupants[speaking].role,-1)
+	var greeting=data.open
+	if last is int and last>=0 and last<data.choices.size():
+		greeting=data.choices[last].get("again",greeting)
+	if kind=="market":
+		var state=memory.get("link",0)
+		if state==2:
+			memory["link"]=3
+			show_lines([[1,data.found],[0,data.thanks]])
+			options.erase(0)
+			return
+		if state==3:
+			greeting=data.repaired
+			options.erase(0)
+		elif state==1 and last==0: greeting=data.looking
+	show_lines([[0,greeting]])
+
+func reading_time(row):
+	return clampf(maxi(row[1][0].length(),row[1][1].length())*.07+.55,2.7,9.)
 
 func show_lines(rows):
 	lines=rows
 	line=0
 	choosing=false
-	reading=clampf(len(lines[0][1][1])*.065,2.4,6.5)
+	reading=reading_time(lines[0])
 
 func advance():
 	if speaking<0 or choosing: return
 	if line<lines.size()-1:
 		line+=1
-		reading=clampf(len(lines[line][1][1])*.065,2.4,6.5)
+		reading=reading_time(lines[line])
 	elif ending:
 		end_talk()
 	else:
@@ -1027,6 +1132,8 @@ func pick(k):
 		show_lines([[1,lines_data.say_bye],[0,data.bye]])
 		return
 	var chosen=data.choices[options[k]]
+	if kind=="market" and options[k]==0: memory["link"]=1
+	if chosen.has("again"): memory[occupants[speaking].role]=options[k]
 	options.remove_at(k)
 	var rows=[[1,chosen.say]]
 	for r in chosen.reply: rows.append([0,r])
@@ -1037,3 +1144,214 @@ func end_talk():
 	lines=[]
 	choosing=false
 	ending=false
+
+func daylight_pools():
+	# Match window spacing, avoiding raised furniture and the central basin.
+	var overhead=kind in ["market","bath"]
+	var n=9 if kind=="market" else (2 if kind=="bath" else maxi(2,roundi(depth/5.)))
+	var geo=SurfaceTool.new()
+	geo.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n:
+		var z=depth*((j+.5)/n-.5)
+		var y=.008
+		if kind in ["omari","hall"]: y=.047
+		if kind=="home" and j==1: y=.032
+		var along=Vector3(1.,0.,[.37,.14,-.38][day])
+		var anchor=Vector3(-width*.5+minf(4.5,width*.29),y,z)
+		var radius=minf(width*.18,2.38)
+		if overhead:
+			anchor.x=(-3.42 if kind=="bath" else .4)
+			radius=.73 if kind=="bath" else 1.25
+		elif kind=="shop":
+			anchor.x=-1.24
+			radius=1.14
+		elif kind=="home" and j==1: anchor.x=-2.
+		for uv in [Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.RIGHT]:
+			geo.set_uv(uv)
+			geo.add_vertex(anchor+along*radius*(2.*uv.x-1.)+Z*.91*(2.*uv.y-1.))
+	var shafts=MeshInstance3D.new()
+	shafts.mesh=geo.commit()
+	shafts.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://interior_sun.gdshader")
+	mat.set_shader_parameter("sunlight",[Color("ffcc87"),Color("fff7dc"),Color("f8a959")][day])
+	mat.set_shader_parameter("strength",.12 if damage>0 else (.24 if overhead else .28))
+	mat.set_shader_parameter("roof_light",overhead)
+	shafts.material_override=mat
+	add_child(shafts)
+
+func display_cases(mat):
+	# Hundreds of tiny objects in the souq. Build the four velvet stands
+	# once and share their geometry across the shopfronts. The main wall
+	# mesh still owns the rails, frames and stalls.
+	var rows=[[],[],[],[]]
+	for j in 9:
+		for s in [-1,1]:
+			for k in 3:
+				for m in 5:
+					var style=(m+j+k+(1 if s>0 else 0))%4
+					var at=Vector3((3.15 if k else 2.58)*s,.98+k*.5,j*4.-16.+(m-2)*.62)
+					rows[style].append(Transform3D(Basis(Y,PI if s<0 else 0.),at))
+	for style in rows.size():
+		begin()
+		jewellery(Vector3.ZERO,style,1)
+		var repeated=MultiMesh.new()
+		repeated.transform_format=MultiMesh.TRANSFORM_3D
+		repeated.mesh=mesh_tool.commit()
+		mesh_tool.clear()
+		repeated.instance_count=rows[style].size()
+		for j in rows[style].size():
+			repeated.set_instance_transform(j,rows[style][j])
+		var display=MultiMeshInstance3D.new()
+		display.multimesh=repeated
+		display.material_override=mat
+		display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(display)
+
+# Small details tied to each resident's story. These share the architecture
+# buffer and material, so they add no scene nodes or per-object draw calls.
+func local_details():
+	match kind:
+		"omari","hall":
+			var shelf=Vector3(-width*.31,0,depth*.5-.42)
+			for i in [-1,1]:
+				box(shelf+X*1.03*i+Y*.64,.09,1.28,.45,WOOD,TIMBER)
+			for j in 4:
+				box(shelf+Y*(.13+j*.37),2.16,.065,.51,WOOD,TIMBER)
+			for j in 3:
+				for k in 21:
+					if (k+j*5)%13>9: continue
+					var h=.23+.08*absf(sin(k*1.47+j*3.13))
+					var spine=shelf+Vector3((k-10)*.087,.164+j*.37,.045)
+					var tint=[TEAL,RED,AZURE,WOOD][(k+j)%4]
+					box(spine+Y*h*.5,.079,h,.26,tint)
+					box(spine+Y*(h-.045)+Z*.13,.066,.015,.008,GOLD,BRASS)
+			obstacle(shelf,2.13,.53)
+		"hashim":
+			for j in [-1,1]:
+				var p=Vector3(5.43*j,0,7.36)
+				planter(p,.85,j<0)
+				obstacle(p,.82,.82)
+		"church":
+			var p=Vector3(2.07,0,6.91)
+			drum(p,.37,.09,GOLD,BRASS,12,.21)
+			drum(p+Y*.09,.093,.88,GOLD,BRASS,10,.06)
+			drum(p+Y*.97,.39,.13,GOLD,BRASS,14,.46)
+			drum(p+Y*1.1,.42,.019,TRIM,0,14)
+			for j in 13:
+				var at=p+Z.rotated(Y,j*2.39)*sqrt(j)*.093+Y*1.11
+				var h=.17+.088*sin(j*4.8)
+				drum(at,.018,h,IVORY,0,6)
+				if j%3!=0: drum(at+Y*h,.015,.042,Color("ffb849"),LIGHT,5,.002)
+			obstacle(p,.86,.86)
+			var pew=Vector3(-2.87,.556,7.72)
+			box(pew,.26,.034,.2,IVORY)
+			box(pew+Y*.021,.28,.009,.21,RED,TIMBER)
+			box(pew+Y*.03,.027,.009,.146,GOLD,BRASS)
+			box(pew+Y*.03-Z*.027,.109,.009,.027,GOLD,BRASS)
+		"bath":
+			for s in [-1,1]:
+				var p=Vector3(3.37*s,0,6.41)
+				box(p+Y*.38,1.92,.76,.61,WOOD,TIMBER)
+				box(p+Y*.8,1.98,.08,.68,TRIM,MARBLE)
+				for k in [-1,0,1]:
+					for j in 3+k:
+						var at=p+X*(k*.56+.022*sin(j*7.))+Y*(.885+.091*j)
+						box(at,.51,.09,.43,[IVORY,TEAL,IVORY,AZURE][j],CARPET)
+						box(at-Z*.212,.46,.014,.017,TRIM)
+				obstacle(p,1.98,.68)
+		"market":
+			for j in 9:
+				var c=Z*(j*4.-16.)
+				# Brass frame, drawer pulls and painted lintels.
+				for s in [-1,1]:
+					var front=c+X*2.17*s
+					var trim=[TEAL,AZURE,RED,WOOD][(j+2+s)%4]
+					box(front+Y*.13,.07,.22,3.54,WOOD,TIMBER)
+					box(front+Y*.91,.06,.09,3.54,GOLD,BRASS)
+					for k in [-1,0,1]:
+						var drawer=front+Z*k*1.14+Y*.68
+						box(drawer,.062,.27,1.09,WOOD,TIMBER)
+						box(drawer-X*.05*s,.08,.049,.26,GOLD,BRASS)
+					box(front+Y*2.67,.17,.22,3.48,trim,TIMBER)
+					box(front+Y*2.55,.18,.04,3.49,GOLD,BRASS)
+			# Tea and ledger on a pull-out shelf next to Marwan.
+			var p=Vector3(1.95,.96,12.77)
+			box(p,.46,.065,.89,WOOD,TIMBER)
+			obstacle(p,.46,.89)
+			box(p+Y*.064+Z*.19,.33,.06,.22,IVORY)
+			box(p+Y*.1+Z*.19,.35,.017,.24,AZURE)
+			drum(p+Y*.031-Z*.19,.121,.023,IVORY,MARBLE,12)
+		"palace":
+			var p=Vector3(3.4,1.15,4.03)
+			box(p,.64,.04,.32,RED,TIMBER)
+			box(p+Y*.029,.6,.019,.3,IVORY)
+			beam(p+Vector3(-.2,.05,-.08),p+Vector3(.05,.05,.083),.016,WOOD)
+		"home":
+			for s in [-1,1]:
+				var bed=Vector3(2.6+s*.38,.635,-5.18)
+				box(bed,.67,.13,.43,IVORY,CARPET)
+				box(bed+Y*.07,.57,.047,.35,IVORY,CARPET)
+			if not damage:
+				# A narrow table beneath the framed inscription. Books, a
+				# brass jug and a pot of herbs share its top.
+				var at=Vector3(0,.82,-1.23)
+				box(at,2.24,.081,.38,WOOD,TIMBER)
+				box(at-Y*.14,2.14,.214,.33,TEAL,TIMBER)
+				for s in [-1,1]:
+					for f in [-1,1]:
+						box(at+Vector3(s*.97,-.42,f*.125),.063,.82,.063,WOOD,TIMBER)
+					box(at+Vector3(s*.46,-.14,.183),.142,.044,.038,GOLD,BRASS)
+				obstacle(at,2.24,.38)
+				planter(at-X*.78+Y*.044,.35,true)
+				vessel(at+X*.8+Y*.044,.122,.39,AZURE)
+				for k in 4:
+					box(at+Vector3(.27+k*.03,.077+.065*k,.01),.31,.064,.21,[RED,IVORY,TEAL,AZURE][k])
+				planter(Vector3(2.35,.565,3.03),.29,true)
+				planter(Vector3(-.66,.946,-5.49),.31)
+				for k in 3:
+					box(Vector3(3.37,.6+.063*k,3.),.31,.059,.19,[TEAL,AZURE,RED][k])
+				for k in [-1,1]:
+					for j in 4:
+						var c=Vector3(k*4.71,1.49,j*.083-.19)
+						box(c,.05+.03*(j%2),1.81,.087,IVORY.darkened(.05*(j%2)),CARPET)
+
+# Marwan's missing necklace link sits beneath a glass on his work shelf.
+# This is a local, optional encounter. It never gates either market exit.
+func tea_service():
+	tea=preload("res://architecture.gd").new()
+	add_child(tea)
+	tea.position=TRAY
+	tea.begin()
+	tea.drum(Vector3.ZERO,.043,.104,Color("934a16"),PANE,18,.067)
+	tea.drum(Y*.098,.065,.003,Color("7c2d0b"),0,18)
+	tea.drum(Y*.104,.068,.004,GOLD,BRASS,18,.068,false)
+	tea.drum(Y*.022,.049,.004,GOLD,BRASS,18,.05,false)
+	tea.bake()
+	link=MeshInstance3D.new()
+	var ring=TorusMesh.new()
+	ring.inner_radius=.009
+	ring.outer_radius=.014
+	ring.rings=18
+	ring.ring_segments=7
+	link.mesh=ring
+	link.position=TRAY+Vector3(-.016,.003,.008)
+	link.scale.z=.75
+	var metal=StandardMaterial3D.new()
+	metal.albedo_color=Color("f6c55e")
+	metal.metallic=.67
+	metal.roughness=.24
+	metal.emission_enabled=true
+	metal.emission=Color("92511a")
+	link.material_override=metal
+	link.visible=memory.get("link",0)<2
+	add_child(link)
+
+func search_tray():
+	if inspecting:
+		if lift<.75: return
+		link.hide()
+		memory["link"]=2
+		inspecting=false
+		can_search=false
+	elif can_search: inspecting=true

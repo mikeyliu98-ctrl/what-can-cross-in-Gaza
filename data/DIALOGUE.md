@@ -2,6 +2,10 @@
 
 The characters and exchanges in [voices.json](voices.json) are fictional. The writing draws on details in published interviews and first-person essays. The speakers do not portray the interviewees. No interview recordings, transcripts, or voice samples from those people are included. The writers, publishers and interviewees have no involvement in this game.
 
+## Old City visitors
+
+The six landmark encounters in [rooms.json](rooms.json) are original fictional exchanges for the January 2023 interpretation. They have Palestinian Arabic and English text and no voice recording. The residents remember a previous subject locally. The necklace repair and tea glass at Qissariya are an invented interaction. The names, trades and conversations do not identify actual visitors or shopkeepers. These lines still need local language review.
+
 ## Places and family life
 
 These pieces from **We Are Not Numbers** informed the scenes set in the remembered city. Some authors wrote after 2023 about earlier experiences. The map date describes the underlying street data.

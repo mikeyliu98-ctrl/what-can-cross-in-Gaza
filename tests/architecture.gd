@@ -91,7 +91,7 @@ func talk_inside(visit,key):
 	check(visit.choosing and visit.replies().size()==4,key+" three questions and goodbye")
 	press(KEY_2)
 	check(visit.lines[0][0]==1 and visit.lines[1][0]==0 and visit.options.size()==2,key+" chosen question answered and used up")
-	for i in 4: press(KEY_E)
+	for i in visit.lines.size(): press(KEY_E)
 	check(visit.choosing and visit.replies().size()==3,key+" remaining questions offered")
 	press(KEY_3)
 	for i in 2: press(KEY_E)

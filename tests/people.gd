@@ -96,7 +96,31 @@ func run():
 	w.finish_pose()
 	var look=w.figure.bone_frame("head").basis.z
 	check(absf(look.x)>.2,"Turning the head holder turns the head bone")
+	check(w.figure.parts.keys().all(func(k): return k in w.figure.worn) and w.figure.lows.keys().all(func(k): return k in w.figure.worn),"Only worn meshes join the scene")
+	check(w.figure.parts.eyes.visibility_range_end==Figure.NEAR,"Facial detail has a distance limit")
+	for side in [1.,-1.]:
+		w.attention=Vector3(side*1.5,1.58,-2.)
+		w.gaze_wait=3.
+		w.glance_left=0.
+		for i in 45: w.animate(1./60,0.)
+		var gaze=w.figure.bone_frame("head").basis.z
+		check(gaze.x*side>.25,"Head follows a visitor on side %d"%int(side))
 	w.free()
+
+	# The distance budget only reduces posing, never physical movement.
+	var camera=Camera3D.new()
+	root.add_child(camera)
+	camera.current=true
+	var distant=walker(1,2,1,false,0)
+	distant.position.z=-77.
+	distant.walk_speed=1.
+	distant._process(1./60)
+	check(distant.gait>0. and distant.pose_elapsed>0.,"Distant actor still accelerates between poses")
+	distant.attention=Vector3.ZERO
+	distant._process(1./60)
+	check(distant.pose_elapsed==0.,"Attention brings back full-rate animation")
+	distant.free()
+	camera.free()
 
 	# Sitters meet the seat.
 	for activity in ["sit","read","hug"]:
@@ -104,6 +128,19 @@ func run():
 		s.animate(0,0)
 		var hips=s.figure.position+s.figure.bone_point("pelvis")
 		check(absf(hips.y-(s.seat+(.1 if activity=="hug" else .09)))<.05,"A %s pose puts the hips on the seat (%.2f m)"%[activity,hips.y])
+		if activity=="read":
+			s.indoor=true
+			s.talking=true
+			s.attention=Vector3(0.,1.62,-1.6)
+			s.gaze_wait=2.
+			var opened=0.
+			for i in 45:
+				s.animate(1./60,0.)
+				opened=maxf(opened,s.speech())
+			var facing=s.figure.bone_frame("head").basis.z
+			check(facing.y>0. and facing.z<-.8,"Reader looks up toward a standing visitor")
+			s.talking=false
+			check(opened>.1 and s.speech()==0.,"Indoor reply has jaw movement and rests when listening")
 		s.free()
 
 	# Background crowds bake from the same figures.
@@ -115,8 +152,26 @@ func run():
 		var box=mesh.get_aabb()
 		var sitting=i>=5
 		var tall=box.end.y
-		var ok=mesh.get_surface_count()==1 and mesh.surface_get_array_len(0)>3000 and box.position.y>-.05
+		# Count the triangle corners submitted to the GPU. Shared vertices
+		# are stored only once in the indexed meshes.
+		var ok=mesh.get_surface_count()==1 and mesh.surface_get_array_index_len(0)>3000 and box.position.y>-.05
 		ok=ok and (tall>1.0 and tall<1.45 if sitting else tall>1.45 and tall<1.95)
 		if not ok: bad.append("%d: %.2f to %.2f m, %d verts"%[i,box.position.y,tall,mesh.surface_get_array_len(0)])
 	check(bad.is_empty(),"Baked people are whole and the right height %s"%[bad])
+	var cached=Block.extras_meshes.duplicate()
+	check(ResourceLoader.exists(Block.EXTRA_LIBRARY),"Offline crowd library is packaged")
+	Block.bake_extras(true)
+	var stale=[]
+	for i in cached.size():
+		var a=cached[i].surface_get_arrays(0)
+		var b=Block.extras_meshes[i].surface_get_arrays(0)
+		if a[Mesh.ARRAY_COLOR]!=b[Mesh.ARRAY_COLOR] or a[Mesh.ARRAY_INDEX]!=b[Mesh.ARRAY_INDEX]:
+			stale.append(i)
+			continue
+		# Different CPUs may round skinned vertex positions differently.
+		for v in a[Mesh.ARRAY_VERTEX].size():
+			if a[Mesh.ARRAY_VERTEX][v].distance_squared_to(b[Mesh.ARRAY_VERTEX][v])>1.e-8:
+				stale.append(i)
+				break
+	check(stale.is_empty(),"Street outfits and poses match the offline library %s"%[stale])
 	quit(failures)

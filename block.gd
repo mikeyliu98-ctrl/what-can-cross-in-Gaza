@@ -4,6 +4,8 @@ extends StaticBody3D
 # indexed in eight-metre squares so checking a door costs no scene nodes.
 const Landmark=preload("res://landmark.gd")
 const Kit=preload("res://kit.gd")
+const Souq=preload("res://souq.gd")
+var ornaments=Souq.new()
 # Modelled facade bays for street walls near the player (kit.gd).
 var kit=null
 static var mosques=load_mosques()
@@ -109,10 +111,10 @@ func slab(center,x,y,z,tint,st=null):
 	quad(st,base+x+z,base+x-z,top+x-z,top+x+z,tint,.8,.8,r)
 	quad(st,base-x-z,base-x+z,top-x+z,top-x-z,tint,.8,.8,-r)
 
-func add_door(p,n,kind,seed_value,war_level=0):
+func add_door(p,n,kind,seed_value,war_level=0,width=0.0):
 	var key=Vector2i((Vector2(p.x,p.z)/8.).floor())
 	if not doors.has(key): doors[key]=[]
-	doors[key].append([p,n,kind,seed_value,war_level])
+	doors[key].append([p,n,kind,seed_value,war_level,width])
 
 func building(row):
 	if building_index in replaced: return
@@ -153,7 +155,9 @@ func building(row):
 				tops.append(maxf(.5,floors*3.1-drop))
 	if landmark_buildings==null: load_places()
 	var mark=landmark_buildings.get("%s:%d"%[tile_key,building_index])
-	if mark!=null and ruin_state==0:
+	# A severely damaged single-storey building may still have its roof,
+	# but should not draw a fully furnished, walk-through landmark.
+	if mark!=null and level<3:
 		landmark_building(ring,centroid,mark,floors)
 		return
 	var height=UP*(floors*3.1)
@@ -178,12 +182,17 @@ func building(row):
 		var entry=floori(bays*.5)+.5 if length>=2.4 and level<3 else -1.
 		# Street walls near the player are rebuilt from the modelled kit; the
 		# flat facade hands over to it up close (style flag +16).
-		var kitted=kit!=null and ruin_state==0 and not mosque and length>=2.4 and floors<=12 and not old_city(a) and facing_street((a+b)*.5,outward)
+		var historic=old_city(a)
+		var kitted=kit!=null and ruin_state==0 and not mosque and length>=2.4 and floors<=12 and not historic and facing_street((a+b)*.5,outward)
 		wall.set_uv2(Vector2(entry,style+(16 if kitted else 0)))
 		quad(wall,a,b,b+hb,a+ha,tone,bays,floors,outward)
 		if distant: continue
 		collision.append_array(PackedVector3Array([a,b,b+hb,a,b+hb,a+ha]))
-		if length>1.8 and level<3:
+		# The dense infill has shared party walls. Keep all entry points,
+		# window and door shaders, roofs and collision, but generate the
+		# expensive furnishings on street-facing elevations only.
+		var frontage=not historic or mosque or facing_street((a+b)*.5,outward)
+		if frontage and length>1.8 and level<3:
 			var pad=UP*.134
 			quad(contact,a+pad,b+pad,b+pad+outward*.98,a+pad+outward*.98,Color.WHITE)
 		if entry>0:
@@ -191,7 +200,9 @@ func building(row):
 			# those UNOSAT rates severely damaged or destroyed are shut.
 			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "home")
-			add_door(threshold,outward,kind,hash(row),maxi(1,level) if wartime else 0)
+			add_door(threshold,outward,kind,hash(row),maxi(1,level) if wartime else 0,length/bays*.494)
+		if not frontage and ruin_state==0 and level<2:
+			continue
 		if kitted:
 			# The kit models its own sills, frames, balconies, air
 			# conditioners and parapet; only signs and awnings stay below.
@@ -207,6 +218,23 @@ func building(row):
 				quad(props,foot-dir*.069,foot+dir*.069,foot+dir*.069+UP*2.49,foot-dir*.069+UP*2.49,trim,1,1,outward)
 				var edge=foot-dir*.069*side
 				quad(props,edge,edge-outward*.124,edge-outward*.124+UP*2.49,edge+UP*2.49,trim*.73,1,1,-dir*side)
+			if historic and not wartime:
+				# Weathered bronze lintel grille. Leave the leaves below the
+				# transom free for the player's opening animation.
+				var head=threshold+UP*2.17+outward*.082
+				var brass=Color("957448")
+				var rail=span*.90
+				for h in [-.212,.212]:
+					var at=head+UP*h
+					quad(props,at-rail,at+rail,at+rail+UP*.025,at-rail+UP*.025,brass,1,1,outward)
+				for s in [-1,1]:
+					var end=head+rail*s
+					var point=head-UP*.19
+					quad(props,point,end+UP*.19,end+UP*.216,point+UP*.026,brass,1,1,outward)
+				# Planters sit beside, never in front of, the opening.
+				if not mosque and (hash(row)+i)%3==0:
+					var pot=threshold-dir*(span.length()+.39)+outward*.36+UP*.03
+					ornaments.place(Souq.CLAY_POT,pot,outward)
 			if length>6. and style in [0,1,3,4,5]:
 				# Projecting stone sills catch the sun below street windows.
 				var cell_width=length/bays
@@ -264,17 +292,20 @@ func building(row):
 				if f<=2 and rng.randf()<.47:
 					var planter=railing+span*.43+UP*.96
 					slab(planter,dir*.58,UP*.109,outward*.19,Color("975435"))
-					for j in 17:
-						var p=planter+dir*rng.randf_range(-.56,.56)+outward*.22
-						var tip=p-UP*rng.randf_range(.04,.69)+dir*rng.randf_range(-.15,.15)
-						quad(props,p+UP*.26,p+UP*.22+dir*.125,tip+dir*.05,tip,Color("4a5b32")*rng.randf_range(.7,1.3),1,1,outward)
-						if j%4==0:
-							slab(p+UP*.225,dir*.05,UP*.049,outward*.045,Color("b74a61"))
+					if historic:
+						ornaments.place(Souq.JASMINE,planter+UP*.11,outward)
+					else:
+						for j in 17:
+							var p=planter+dir*rng.randf_range(-.56,.56)+outward*.22
+							var tip=p-UP*rng.randf_range(.04,.69)+dir*rng.randf_range(-.15,.15)
+							quad(props,p+UP*.26,p+UP*.22+dir*.125,tip+dir*.05,tip,Color("4a5b32")*rng.randf_range(.7,1.3),1,1,outward)
+							if j%4==0:
+								slab(p+UP*.225,dir*.05,UP*.049,outward*.045,Color("b74a61"))
 				if rng.randf()<.27:
 					var v=origin+outward*1.18
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
 		if not kitted: wall_life(a,dir,outward,length,floors,i)
-		if old_city(a) and level<2 and entry>0 and length>=4.5 and not mosque and mark==null and facing_street((a+b)*.5,outward):
+		if historic and level<2 and entry>0 and not mosque and style in [0,2,6]:
 			souq_front(a,dir,outward,length,bays,entry,hash(row)+i)
 		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28 and not kitted:
@@ -965,6 +996,9 @@ func prepare(tree_meshes,low_detail):
 	kit=Kit.new() if not distant and Kit.available() else null
 	for st in [wall,roads,props,lamps,pools,ruin,contact,stone_st]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A landmark can be the first footprint. SurfaceTool locks the format
+	# with the first vertex, so initialise UV2 even for an unflagged bay.
+	wall.set_uv2(Vector2(-1,1))
 	for site in ruins:
 		landmark_rubble(site)
 
@@ -1059,6 +1093,7 @@ func finish_mesh(materials):
 	view.mesh=mesh
 	add_child(view)
 	if kit!=null: kit.build(self)
+	ornaments.build(self)
 	for layer in [scans,scans_war]:
 		for kind in layer:
 			for part in scan_mesh(kind):
@@ -1285,6 +1320,9 @@ func landmark_building(ring,centroid,mark,generic_floors):
 	var tone=Color(style.tone)
 	tone.a=.5 if style.get("ablaq",false) else 1.0
 	var st=stone_st if is_stone else wall
+	# Never inherit the previous building's kit bit (which hides walls
+	# close to the camera) or paint another door over this walk-through.
+	if not is_stone: wall.set_uv2(Vector2(-1,1))
 	var door_edge=int(mark.get("door",0))
 	var points=PackedVector3Array()
 	for pt in ring:
@@ -1748,7 +1786,8 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 					slab(crate,dir*cell*.12,UP*.13,outward*.32,Color("a77a45"))
 					var fruit=[Color("c4572d"),Color("d6a13c"),Color("7d9442"),Color("932e3a"),Color("e2c35a")][local_rng.randi()%5]
 					var top=crate+UP*.15
-					quad(props,top-dir*cell*.11-outward*.3,top+dir*cell*.11-outward*.3,top+dir*cell*.11+outward*.3,top-dir*cell*.11+outward*.3,fruit)
+					quad(props,top-dir*cell*.11-outward*.3,top+dir*cell*.11-outward*.3,top+dir*cell*.11+outward*.3,top-dir*cell*.11+outward*.3,fruit*.58)
+					ornaments.place(Souq.FRUIT,top,outward,fruit,Vector3(cell*.375,1.,1.16))
 				for k in 2:
 					slab(step_out+half*(k*2-1)*.86+UP*.21,dir*.03,UP*.21,outward*.03,METAL)
 			elif kind==1:
@@ -1862,11 +1901,12 @@ func lane_life(a,b,dir,side,width,length):
 		for k in 3:
 			var heap=p+dir*(k-1)*.52+UP*.86
 			var fruit=[Color("c4572d"),Color("d6a13c"),Color("7d9442"),Color("932e3a"),Color("e2c35a"),Color("5f7f2e")][local_rng.randi()%6]
-			slab(heap,dir*.24,UP*.07,side*.38,fruit)
+			slab(heap,dir*.24,UP*.07,side*.38,wood)
+			ornaments.place(Souq.FRUIT,heap+UP*.075,dir,fruit,Vector3(1.2,1.0,1.0))
 		# Wheels and handles.
 		for k in [-1,1]:
 			var hub=p+side*.48*k+UP*.34
-			quad(props,hub-dir*.32-UP*.32,hub+dir*.32-UP*.32,hub+dir*.32+UP*.32,hub-dir*.32+UP*.32,Color("2a2b2a"),1,1,side*k)
+			wheel(hub,side,k)
 		for k in [-1,1]:
 			var grip=p-dir*.8+side*.38*k+UP*.78
 			quad(props,grip,grip-dir*.9-UP*.12,grip-dir*.9-UP*.08,grip+UP*.04,wood*.8)
@@ -1897,16 +1937,22 @@ func lane_life(a,b,dir,side,width,length):
 		var half=side*(width*.5+1.4)
 		var start=a+dir*t-half+UP*h
 		var end=a+dir*(t+local_rng.randf_range(-2,2))+half+UP*h
-		quad(props,start,end,end+UP*.02,start+UP*.02,Color("d8d4c8"))
 		var pieces=local_rng.randi_range(3,6)
+		var prev=start
+		var across=(end-start).normalized()
 		for k in pieces:
 			var u=(k+1.0)/(pieces+1)
 			var hang=start.lerp(end,u)-UP*.25*sin(PI*u)
-			var across=(end-start).normalized()
 			var cloth=[Color("b23a48"),Color("e6e1d3"),Color("3a5f8f"),Color("d9a441"),Color("40403e"),Color("7aa37a")][local_rng.randi()%6]
-			var w=local_rng.randf_range(.25,.42)
+			var w=minf(local_rng.randf_range(.25,.42),start.distance_to(end)*.44/(pieces+1))
 			var drop=local_rng.randf_range(.45,.85)
-			quad(props,hang-across*w,hang+across*w,hang+across*w-UP*drop,hang-across*w-UP*drop,cloth,1,1,dir)
+			var left=hang-across*w
+			var right=hang+across*w
+			quad(props,prev,left,left+UP*.015,prev+UP*.015,Color("d8d4c8"))
+			quad(props,left,right,right+UP*.015,left+UP*.015,Color("d8d4c8"))
+			ornaments.place(Souq.CLOTH,hang,across.cross(UP),cloth,Vector3(w*2.,drop,1.))
+			prev=right
+		quad(props,prev,end,end+UP*.015,prev+UP*.015,Color("d8d4c8"))
 
 func old_city_traffic(a,dir,side,width,length):
 	# Handcarts and three-wheeled tuk-tuks parked along Old City streets.
@@ -1926,7 +1972,7 @@ func old_city_traffic(a,dir,side,width,length):
 		for k in [-1,1]:
 			slab(p+x*.66*k+UP*.85,d*1.0,UP*.12,x*.03,wood*.8)
 			var hub=p+x*.72*k+UP*.38
-			quad(props,hub-d*.36-UP*.36,hub+d*.36-UP*.36,hub+d*.36+UP*.36,hub-d*.36+UP*.36,Color("2d2a27"),1,1,x*k)
+			wheel(hub,x,k)
 		var load_kind=local_rng.randi()%3
 		if load_kind==0:
 			for k in 4:
@@ -1954,9 +2000,9 @@ func old_city_traffic(a,dir,side,width,length):
 		for k in [-1,1]:
 			slab(p-d*.35+x*.64*k+UP*.95,d*.8,UP*.2,x*.02,paint*.85)
 			var hub=p-d*.5+x*.62*k+UP*.3
-			quad(props,hub-d*.28-UP*.28,hub+d*.28-UP*.28,hub+d*.28+UP*.28,hub-d*.28+UP*.28,Color("1f1f1f"),1,1,x*k)
+			wheel(hub,x,k)
 		var front=p+d*1.55+UP*.3
-		quad(props,front-x*.02-d*.28-UP*.28,front-x*.02+d*.28-UP*.28,front-x*.02+d*.28+UP*.28,front-x*.02-d*.28+UP*.28,Color("1f1f1f"),1,1,x)
+		wheel(front-x*.06,x,1)
 		prop_collider(p+d*.3,d,1.0,1.4,2.6)
 
 
@@ -2041,7 +2087,21 @@ static var extras_meshes=[]
 static var extras_material
 var extras_here=0
 
-static func bake_extras():
+const EXTRA_LIBRARY="res://models/people/street_extras.res"
+
+static func bake_extras(rebuild=false):
+	# tools/bake_people.gd freezes the exact outfits and poses once offline.
+	# Avoid constructing eight rigs and CPU skinning on the first city visit.
+	extras_meshes.clear()
+	extras_material=StandardMaterial3D.new()
+	extras_material.vertex_color_use_as_albedo=true
+	extras_material.roughness=.9
+	if not rebuild and ResourceLoader.exists(EXTRA_LIBRARY):
+		var library=load(EXTRA_LIBRARY) as MeshLibrary
+		if library!=null and library.get_item_list().size()==8:
+			for id in library.get_item_list():
+				extras_meshes.append(library.get_item_mesh(id))
+			return
 	# Background people: the rigged street figures, posed once (standing at
 	# rest or sitting on a chair) and frozen into plain vertex-coloured
 	# meshes from their low-detail copies, so a street can hold dozens.
@@ -2062,9 +2122,6 @@ static func bake_extras():
 		w.pose_still("sit" if looks[n][3] else "idle")
 		extras_meshes.append(w.figure.bake_static())
 		w.free()
-	extras_material=StandardMaterial3D.new()
-	extras_material.vertex_color_use_as_albedo=true
-	extras_material.roughness=.9
 
 func passerby(p,facing,sitting):
 	if distant or extras_here>=16: return

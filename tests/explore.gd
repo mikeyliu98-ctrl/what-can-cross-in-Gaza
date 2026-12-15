@@ -28,9 +28,12 @@ func load_queued_blocks():
 	var correct=true
 	for k in city.live:
 		var offset=(k-city.cell).abs()
-		if maxi(offset.x,offset.y)>2 or city.live[k].distant!=(k.distance_squared_to(city.cell)>2):
+		var d=city.tile_distance(k,city.stream_anchor)
+		if maxi(offset.x,offset.y)>2 or d>city.graphics.horizon()+16.01 or city.live[k].distant!=city.desired[k]:
 			correct=false
-	check(correct and city.live.has(city.cell), "Full geometry near player, distant shells outside")
+		if d<=city.graphics.detail_distance() and city.live[k].distant:
+			correct=false
+	check(correct and city.live.has(city.cell) and city.desired.size()==city.live.size(), "Full geometry near player, distant shells outside")
 
 func run():
 	city = load("res://city.tscn").instantiate()

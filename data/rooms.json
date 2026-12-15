@@ -488,6 +488,412 @@
      "God protect you."
     ]
    }
+  },
+  "jeweller": {
+   "name": [
+    "مروان",
+    "Marwan"
+   ],
+   "peace": {
+    "doing": "by the gold counter",
+    "looking": ["شفتوا إشي جنب كاسة الشاي؟", "Any luck by the tea glass?"],
+    "found": ["هاي هي؟ كانت تحت الكاسة.", "Is this it? It was under the glass."],
+    "thanks": ["آه، هيّها! يسلموا إيديكم. هلقيت بلحق أصلّح السنسال قبل ما تيجي بنتي.", "That’s it! Thank you. I can fix the necklace before my daughter gets here."],
+    "repaired": ["صلّحته. بنتي لبسته وطلعت، وأنا نسيت أشرب الشاي.", "I fixed it. She’s gone out wearing it, and I forgot to drink my tea."],
+    "open": [
+     "شايفين هالسنسال؟ من الصبح وأنا بدوّر عالحلقة اللي وقعت منه.",
+     "See this necklace? I’ve spent all morning looking for the link that fell off."
+    ],
+    "choices": [
+     {
+      "say": [
+       "ندور معك؟",
+       "Want a hand looking?"
+      ],
+      "reply": [
+       [
+        "لو سمحتوا. بس ديروا بالكم عالكاسة، الشاي لسه سخن.",
+        "Please. Mind the glass, the tea’s still hot."
+       ]
+      ],
+      "again": [
+       "لقيتها! كانت لازقة بأسفل الكاسة.",
+       "Found it! Stuck to the bottom of my tea glass."
+      ]
+     },
+     {
+      "say": [
+       "لمين السنسال؟",
+       "Whose necklace is it?"
+      ],
+      "reply": [
+       [
+        "لبنتي. بكرة تخرّجها وبدها تلبس سنسال ستّها.",
+        "My daughter’s. She wants to wear her grandmother’s necklace to graduation tomorrow."
+       ]
+      ],
+      "again": [
+       "بنتي اتصلت فيّ كمان مرة. بدها تطمّن عالسنسال.",
+       "My daughter called again to check on her necklace."
+      ]
+     },
+     {
+      "say": [
+       "من مين تعلمت الصنعة؟",
+       "Who taught you the trade?"
+      ],
+      "reply": [
+       [
+        "من أبوي. أول سنة بس كان يخلّيني ألمّ برادة الدهب.",
+        "My dad. For a year all he let me do was collect the gold filings."
+       ]
+      ],
+      "again": [
+       "هيني رجعت ألمّ البرادة، زي أيام أبوي.",
+       "Here I am collecting filings again. Just like old times."
+      ]
+     }
+    ],
+    "bye": [
+     "نوّرتوا السوق.",
+     "Good seeing you here in the market."
+    ]
+   }
+  },
+  "binder": {
+   "name": [
+    "سليم",
+    "Salim"
+   ],
+   "peace": {
+    "doing": "by the bookcase",
+    "open": [
+     "شوي شوي، في ناس بتقرأ. أنا بس برتّب الكتب.",
+     "Softly, people are reading. I’m just sorting the books."
+    ],
+    "choices": [
+     {
+      "say": [
+       "شو هالخيط؟",
+       "What’s that thread for?"
+      ],
+      "reply": [
+       [
+        "للخياطة. شفتوا كيف تفكّ الكعب؟",
+        "For stitching. See how the spine has come loose?"
+       ]
+      ],
+      "again": [
+       "خلصت الخياطة. ضلّ الغلاف.",
+       "Stitching’s done. Just the cover to go."
+      ]
+     },
+     {
+      "say": [
+       "بقدر أساعد؟",
+       "Can I help?"
+      ],
+      "reply": [
+       [
+        "آه، خلّوا هالرف فاضي عشان الكتب الكبيرة.",
+        "Yes, leave that shelf free for the big books."
+       ]
+      ],
+      "again": [
+       "منيح إنّا فضينا الرف. وسعت الكتب كلها.",
+       "Good thing we cleared the shelf. Everything fits."
+      ]
+     },
+     {
+      "say": [
+       "كل يوم بتيجي؟",
+       "Do you come every day?"
+      ],
+      "reply": [
+       [
+        "بس الخميس. بعدها بمرّ عالسوق أجيب طلبات البيت.",
+        "Thursdays. Then I stop by the market for groceries."
+       ]
+      ],
+      "again": [
+       "قربت أخلص، بدكم إشي من السوق؟",
+       "Nearly done. Need anything from the market?"
+      ]
+     }
+    ],
+    "bye": [
+     "الله معكم.",
+     "Go in peace."
+    ]
+   }
+  },
+  "choir": {
+   "name": [
+    "دينا",
+    "Dina"
+   ],
+   "peace": {
+    "doing": "beside the pews",
+    "open": [
+     "سمعتوا الصدى؟ وأنا صغيرة كنت أستنّى لمّا تفضى الكنيسة وأغنّي.",
+     "Hear that echo? As a kid I’d wait until the church emptied and sing."
+    ],
+    "choices": [
+     {
+      "say": [
+       "ولسّه بتغنّي؟",
+       "Still singing?"
+      ],
+      "reply": [
+       [
+        "بغنّي مع الكورال. أختي صوتها أعلى، أنا بضيّع بينها وبين الصدى.",
+        "In the choir. My sister’s louder. Between her and the echo I lose my place."
+       ]
+      ],
+      "again": [
+       "أختي بتقول الصدى مش ذنبها!",
+       "My sister says the echo isn’t her fault!"
+      ]
+     },
+     {
+      "say": [
+       "وين كنتِ تقعدي؟",
+       "Where did you sit?"
+      ],
+      "reply": [
+       [
+        "عآخر مقعد جنب ستي. كانت تخبّيلي ملبّسة بشنطتها.",
+        "Last pew, beside Grandma. She kept a sugared almond in her bag for me."
+       ]
+      ],
+      "again": [
+       "مرقتوا عند مقعد ستي؟ آخر واحد عالشمال.",
+       "Did you see Grandma’s pew? Last one on the left."
+      ]
+     },
+     {
+      "say": [
+       "إمتى التمرين؟",
+       "When’s rehearsal?"
+      ],
+      "reply": [
+       [
+        "بعد شوي، بس ضايعة مني ورقة التراتيل.",
+        "Soon. I’ve misplaced my sheet of hymns."
+       ]
+      ],
+      "again": [
+       "طلعت ورقتي بين صفحات الدفتر.",
+       "My sheet was tucked inside my notebook."
+      ]
+     }
+    ],
+    "bye": [
+     "مع السلامة.",
+     "Take care."
+    ]
+   }
+  },
+  "gardener": {
+   "name": [
+    "أبو رامي",
+    "Abu Rami"
+   ],
+   "peace": {
+    "doing": "tending the courtyard",
+    "open": [
+     "ظلّ الشجرة وصل لهون. الصبح كان عند العمود.",
+     "The shade’s reached all the way here. This morning it was by that column."
+    ],
+    "choices": [
+     {
+      "say": [
+       "بتسقيهم هسّا؟",
+       "Watering the trees now?"
+      ],
+      "reply": [
+       [
+        "بستنّى تخفّ الشمس. بسقي الزريعة بالأول.",
+        "I wait until the sun eases off. The little plants go first."
+       ]
+      ],
+      "again": [
+       "الزريعة عطشانة اليوم.",
+       "The little plants are thirsty today."
+      ]
+     },
+     {
+      "say": [
+       "شو مزروع بالأصيص؟",
+       "What’s in the pot?"
+      ],
+      "reply": [
+       [
+        "ريحان. حفيدي بيفرك الورقة وبضل يشمّ إيده.",
+        "Basil. My grandson rubs a leaf and keeps smelling his hand."
+       ]
+      ],
+      "again": [
+       "ريحة الريحان وصلت لآخر الساحة.",
+       "You can smell the basil across the courtyard."
+      ]
+     },
+     {
+      "say": [
+       "من زمان بتيجي هون؟",
+       "Been coming here long?"
+      ],
+      "reply": [
+       [
+        "كنت أستنى أبوي تحت القوس هداك بعد صلاة الجمعة.",
+        "I used to wait under that arch for Dad after Friday prayers."
+       ]
+      ],
+      "again": [
+       "شايفين القوس اللي حكيتلكم عنه؟",
+       "See the arch I was telling you about?"
+      ]
+     }
+    ],
+    "bye": [
+     "في أمان الله.",
+     "Go well."
+    ]
+   }
+  },
+  "attendant": {
+   "name": [
+    "وسيم",
+    "Wasim"
+   ],
+   "peace": {
+    "doing": "folding towels",
+    "open": [
+     "الضوّ اللي عالأرض من فتحات القبّة. شوفوا كيف بتحرّك.",
+     "The light on the floor comes through the dome. Watch how it moves."
+    ],
+    "choices": [
+     {
+      "say": [
+       "وإنت صغير كنت تيجي هون؟",
+       "Did you come here as a kid?"
+      ],
+      "reply": [
+       [
+        "آه، كنت أعدّ الفتحات وأنسى وين وصلت.",
+        "Yes. I’d count the openings and lose my place."
+       ]
+      ],
+      "again": [
+       "جرّبتوا تعدّوهم؟ أنا بطّلت أحاول.",
+       "Tried counting them? I’ve given up."
+      ]
+     },
+     {
+      "say": [
+       "كل هالفوط إلك؟",
+       "All those towels yours?"
+      ],
+      "reply": [
+       [
+        "يا ريت! ضلّ عليّ أطوي كومتين قبل ما أروّح.",
+        "I wish. Two more stacks to fold before I can go home."
+       ]
+      ],
+      "again": [
+       "لسّه في كومة. كل ما أخلص بلاقي غيرها.",
+       "Still one stack left. There’s always another."
+      ]
+     },
+     {
+      "say": [
+       "شو هالريحة؟",
+       "What’s that scent?"
+      ],
+      "reply": [
+       [
+        "صابونة زيت زيتون. أمي بتحطّها بين الفوط بالخزانة.",
+        "Olive oil soap. Mum tucks it between the towels in the cupboard."
+       ]
+      ],
+      "again": [
+       "ضلّت ريحة الصابون بإيدي.",
+       "My hands still smell of that soap."
+      ]
+     }
+    ],
+    "bye": [
+     "يعطيكم العافية.",
+     "Take care."
+    ]
+   }
+  },
+  "potter": {
+   "name": [
+    "هبة",
+    "Hiba"
+   ],
+   "peace": {
+    "doing": "studying the pottery",
+    "open": [
+     "كل ما أجي هون برسم نفس الجرّة، وكل مرة بتطلع شكل.",
+     "Every time I come I draw the same jar. It comes out different every time."
+    ],
+    "choices": [
+     {
+      "say": [
+       "أي جرّة؟",
+       "Which jar?"
+      ],
+      "reply": [
+       [
+        "اللي بالنص، شايفين كيف رقبتها مايلة شوي؟",
+        "The middle one. See the slight tilt in its neck?"
+       ]
+      ],
+      "again": [
+       "هالمرة زبطت معي رقبة الجرّة.",
+       "Got the neck of that jar right this time."
+      ]
+     },
+     {
+      "say": [
+       "بتشتغلي بالفخّار؟",
+       "Do you make pots?"
+      ],
+      "reply": [
+       [
+        "بتعلّم. لحد هسّا بس عملت صحن صغير للزيت.",
+        "I’m learning. So far I’ve made a little dish for olive oil."
+       ]
+      ],
+      "again": [
+       "قررت أعمل صحن تاني للزعتر.",
+       "I’ve decided to make another dish for za’atar."
+      ]
+     },
+     {
+      "say": [
+       "ليش بترسميها هون؟",
+       "Why sketch it here?"
+      ],
+      "reply": [
+       [
+        "بحب الضوّ من هالشباك، ببيّن خطوط إيد الصانع.",
+        "I like the light from this window. It shows the marks of the maker’s hands."
+       ]
+      ],
+      "again": [
+       "الضوّ تغيّر، بدي أجرّب من الجهة التانية.",
+       "The light’s changed. I’ll try from the other side."
+      ]
+     }
+    ],
+    "bye": [
+     "بشوفكم على خير.",
+     "See you around."
+    ]
+   }
   }
  }
 }

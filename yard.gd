@@ -201,7 +201,7 @@ func set_wartime(on):
 	get_tree().call_group("war_collider","set","disabled",not on)
 	if sky_environment:
 		sky_environment.adjustment_saturation=.78 if on else 1.01
-		if sky_environment.volumetric_fog_enabled: forward_grade()
+		if RenderingServer.get_current_rendering_method()=="forward_plus": forward_grade()
 	# The wartime layer is only built while it is shown, so rebuild the
 	# streamed blocks around the player.
 	var city=get_parent()
@@ -254,7 +254,7 @@ func set_daylight(index):
 	RenderingServer.global_shader_parameter_set("night",1.0 if index==3 else 0.0)
 	RenderingServer.global_shader_parameter_set("dusk",[0.0,0.0,.55,1.0][index])
 	daylight_index=index
-	if sky_environment.volumetric_fog_enabled: forward_grade()
+	if RenderingServer.get_current_rendering_method()=="forward_plus": forward_grade()
 
 func forward_grade():
 	# Forward+ only. The sun is brighter against the filmic curve, the air
@@ -265,6 +265,7 @@ func forward_grade():
 	sky_sun.light_energy=[2.1,2.35,1.9,.32][i]
 	e.ambient_light_energy=[.5,.55,.46,.55][i]
 	e.fog_density=[.0022,.0018,.0028,.0045][i]*(1.4 if wartime else 1.0)
+	if not e.volumetric_fog_enabled: e.fog_density*=1.83
 	e.volumetric_fog_density=[.003,.003,.006,.004][i]*(1.8 if wartime else 1.0)
 	e.fog_sun_scatter=[.07,.05,.14,.02][i]
 	e.volumetric_fog_albedo=Color("cdb89a") if wartime else Color("e2dccb")
@@ -329,10 +330,10 @@ func lighting(coastal=false):
 	e.adjustment_enabled=true
 	e.adjustment_saturation=(.78 if wartime else 1.01) if coastal else .77
 	e.adjustment_contrast=1.1
-	if coastal and RenderingServer.get_current_rendering_method()!="gl_compatibility":
+	if coastal and RenderingServer.get_current_rendering_method()=="forward_plus":
 		# Forward+ only: bounced sunlight (SDFGI), contact occlusion, screen-space
 		# reflections on glass and wet stone, and dusty air the sun shines through.
-		e.sdfgi_enabled=true
+		e.sdfgi_enabled=false
 		e.sdfgi_use_occlusion=true
 		e.sdfgi_cascades=4
 		e.sdfgi_min_cell_size=.25
@@ -343,7 +344,7 @@ func lighting(coastal=false):
 		e.ssao_intensity=2.4
 		e.ssao_power=1.7
 		e.ssao_detail=.6
-		e.ssr_enabled=true
+		e.ssr_enabled=false
 		e.ssr_max_steps=48
 		e.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 		e.ambient_light_sky_contribution=.75
@@ -351,7 +352,7 @@ func lighting(coastal=false):
 		e.tonemap_mode=Environment.TONE_MAPPER_ACES
 		e.tonemap_white=6.0
 		e.fog_density=.0035
-		e.volumetric_fog_enabled=true
+		e.volumetric_fog_enabled=false
 		e.volumetric_fog_density=.011
 		e.volumetric_fog_albedo=Color("e2dccb")
 		e.volumetric_fog_anisotropy=.3

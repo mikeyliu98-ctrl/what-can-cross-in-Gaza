@@ -16,6 +16,9 @@ const FLOOR=3.1
 # The modelled wall face sits just proud of the flat wall it replaces.
 const PROUD=.03
 const CHUNK=32.0
+# Rooftop pieces have twice the draw distance of close street bays. Batch
+# their infrequent variants by half a city tile, preserving street culling.
+const ROOF_CHUNK=80.0
 const RANGE=112.0
 const UP=Vector3.UP
 const PATH="res://models/kit/gaza_kit.glb"
@@ -99,7 +102,8 @@ static func material(key):
 	return m
 
 func add(piece,xf,tone):
-	var key=Vector2i(floori(xf.origin.x/CHUNK),floori(xf.origin.z/CHUNK))
+	var size=ROOF_CHUNK if piece in ROOF else CHUNK
+	var key=Vector2i(floori(xf.origin.x/size),floori(xf.origin.z/size))
 	if not chunks.has(key): chunks[key]={}
 	var chunk=chunks[key]
 	if not chunk.has(piece): chunk[piece]=[]

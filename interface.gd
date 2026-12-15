@@ -68,6 +68,13 @@ func _draw():
 		focus=0
 	match last:
 		"title": opening()
+		"city_load":
+			rect(0,0,1440,900,ink)
+			txt("EXPLORATION    /    GAZA CITY",108,516,21,pop,bold)
+			txt("Preparing the streets",105,602,68,paper,title)
+			rect(108,650,1224,4,Color("405555"))
+			rect(108,650,1224*game.city_progress,4,pop)
+			txt("On the atlas, press O to walk through the Old City or G to change graphics.",108,707,24,paper)
 		"profile": character_menu()
 		"": hud()
 		"impact":

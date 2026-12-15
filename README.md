@@ -1,6 +1,6 @@
 # What Can Cross?
 
-**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · For Intel and Apple Silicon. Choose the **Download the game for Mac** link for your Mac at the top of the release.
+**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · One universal Mac download for Apple Silicon and Intel.
 
 ![Approaching the Great Omari Mosque at sunset in the historical game world](docs/omari-entrance.png)
 
@@ -11,6 +11,12 @@ Independent educational game inspired by public reporting. It is not affiliated 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
 ## Visit the Old City
+
+**Quick start** — Choose **Explore Gaza City** and press **O** on the atlas to start outside Qissariya Gold Market. If wartime damage is active, press **Y** to restore the January 2023 interpretation. Press **B** at the doorway, walk up to Marwan on the right, and press **E** to talk. Offer to help find the necklace link. Look toward the tea glass on his work shelf and use **E** to inspect it. The errand is optional.
+
+![The hinged market doors opening onto the vaulted aisle](docs/market-doors.png)
+
+All six historical visits now have an original conversation in Palestinian Arabic and English subtitles. Select a reply with the trackpad, number keys or arrows and Return. **P** switches to manual reading. **Esc** leaves the conversation. Topics are remembered locally. These new exchanges are text only. Turning off camera shake also skips the step through the doorway and automatic indoor camera framing.
 
 In **Explore Gaza City**, click **Landmarks** or press **Tab** on the atlas. Pick a place, press **Enter** to travel and press **B** at the entrance. Walk with **WASD** and look with the mouse or arrow keys. Press **B** or **Esc** to step back outside. In the covered market, walk the length of the lane and press **B** at the opposite gate to leave through it.
 
@@ -26,7 +32,21 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 
 - **Explore Gaza City** and walk up to a resident. Press **E** to talk. The first two turns advance after the voice finishes. **P** toggles automatic replies. **R** replays the line. Press **E** or click to continue, or **Esc** to leave.
 - **Start a shift** and choose **Voice notes** on the dispatch board. Use **1**, **2** or **3** to hear a specific site. Press **R** to replay a spoken message and **Esc** to return from voice notes.
-- Under **Effects & subtitles**, switch **Arabic voices** off for manual reading. Sound captions are a separate option.
+- Under **Effects & subtitles**, switch **Arabic voices** off to mute the recordings. Use **P** in conversation for manual reading. Sound captions are a separate option.
+
+## Performance on Mac
+
+**G** on the atlas or outdoors cycles three profiles. Your choice is saved locally. Press **I** while walking to see frames per second, 3D resolution scale and the number of near, distant and queued blocks. For an M4 MacBook Air, try **Balanced** first and switch to **Air** if frame times are uneven. Cinematic has the highest GPU cost. These recommendations still need timing on a physical Mac.
+
+| Profile | Full detail within | Far plane | Rendering |
+| --- | ---: | ---: | --- |
+| Air | 62 m | 192 m | Adaptive 3D scale, shorter shadows, local reflections, reduced bath mirror |
+| Balanced (default) | 82 m | 252 m | Adaptive 3D scale, ambient occlusion, glow, local reflections |
+| Cinematic | 114 m | 335 m | Four shadow splits, indirect lighting, volumetric fog, screen-space reflections and 2× MSAA |
+
+Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The release ships with prebuilt Old City blocks for both eras.
+
+The implementation uses Godot’s [background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html), [visibility ranges](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html) and [resolution scaling](https://docs.godotengine.org/en/stable/tutorials/3d/resolution_scaling.html). The adaptive profiles use FSR 1 on Forward+. A Mac game can also use [MetalFX](https://developer.apple.com/metal/) for upscaling. This project has no custom MetalFX integration.
 
 ## Gaza City edition
 
@@ -61,7 +81,7 @@ The free-roam map uses a January 2023 historical street network, building footpr
 
 ## Run
 
-Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Forward+ renderer (Metal on Apple Silicon, Vulkan elsewhere). Explore mode adds bounced sunlight, screen-space reflections and dusty volumetric air under Forward+; launch with `--rendering-method gl_compatibility` on older GPUs. No addons or package installation are needed.
+Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Forward+ renderer (Metal on Apple Silicon, Vulkan elsewhere). Cinematic adds bounced sunlight, screen-space reflections and dusty volumetric air under Forward+. Launch with `--rendering-method gl_compatibility` on older GPUs. No addons or package installation are needed.
 
 Open `project.godot` in the project manager, let import finish and press F5. Or, from the checkout, with Godot 4.6 on your path, run
 
@@ -70,7 +90,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.5.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.5.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.6.0-macOS.zip` (Apple Silicon and Intel) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -99,8 +119,13 @@ Install the matching 4.6 stable export templates from **Editor → Manage Export
 
 ```sh
 mkdir -p ../build
-godot --headless --export-release macOS ../build/WhatCanCross.zip
+godot --headless --import
+godot --rendering-method gl_compatibility --audio-driver Dummy --script tools/bake_city.gd
+godot --headless --import
+godot --headless --export-release macOS ../build/WhatCanCross-1.6.0-macOS.zip
 ```
+
+The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -115,6 +140,12 @@ godot --headless --fixed-fps 60 --script tests/cargo.gd
 godot --headless --fixed-fps 10 --script tests/route.gd
 godot --headless --fixed-fps 60 --script tests/explore.gd
 godot --headless --fixed-fps 60 --script tests/architecture.gd
+godot --headless --fixed-fps 60 --script tests/kit.gd
+godot --headless --fixed-fps 60 --script tests/people.gd
+godot --headless --fixed-fps 60 --script tests/places.gd
+godot --headless --fixed-fps 60 --script tests/visitors.gd
+godot --headless --fixed-fps 60 --script tests/old_town.gd
+godot --headless --script tests/streaming.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
 

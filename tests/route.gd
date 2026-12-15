@@ -101,9 +101,13 @@ func run():
 	await snap("incoming")
 	await create_timer(1.7).timeout
 	await snap("strike")
-	await create_timer(2.6).timeout
+	check(game.page=="impact","interruption before loss")
+	var timeout=create_timer(5.)
+	while game.page!="loss" and timeout.time_left>0:
+		await process_frame
 	await snap("loss")
-	check(game.page=="loss" and game.book.ids("destroyed").size()==2,"strike and loss")
+	check(game.page=="loss","loss screen within timeout")
+	check(game.book.ids("destroyed").size()==2,"two loads lost")
 	game.action("assist")
 	await snap("debrief")
 	game.action("closing")
