@@ -3,7 +3,6 @@ extends "res://hospital/palette.gd"
 # A fictional Old City block in 2023. The hospital is north of the road.
 # The pedestrian route from the row of shops to the entrance stays level.
 const Kit=preload("res://kit.gd")
-const Grove=preload("res://grove.gd")
 const Souq=preload("res://souq.gd")
 const Nursery=preload("res://hospital/botany.gd")
 const GREEN=Color("225952")
@@ -27,6 +26,7 @@ func build():
 	finish_batch("HospitalBoundary")
 	begin()
 	forecourt()
+	entry_garden()
 	finish_batch("Forecourt")
 	begin()
 	street()
@@ -317,12 +317,68 @@ func gate_tree():
 	grounding(p,2.95,2.18)
 	obstacle(p,Vector3(.61,2.5,.61))
 
+func entry_garden():
+	# One small batch for the climbing jasmine and windblown leaves caught
+	# against the two grates. Use its own seed to keep the orchard unchanged.
+	var hedge=Nursery.new()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=895
+	for side in [-1,1]:
+		var root=Vector3(4.95*side,0,15.92)
+		var prev=root
+		for i in 12:
+			var t=(i+1)/12.
+			var at=root+Vector3((.08*sin(t*12.)-.21*t)*side,2.95*t,.18*t)
+			beam(prev,at,.026,WOOD,TIMBER)
+			prev=at
+			var stretch=.14+.25*t
+			if i>7: stretch*=1.33
+			hedge.branch(at,stretch,Nursery.VINE,Color("608239"),6)
+			if i%2==0:
+				hedge.blossom(at+Z*stretch*.8,.055,Color("fff1dc"))
+		for j in 6:
+			var at=root-X*side*(.21+.171*j)+Y*(3.28-.038*j)+Z*.19
+			beam(prev,at,.021,WOOD,TIMBER)
+			prev=at
+			hedge.branch(at,.33,Nursery.VINE,Color("597536"),5)
+			hedge.blossom(at+Z*.22,.062,Color("ffe1dc"))
+		# Sprays spring up at mortar joints away from the walking lane.
+		for i in 14:
+			var p=Vector3(side*rng.randf_range(3.92,9.86),.022,15.99+rng.randf_range(.04,.12))
+			hedge.branch(p,rng.randf_range(.1,.26),Nursery.SHOOTS,Color("839643"),5)
+		for z in [6.2,8.8,11.4]:
+			var foot=Vector3(2.65*side,.019,z)
+			drum(foot,.135,.022,IRON,BRASS,16,.129)
+			for i in 4:
+				drum(foot+Y*.022+Z.rotated(Y,PI*.5*i+.4)*.111,.012,.014,IRON,BRASS,6)
+		for pocket in [Vector3(4.2*side,.025,18.55),Vector3(4.32*side,.024,16.33),Vector3(3.9*side,.023,4.6)]:
+			for i in 36:
+				var p=pocket+X*rng.randfn(0.,.82)+Z*rng.randfn(0.,.33)
+				var axis=Z.rotated(Y,rng.randf_range(0.,TAU))
+				var r=rng.randf_range(.053,.133)
+				hedge.spray(p,axis*r+Y*.004,axis.cross(Y)*r*.58,Nursery.DRY,Color("b9945b"),Y)
+		# Iron strap hinges on the open leaves.
+		for y in [.48,2.32]:
+			var at=Vector3(3.674*side,y,14.97)
+			drum(at-Y*.13,.041,.26,IRON,BRASS,10)
+			box(at-Z*.23,.051,.103,.58,IRON,BRASS)
+			for i in 3:
+				var rivet=at-X*.026*side+Z*(-.14-i*.16)
+				beam(rivet,rivet-X*side*.021,.027,GOLD,BRASS)
+	hedge.flush(self)
+
 func street():
 	gate_tree()
 	for s in [-1,1]:
 		var curb=18.94 if s<0 else 27.06
 		for edge in [-1,1]:
-			box(Vector3(edge*21.6,.045,curb),36.8,.09,.19,Color("bfb4a6"),BLOCK)
+			# Short, chamfered kerbstones, including a flush opening at the crossing.
+			for i in 40:
+				var tint=Color("afa492").lerp(Color("dbcfb6"),.5+.32*sin(i*7.12+edge))
+				var p=Vector3(edge*(3.66+.92*i),.048,curb)
+				box(p,.909,.087,.201,tint)
+				box(p+Y*.047,.897,.013,.169,tint)
+				grounding(p,.96,.46)
 			for k in 6:
 				var p=Vector3(edge*(4.15+6*k),.038,curb-.35*s)
 				box(p,1.08,.025,.32,IRON,BRASS)
@@ -442,9 +498,7 @@ func pieces(kind,p,heading,colour=Color.WHITE):
 
 func instances():
 	for kind in canopies:
-		var rows=[]
-		for xf in canopies[kind]: rows.append([xf,Color.WHITE])
-		batch(Grove.new().build(kind==2,1 if kind==1 else 0),rows)
+		plants.avenue(self,canopies[kind],kind)
 	Kit.load_meshes()
 	for kind in modules:
 		if Kit.meshes.has(kind): batch(Kit.meshes[kind],modules[kind])

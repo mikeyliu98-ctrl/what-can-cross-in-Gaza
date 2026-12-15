@@ -9,7 +9,7 @@ uniform vec3 dye : source_color = vec3(.5);
 uniform vec3 accent : source_color = vec3(.62, .09, .1);
 uniform vec3 accent2 : source_color = vec3(.08, .2, .12);
 // 0 plain weave, 1 knit, 2 denim twill, 3 kufiya, 4 tatreez, 5 vest
-// with a reflective band, 6 leather, 7 canvas
+// with a reflective band, 6 leather, 7 canvas, 8 draped scarf, 9 field pack
 uniform int pattern = 0;
 uniform float sheen = .2;
 // Heights on the body as UV.y (which is 1 - height in metres on the trunk):
@@ -69,7 +69,7 @@ float motif(vec2 uv) {
 
 void fragment() {
 	vec2 uv = UV;
-	int textile=pattern==6?3:((pattern==7 || pattern==5)?2:(pattern==2?1:0));
+	int textile=pattern==6?3:((pattern==9 || pattern==7 || pattern==5)?2:(pattern==2?1:0));
 	vec4 scan=weave_sample(uv,textile);
 	float aa=max(.00028,max(fwidth(uv.x),fwidth(uv.y))*.54);
 	float near_detail=1.-smoothstep(.004,.016,aa);
@@ -109,6 +109,54 @@ void fragment() {
 		c*=1.-.33*reinforcement;
 		c=mix(c,vec3(.14,.213,.269),trim*near_detail*.6);
 		rough=mix(scan.b,.47,reinforcement);
+	} else if (pattern == 8) {
+		// A pressed binding follows the curved face opening. Two rows
+		// of pale thread close a folded hem along the shoulder line.
+		// Blend the two ends of the weave at the welded crown. The UV
+		// cut is necessary for the hem, but the fabric has no centre seam.
+		float meeting=smoothstep(.344,.384,abs(uv.x));
+		fold=mix(fold,.5,meeting);
+		scan.a=mix(scan.a,1.,meeting);
+		n.xy=mix(n.xy,vec2(.5),meeting);
+		float edge=.325-uv.y;
+		float bound=1.-smoothstep(.007-aa,.009+aa,edge);
+		float braid=1.-smoothstep(.0008-aa,.0016+aa,abs(edge-.013));
+		float thread=1.-smoothstep(.0006-aa,.0012+aa,abs(abs(edge-.005)-.0026));
+		float piping=1.-smoothstep(.004-aa,.005+aa,abs(uv.y-.041));
+		c=mix(c,accent,.54*max(braid,bound)+.21*piping);
+		c*=1.+.42*thread*running_stitch(uv.x,aa)*near_detail;
+		c*=.92-.18*mask.g;
+		n.y+=.084*(piping-braid)*near_detail;
+		rough=mix(rough,.64,bound);
+	} else if (pattern == 9) {
+		// Sewn pack body, rubberised bottom, zip tape and padded webbing.
+		float zip=1.-smoothstep(.006-aa,.008+aa,abs(uv.y-.068));
+		float base=smoothstep(.33,.344,uv.y);
+		float edge=abs(uv.x);
+		float pipe=smoothstep(.021-aa,.024+aa,edge);
+		float bar=1.-smoothstep(.002-aa,.003+aa,abs(abs(uv.y-.475)-.012));
+		float stitch=1.-smoothstep(.00048-aa,.001+aa,abs(edge-.018));
+		float teeth=1.-smoothstep(.0012-aa,.002+aa,abs(uv.y-.068));
+		float yarn=running_stitch(uv.y,aa);
+		if (mask.b>.5) {
+			// The close-fitting underlayer and its ribbed crew neck.
+			float collar=1.-smoothstep(.007-aa,.011+aa,uv.y);
+			c=mix(accent*.84,dye,collar);
+			c*=1.-.12*collar*near_detail*sin(uv.x*1040.);
+			rough=.84;
+		} else if (mask.r>.5) {
+			c=mix(c,dye*.43,pipe);
+			c=mix(c,vec3(.27,.29,.27),stitch*yarn*.72*near_detail);
+			c*=.77+.09*near_detail*sin(uv.y*1710.);
+			c=mix(c,vec3(.039,.042,.049),bar);
+			n.x+=.097*sign(uv.x)*pipe;
+			rough=mix(rough,.32,bar);
+		} else {
+			c*=1.-.49*base-.71*zip;
+			c=mix(c,vec3(.21,.26,.31),teeth*running_stitch(uv.x,aa)*near_detail);
+			rough=mix(rough,.45,max(base,zip));
+			n.y+=.16*zip*sign(uv.y-.068);
+		}
 	}
 	if (pattern == 3) {
 		// The Palestinian kufiya: a black fishnet of fine lines over white

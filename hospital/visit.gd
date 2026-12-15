@@ -41,6 +41,8 @@ var last_location=""
 var location_time=0.
 var card_subject=""
 var photo
+var performance=preload("res://hospital/performance.gd").new()
+var detail=preload("res://hospital/detail.gd").new()
 var reflections=preload("res://hospital/reflections.gd").new()
 var garden
 var wards
@@ -94,7 +96,13 @@ func _ready():
 			occluder(Vector3(s*10.1,.42,z),Vector3(15.6,.81,.12))
 		occluder(Vector3(s*8,2.1,-5.85),Vector3(.1,4.1,11.1))
 		occluder(Vector3(s*8,2.1,-19.15),Vector3(.1,4.1,9.1))
-	occluder(Vector3(0,5.75,-12),Vector3(35.6,2.75,23.5))
+	# Solid piers between the glazed bays, and lintels above them.
+	for z in [0.,-24.]:
+		occluder(Vector3(0,3.72,z),Vector3(35.9,.85,.18))
+		for s in [-1,1]:
+			for pier in [[3.06,2.01],[7.,2.15],[11.,2.15],[14.5,1.16],[17.4,.95]]:
+				occluder(Vector3(pier[0]*s,1.67,z),Vector3(pier[1],3.24,.14))
+	occluder(Vector3(0,5.75,-12),Vector3(34.8,2.75,22.7))
 	for part in COMPONENTS:
 		await get_tree().process_frame
 		var node=part.new()
@@ -102,30 +110,37 @@ func _ready():
 		if part==preload("res://hospital/ambulance.gd"): node.position=Vector3(7,0,8)
 		if part==preload("res://hospital/garden.gd"): garden=node
 		node.build()
+		bind_transport(node)
+		detail.prepare(node)
 		if part==preload("res://hospital/wards.gd"): wards=node
-		if node==wards or part==preload("res://hospital/facade.gd"): reflective_objects(node)
+		if node==wards: reflective_objects(node,16)
+		if node==garden: reflective_objects(node,32)
+		if part==preload("res://hospital/facade.gd"): reflective_objects(node,16|32)
 		load_step+=1
 		ui.queue_redraw()
 	await get_tree().process_frame
 	add_child(sounds)
+	garden.add_child(preload("res://hospital/spray.gd").new())
 	for z in [0,-24]:
 		var door=Door.new()
 		world.add_child(door)
 		door.position.z=z
 		door.build(sounds.door)
-		reflective_objects(door)
+		reflective_objects(door,16|32)
 		gates.append(door)
 	load_step+=1
 	ui.queue_redraw()
 	await get_tree().process_frame
 	add_child(player)
 	player.collision_mask=5
+	# Keep the arrival aligned with the clear width of BOTH sliding
+	# doorways. The shoulder offset belongs to the camera alone.
 	player.position=Vector3(0,.01,24.5)
 	var light=Sun.new()
 	world.add_child(light)
 	light.contact(player,1.2,.92,.065)
 	add_child(life)
-	life.build(player)
+	life.build(player,sounds)
 	add_child(bounce)
 	bounce.visible=false
 	bounce.light_cull_mask=8
@@ -138,8 +153,8 @@ func _ready():
 	for person in life.actors.values()+life.visitors:
 		person.collision_layer=4
 		light.contact(person,1.15,.85,.063)
-	reflective_objects(life)
-	reflective_objects(player)
+	reflective_objects(life,16|32)
+	reflective_objects(player,16|32)
 	tune_light()
 	load_step+=1
 	get_viewport().disable_3d=false
@@ -149,9 +164,25 @@ func _ready():
 	set_mode("walk")
 	ready_to_walk=true
 
-func reflective_objects(group):
+func bind_transport(group):
+	# A private copy keeps the atlas and other landmark materials untouched.
+	var copies={}
 	for mesh in group.find_children("*","MeshInstance3D",true,false):
-		if mesh.layers & 1: mesh.layers|=16
+		var mat=mesh.material_override
+		if not (mat is ShaderMaterial and mat.shader): continue
+		var shader=mat.shader.resource_path
+		if shader in ["res://masonry.gdshader","res://stone.gdshader"]:
+			if not copies.has(mat): copies[mat]=mat.duplicate()
+			mat=copies[mat]
+			mesh.material_override=mat
+		elif shader not in ["res://hospital/medical.gdshader","res://hospital/medical_joinery.gdshader","res://hospital/block_paving.gdshader"]:
+			continue
+		mat.set_shader_parameter("diffuse_field",preload("res://hospital/bounce.png"))
+		mat.set_shader_parameter("use_transport",true)
+
+func reflective_objects(group,mask):
+	for mesh in group.find_children("*","GeometryInstance3D",true,false):
+		if mesh.layers & 1 and not mesh is Label3D: mesh.layers|=mask
 
 func occluder(centre,size):
 	var blocker=OccluderInstance3D.new()
@@ -171,9 +202,13 @@ func tune_light():
 	sun.shadow_bias=.038
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		world.sky_environment.tonemap_exposure*=.86
+		world.sky_environment.adjustment_saturation=.965
+		world.sky_environment.fog_sky_affect=.20
 		world.sky_environment.ambient_light_energy*=.90
 		world.sky_environment.fog_density*=.84
-	sun.directional_shadow_max_distance=[42.,62.,88.][graphics.tier]
+	detail.apply(graphics.tier,life.actors.values()+life.visitors)
+	detail.update(player.global_position,graphics.tier)
+	sun.directional_shadow_max_distance=[32.,46.,74.][graphics.tier]
 	camera.far=154.
 	for probe in probes: probe.queue_free()
 	probes.clear()
@@ -201,8 +236,10 @@ func caution(text):
 
 func set_mode(next):
 	mode=next
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if mode=="pause" else Input.MOUSE_MODE_CAPTURED
-	if ready_to_walk: life.process_mode=Node.PROCESS_MODE_DISABLED if mode=="pause" else Node.PROCESS_MODE_INHERIT
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if mode in ["pause","results"] else Input.MOUSE_MODE_CAPTURED
+	if ready_to_walk:
+		life.process_mode=Node.PROCESS_MODE_DISABLED if mode in ["pause","results"] else Node.PROCESS_MODE_INHERIT
+		sounds.process_mode=life.process_mode
 	ui.queue_redraw()
 
 func location():
@@ -321,8 +358,16 @@ func _input(e):
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	var key=e.physical_keycode
 	match mode:
+		"measure":
+			if key==KEY_ESCAPE: performance.finish(self,false)
+			return
+		"results":
+			if key in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE]: set_mode("walk")
+			elif key==KEY_B: performance.start(self)
+			return
 		"pause":
 			match key:
+				KEY_B: performance.start(self)
 				KEY_ESCAPE,KEY_ENTER,KEY_SPACE: set_mode("walk")
 				KEY_Q: leave("res://mission.tscn")
 				KEY_M: leave("res://city.tscn")
@@ -370,7 +415,7 @@ func axis(a,b):
 	return float(Input.is_physical_key_pressed(a))-float(Input.is_physical_key_pressed(b))
 
 func _physics_process(dt):
-	if not ready_to_walk or mode=="pause" or capture_busy: return
+	if not ready_to_walk or mode in ["pause","measure","results"] or capture_busy: return
 	duration=maxf(0.,duration-dt)
 	if mode=="review":
 		ui.queue_redraw()
@@ -414,8 +459,12 @@ func follow(dt):
 	var aim=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
 	var eye_view=mode=="photo" or (first_person and mode!="talk")
 	var shoulder=.57
-	var range_m=distance
-	if inside: range_m=minf(range_m,1.79)
+	# Use signed clearance to all four sides. The framing settles over a
+	# few steps instead of switching lenses on a single threshold frame.
+	var p=player.position
+	var clearance=minf(18.-absf(p.x),minf(-p.z,p.z+24.))
+	var interior_blend=smoothstep(-1.25,1.25,clearance)
+	var range_m=lerpf(distance,minf(distance,1.79),interior_blend)
 	portrait=lerpf(portrait,float(mode=="talk"),1.-exp(-dt*9.)) if shake else float(mode=="talk")
 	if mode=="talk": range_m=.38
 	arm=lerpf(arm,range_m,1.-exp(-dt*7.)) if shake else range_m
@@ -429,7 +478,7 @@ func follow(dt):
 	camera.position=eye
 	player.visible=not eye_view and pivot.distance_to(eye)>.53
 	if mode=="talk":
-		var target=life.get_actor(story.speaker).position+UP*(eye_level-.195)
+		var target=life.get_actor(story.speaker).position+UP*(eye_level-.148)
 		aim=Basis.looking_at(target-eye,UP)
 		bounce.position=target+aim.z*.91+aim.x*.68+UP*.61
 		bounce.light_energy=portrait*(1.17 if inside else .87)
@@ -438,14 +487,17 @@ func follow(dt):
 	if optics.dof_blur_far_enabled:
 		optics.dof_blur_far_distance=eye.distance_to(life.get_actor(story.speaker).position+UP*1.5)+.2
 		optics.dof_blur_far_transition=6.5
-	var fov=72. if eye_view else (64. if inside else 55.)
+	var fov=67. if eye_view else lerpf(55.,64.,interior_blend)
 	if mode=="photo": fov=frame_fov
 	elif mode=="talk":
 		var d=eye.distance_to(life.get_actor(story.speaker).position+UP*eye_level)
-		fov=lerpf(fov,clampf(rad_to_deg(2.*atan(.485/d)),14.,45.),portrait)
+		fov=lerpf(fov,clampf(rad_to_deg(2.*atan(.413/d)),14.,45.),portrait)
 	camera.fov=fov
 
 func _process(dt):
-	if ready_to_walk and mode in ["walk","talk","photo"]:
-		reflections.update(camera,graphics.tier,dt,mode=="walk" and graphics.factor>.75)
+	if ready_to_walk and mode=="measure":
+		performance.advance(self,Time.get_ticks_usec())
+	if ready_to_walk and mode in ["walk","talk","photo","measure"]:
+		detail.update(camera.global_position,graphics.tier)
+		reflections.update(camera,graphics.tier,dt,mode in ["walk","measure"] and graphics.factor>.75)
 		if mode!="photo": graphics.sample(get_viewport(),dt)

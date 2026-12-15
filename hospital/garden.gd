@@ -64,9 +64,10 @@ func build():
 			lantern(Vector3(side*23.35,0,z))
 		plants.flush(self)
 		cluster()
+	scattered_leaves()
+	plants.flush(self)
 	plants=null
 	begin()
-	scattered_leaves()
 	tea_break(Vector3(-11.1,0,-35.52))
 	cluster()
 	sparrows()
@@ -188,17 +189,11 @@ func boundaries():
 				box(row-Y*.81+Z*1.73,9.13,.74,.15,hue,BLOCK)
 				box(row-Y*.4+Z*1.73,9.29,.12,.23,TRIM)
 	low=false
-	var grove=preload("res://grove.gd").new()
-	var date_palms=MultiMeshInstance3D.new()
-	var batch=MultiMesh.new()
-	batch.transform_format=MultiMesh.TRANSFORM_3D
-	batch.mesh=grove.build(true,1)
-	batch.instance_count=13
+	var palms=[]
 	for i in 13:
 		var rot=Basis(Y,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.72,1.34))
-		batch.set_instance_transform(i,Transform3D(rot,Vector3((i-6)*6.31+rng.randf_range(-1.6,1.6),0,-47.25)))
-	date_palms.multimesh=batch
-	add_child(date_palms)
+		palms.append(Transform3D(rot,Vector3((i-6)*6.31+rng.randf_range(-1.6,1.6),0,-47.25)))
+	plants.avenue(self,palms,2)
 
 func sanctuary():
 	# An open-sided limestone loggia at the end of the walk.
@@ -248,50 +243,9 @@ func roses(p,r,count):
 		var pos=p+(Z.rotated(Y,j*2.4)+Y*.54)*r*.77
 		plants.branch(pos,.16,Plants.VINE,Color("e26275") if j%3!=0 else Color("f5abb0"),3)
 
-func trunk(a,b,r,tip,sides):
-	# Horizontal rings keep both halves of a knotted trunk joined, even
-	# where the trunk leans away from its roots. Smaller twigs overlap.
-	var main=sides==9
-	var axis=Y if main else (b-a).normalized()
-	var side=axis.cross(X).normalized()
-	if not main: a-=axis*.042
-	for i in sides:
-		var u=side.rotated(axis,i*TAU/sides)
-		var v=side.rotated(axis,(i+1)*TAU/sides)
-		if main:
-			u*=1.+.096*cos(TAU*i*4./sides)
-			v*=1.+.096*cos(TAU*(i+1)*4./sides)
-		face(a+u*r,b+u*tip,b+v*tip,a+v*r,BARK*rng.randf_range(.74,1.),TIMBER)
-
 func tree(p,s,kind):
-	var olive=kind==Plants.OLIVE
-	var axis=X.rotated(Y,rng.randf()*TAU)
-	var mid=p+(Y*.74-axis*.11)*s
-	var crotch=p+(Y*1.55+axis*.19)*s
-	var radius=.28 if olive else .165
-	trunk(p,mid,(radius+.09)*s,radius*s,9)
-	trunk(mid,crotch,radius*s,radius*s*.72,9)
-	for i in 7:
-		var dir=axis.rotated(Y,i*2.4)
-		var root=crotch-Y*rng.randf_range(.04,.44)*s
-		var reach=rng.randf_range(1.05,1.91) if olive else rng.randf_range(.72,1.28)
-		var height=rng.randf_range(.45,1.26) if olive else rng.randf_range(.46,1.48)
-		if i==6:
-			reach=.27
-			height=1.69
-		var limb=root+(dir*reach*.52+Y*height*.3)*s
-		trunk(root,limb,radius*.58*s,.062*s,6)
-		for k in [-1,1]:
-			var end=limb+(dir.rotated(Y,k*.58)*reach*.56+Y*height*.71)*s
-			trunk(limb,end,.055*s,.022*s,5)
-			var hue=Color("97a478").lerp(Color("697d53"),rng.randf()) if olive else LEAF.lerp(Color("84a64e"),rng.randf())
-			plants.branch(end,(1.24 if olive else .87)*s,kind,hue,14)
-			if not olive and i%2==0:
-				var fruit=end-Y*(.257+.11*cos(i*3.1+k))
-				beam(end,fruit,.013,BARK)
-				drum(fruit-Y*.071,.036,.046,Color("fc970b"),0,8,.078,false)
-				drum(fruit-Y*.025,.078,.068,Color("fb9c12"),0,8,.069,false)
-				drum(fruit+Y*.043,.069,.032,Color("ec8f07"),0,8,.032)
+	plants.tree(p,s,kind)
+	shadow(p+Y*.018,1.85*s,1.85*s)
 
 func bench(p,direction=1):
 	shadow(p,4.,1.62)
@@ -450,16 +404,22 @@ func tea_break(p):
 
 func scattered_leaves():
 	# A sweep beside the gardener and quieter pockets under the trees.
-	for pocket in [[4.31,-31.12,.47,51],[4.71,-34.5,.92,25],[-7.,-34.4,1.43,52],[-11.3,-32.1,1.3,36],[6.,-38.4,.72,30],[-5.7,-30.8,.72,19],[-5.45,-41.,.93,34]]:
+	var pockets=[[4.31,-31.12,.47,51],[4.71,-34.5,.92,25],[-7.,-34.4,1.43,52],[-11.3,-32.1,1.3,36],[6.,-38.4,.72,30],[-5.7,-30.8,.72,19],[-5.45,-41.,.93,34]]
+	for side in [-1,1]:
+		for i in 13:
+			pockets.append([side*rng.randf_range(3.,34.),rng.randf_range(-40.43,-37.65),1.16,rng.randi_range(7,22)])
+			pockets.append([side*rng.randf_range(3.,17.),-27.23,.86,rng.randi_range(6,16)])
+	for pocket in pockets:
 		for i in pocket[3]:
-			var p=Vector3(pocket[0],.035+rng.randf_range(0,.01),pocket[1])
+			var p=Vector3(pocket[0],.017+rng.randf_range(0,.006),pocket[1])
 			p+=Z.rotated(Y,rng.randf()*TAU)*pocket[2]*rng.randf()
+			if p.distance_squared_to(FOUNTAIN)<25.: p.y+=.019
 			var dir=Z.rotated(Y,rng.randf()*TAU)
-			var side=dir.cross(Y)*rng.randf_range(.012,.036)
-			var c=Color("726542").lerp(Color("bfa34a"),rng.randf())
-			if p.x<0 and i%3==0: c=Color("d55273")
-			var length=dir*rng.randf_range(.039,.075)
-			face(p-length,p+side,p+length+Y*.009,p-side,c)
+			var side=dir.cross(Y)*rng.randf_range(.022,.042)
+			var c=Color("db9251").lerp(Color("f3dfa0"),rng.randf())
+			if p.x<0 and i%3==0: c=Color("ed7951")
+			var length=dir*rng.randf_range(.039,.08)
+			plants.spray(p-length,length*2.+Y*.008,side,Plants.DRY,c,Y)
 
 func sparrows():
 	# Two house sparrows share a single little mesh. Keep their idle motion

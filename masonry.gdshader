@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://hospital/transport.gdshaderinc"
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D patina : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D plaster_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -51,7 +52,7 @@ void fragment(){
 	}
 	int kind=int(UV.x+.5);
 	vec3 c=COLOR.rgb;
-	vec3 norm=FRONT_FACING?NORMAL:-NORMAL;
+	vec3 norm=dot(NORMAL,VIEW)<0. ? -NORMAL : NORMAL;
 	float rough=.87;
 	float metal=0.;
 	float surface=texture(grain,plane*.28).r;
@@ -166,4 +167,12 @@ void fragment(){
 	METALLIC=metal;
 	SPECULAR=kind==3 || kind==8?.85:.38;
 	EMISSION=glow;
+	if (use_transport) {
+		vec3 facing=mat3(INV_VIEW_MATRIX)*norm;
+		bool paving=local.y<.046 && facing.y>.90;
+		vec4 bounce=indirect_light(local,facing,paving);
+		AO=bounce.a;
+		AO_LIGHT_AFFECT=.16;
+		EMISSION+=c*bounce.rgb;
+	}
 }

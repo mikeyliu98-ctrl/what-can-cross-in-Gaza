@@ -14,10 +14,10 @@ varying vec2 cloth;
 varying vec2 hem_ao;
 
 void vertex() {
-	// Leave room for the second fabric layer over the shoulders.
+	// Ease the jacket under the scarf, without shrinking the armholes.
 	if(cut==0 || cut==2) {
 		float drape=1.-smoothstep(.085,.15,UV.y-neck_y);
-		VERTEX-=NORMAL*(.009*drape*step(UV.x,1.45));
+		VERTEX-=NORMAL*(.006*drape*step(abs(UV.x),1.45));
 	}
 	cloth = UV;
 	hem_ao = COLOR.ga;

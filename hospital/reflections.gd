@@ -12,6 +12,7 @@ var reflected
 var view
 var delay=0.
 var active=false
+var pixel_height=0
 
 func setup(material,floor_mat,env,tier):
 	surface=material
@@ -26,13 +27,15 @@ func setup(material,floor_mat,env,tier):
 		view.positional_shadow_atlas_size=0
 		add_child(view)
 		reflected=Camera3D.new()
-		reflected.cull_mask=1
+		reflected.cull_mask=32
 		reflected.near=.08
 		reflected.far=44.
 		view.add_child(reflected)
 		surface.set_shader_parameter("reflection",view.get_texture())
 		tiles.set_shader_parameter("reflected_hall",view.get_texture())
-	view.size=[Vector2i(256,160),Vector2i(432,270),Vector2i(704,440)][tier]
+	pixel_height=[160,270,440][tier]
+	view.mesh_lod_threshold=[4.,3.,1.75][tier]
+	resize_mirror()
 	# The mirror camera shares the scenery, characters and current sky,
 	# with no second set of screen-space or indirect lighting passes.
 	var mirror=env.duplicate()
@@ -44,6 +47,11 @@ func setup(material,floor_mat,env,tier):
 	reflected.environment=mirror
 	active=false
 	delay=0.
+
+func resize_mirror():
+	var size=get_viewport().size
+	var target=Vector2i(maxi(1,roundi(pixel_height*size.aspect())),pixel_height)
+	if view.size!=target: view.size=target
 
 func update(camera,tier,dt,hall_allowed):
 	if not reflected: return
@@ -65,7 +73,11 @@ func update(camera,tier,dt,hall_allowed):
 	if delay>0.: return
 	delay=[.083,.042,.016][tier]
 	if hall and tier==1: delay=.064
-	reflected.cull_mask=16 if hall else 1
+	resize_mirror()
+	# The far side of the district cannot appear in the pool. Range
+	# clipping and dedicated layers keep those batches off the mirror.
+	reflected.far=28. if hall else 36.
+	reflected.cull_mask=16 if hall else 32
 	reflected.fov=camera.fov
 	var height=0. if hall else HEIGHT
 	reflected.global_transform=Transform3D(REFLECT*camera.global_basis*REFLECT,REFLECT*p+Vector3.UP*(2.*height))

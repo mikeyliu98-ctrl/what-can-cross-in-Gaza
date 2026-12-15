@@ -16,6 +16,7 @@ var task_clip=""
 var task_blend=0.
 var sweeping=1.
 var reply_left=0.
+var speech_level=-1.
 var smile=0.
 var shaft
 var brush
@@ -40,6 +41,7 @@ func outfit():
 		"driver":
 			look[1].append_array(["hair_short","beard"])
 	dye.jacket=palette[0]
+	dye.base_layer=palette[1] if role=="pharmacist" else "283849"
 	dye.trousers=palette[2]
 	dye.shoes=palette[3]
 	dye.denim=false
@@ -52,6 +54,10 @@ func rebuild():
 		var sample=preload("res://models/hospital/scarf.glb").instantiate()
 		figure.parts.hijab.mesh=sample.find_child("hijab",true,false).mesh
 		sample.free()
+		var drape=figure.parts.hijab.material_override.duplicate()
+		drape.set_shader_parameter("pattern",8)
+		drape.set_shader_parameter("accent",Color("844439" if role=="receptionist" else "70948f"))
+		figure.parts.hijab.material_override=drape
 	var material=ShaderMaterial.new()
 	material.shader=UNIFORM
 	material.set_shader_parameter("fabric_scan",preload("res://textures/fabric/weave.png"))
@@ -72,6 +78,7 @@ func rebuild():
 	task_clip={"receptionist":"lean","pharmacist":"reach","nurse":"browse"}.get(role,"")
 
 func begin_line(subtitle:String):
+	speech_level=-1.
 	# A speaking beat with room for breaths at punctuation. The player
 	# keeps control of the subtitle after the worker finishes a sentence.
 	var words=subtitle.split(" ",false).size()
@@ -80,10 +87,12 @@ func begin_line(subtitle:String):
 	talking=true
 
 func end_line():
+	speech_level=-1.
 	reply_left=0.
 	talking=false
 
 func speech():
+	if speech_level>=0.: return speech_level
 	return super.speech()*smoothstep(0.,.21,reply_left)
 
 func pose_actor(dt,carrying):

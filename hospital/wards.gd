@@ -15,14 +15,40 @@ const GRAPE=Color("ad5750")
 const STEEL=Color("adbab8")
 const INK=Color("283d40")
 const TERRAZZO=12
+const CURTAIN=15
 const Wheelchair=preload("res://models/hospital/wheelchair.glb")
 var shadows=SurfaceTool.new()
 var paint=ShaderMaterial.new()
 var terrazzo
 
+var joinery=ShaderMaterial.new()
+var fittings={}
+
+func prepare_fittings():
+	# Share the mesh, material and Godot-generated LODs across all rows.
+	var kit=preload("res://models/hospital/clinic_fittings.glb").instantiate()
+	for child in kit.find_children("*","MeshInstance3D",true,false):
+		fittings[child.name]=child.mesh
+	kit.free()
+	joinery.shader=preload("res://hospital/medical_joinery.gdshader")
+	joinery.set_shader_parameter("grain",preload("res://textures/worn_cracked_plaster.jpg"))
+	joinery.set_shader_parameter("wood",preload("res://textures/hospital/wood_table_001_diff_1k.jpg"))
+	joinery.set_shader_parameter("wood_relief",preload("res://textures/hospital/wood_table_001_nor_gl_1k.jpg"))
+
+func fixture(kind,at,angle=0.):
+	var child=MeshInstance3D.new()
+	child.mesh=fittings[kind]
+	child.material_override=joinery
+	child.position=at
+	child.rotation.y=angle
+	add_child(child)
+
 func build():
+	prepare_fittings()
 	paint.shader=preload("res://hospital/medical.gdshader")
 	paint.set_shader_parameter("finish_map",preload("res://textures/worn_cracked_plaster.jpg"))
+	paint.set_shader_parameter("printed_matter",preload("res://textures/hospital/clinic_prints.png"))
+	paint.set_shader_parameter("wood_map",preload("res://textures/hospital/wood_table_001_diff_1k.jpg"))
 	shadows.begin(Mesh.PRIMITIVE_TRIANGLES)
 	begin()
 	floor_and_ceiling()
@@ -126,7 +152,7 @@ func floor_and_ceiling():
 	tiles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tiles)
 	begin()
-	box(Vector3(0,4.265,-12),36.,.13,24.,WALL)
+	box(Vector3(0,4.265,-12),36.,.13,24.,WALL,14)
 	for z in [-3.,-10.,-16.,-21.]:
 		var rib=Vector3(0,3.97,z)
 		box(rib,16.,.46,.44,TRIM,BLOCK)
@@ -141,8 +167,10 @@ func floor_and_ceiling():
 	for x in [-15.,-10.,-5.,0.,5.,10.,15.]:
 		for z in [-1.6,-6.5,-13.,-18.5,-22.6]:
 			var p=Vector3(x,4.17,z)
-			box(p,1.63,.068,.59,STEEL,BRASS)
-			box(p-Y*.05,1.53,.042,.48,Color("f0ead4"),LIGHT)
+			# Recess, enamel frame and a ribbed diffuser with two long tubes.
+			box(p+Y*.018,1.693,.049,.633,INK)
+			box(p,1.633,.072,.59,STEEL,BRASS)
+			box(p-Y*.042,1.548,.024,.493,Color("efe5cd"),13)
 	for x in [-13.,-4.8,4.8,13.]:
 		for z in [-6.,-17.]:
 			var bulb=OmniLight3D.new()
@@ -189,18 +217,35 @@ func doorway(s):
 	signboard(head-X*s*.16-Y*.04,-X*s,2.68,"غرفة الفحص" if s<0 else "الصيدلية","EXAMINATION" if s<0 else "PHARMACY")
 
 func paperwork(p):
+	footprint(p-Y*.01,.39,.255,Basis.IDENTITY,.09)
 	for j in 3:
 		var file=p+Y*(.022+j*.047)+X*.022*j
 		box(file,.41,.044,.29,[BLUE,GRAPE,HONEY][j])
 		box(file+Z*.003,.414,.034,.284,LINEN)
-	box(p+Y*.152,.08,.105,.08,TEAL)
+	var cup=p+X*.327+Z*.046
+	drum(cup,.048,.118,TEAL,PANE,9,.059)
+	drum(cup+Y*.118,.054,.003,INK,0,9)
+	footprint(cup-Y*.01,.073,.073,Basis.IDENTITY,.064)
 	for j in [-1,0,1]:
-		beam(p+X*j*.018+Y*.15,p+X*j*.044+Y*.315,.012,BLUE)
+		var pen=cup+X*j*.051+Y*(.217+.012*j)
+		beam(cup+X*j*.022+Y*.111,pen,.01,[TEAL,GRAPE,BLUE][1+j])
+		beam(pen,pen+Y*.017,.011,STEEL,BRASS)
 
 func terminal(at):
+	footprint(at-Y*.01,.36,.19,Basis.IDENTITY,.11)
+	footprint(at-Z*.27-Y*.01,.49,.14,Basis.IDENTITY,.08)
 	box(at+Y*.02,.38,.04,.22,INK)
 	box(at+Y*.2,.069,.36,.065,STEEL,BRASS)
 	box(at+Y*.44,.65,.4,.06,INK)
+	box(at+Y*.437+Z*.046,.337,.262,.064,INK)
+	box(at+Y*.467+Z*.081,.116,.032,.006,STEEL,BRASS)
+	for j in 9:
+		for side in [-1,1]:
+			box(at+Y*(.369+.017*j)+X*.236*side+Z*.031,.086,.005,.006,Color("11181c"))
+	var lead=at+Y*.318+Z*.069
+	for step in [Vector3(.108,.047,.124),Vector3(.235,.007,.117),Vector3(.308,.006,.064),Vector3(.275,.008,-.141),Vector3(.162,.017,-.214)]:
+		beam(lead,at+step,.008,INK)
+		lead=at+step
 	box(at+Y*.44-Z*.034,.59,.35,.012,BLUE,PANE)
 	for j in 5: box(at+Y*(.33+j*.042)-Z*.045,.38-.032*j,.011,.008,AQUA)
 	box(at-Z*.27+Y*.021,.51,.042,.15,INK)
@@ -215,15 +260,25 @@ func reception():
 	wall_clock(Vector3(7.812,2.45,-4.66),-X)
 	var at=Vector3(-5.,0,-8.)
 	block(at,4.3,1.14,1.04)
-	box(at+Y*.48,4.12,.96,.96,PINE,TIMBER)
-	box(at+Y*.15,4.2,.26,1.,BEECH,TIMBER)
-	box(at+Y*.98,4.32,.12,1.14,LINEN,MARBLE)
-	for j in 19: box(at+X*(j-9)*.204+Y*.59+Z*.484,.04,.69,.07,BEECH,TIMBER)
-	terminal(at-X*1.14+Y*1.04)
-	keepsakes(at+Vector3(-.67,1.04,.168))
-	paperwork(at+X*1.22+Y*1.04)
-	planter(at+X*1.76+Y*1.04,.33,true)
-	signboard(at+Z*.593+Y*.582,Z,2.41,"الاستقبال","RECEPTION")
+	fixture("Desk",at)
+	keepsakes(at+Vector3(-.72,1.04,.168))
+	var plate=at+Z*.598
+	lettering(plate+Y*.62,Z,"الاستقبال",preload("res://fonts/NotoSansArabic-Regular.ttf"),1.39,.176)
+	lettering(plate+Y*.445,Z,"RECEPTION",preload("res://fonts/barlow-Barlow-Bold.ttf"),1.37,.132)
+	# The enamel task lamp above the letter trays. Shadows from small
+	# desktop props are baked into the model, with just this local pool.
+	var lamp=SpotLight3D.new()
+	lamp.position=at+Vector3(1.447,1.649,-.466)
+	lamp.basis=Basis.looking_at(Vector3(-.442,-.656,.205))
+	lamp.spot_range=1.5
+	lamp.spot_angle=40.
+	lamp.spot_attenuation=1.1
+	lamp.light_energy=1.09
+	lamp.light_color=Color("ffcc8f")
+	lamp.distance_fade_enabled=true
+	lamp.distance_fade_begin=9.
+	lamp.distance_fade_length=6.
+	add_child(lamp)
 	for j in [-1,1]:
 		beam(at+X*j*1.48+Y*3.16,at+X*j*1.48+Y*4.2,.034,INK,BRASS)
 	barrier(at+Y*2.91,Vector3(3.32,.81,.21))
@@ -231,13 +286,18 @@ func reception():
 	# Low cabinet of paper folders behind the desk.
 	var shelf=Vector3(-5.4,0,-10.65)
 	block(shelf,3.41,.63,1.24)
-	box(shelf+Y*.62,3.4,1.24,.62,BEECH,TIMBER)
-	for i in 6:
-		for j in 2:
-			var drawer=shelf+Vector3((i-2.5)*.54,j*.546+.34,.32)
-			box(drawer,.52,.52,.048,WALL)
-			box(drawer+Y*.105+Z*.041,.17,.036,.046,STEEL,BRASS)
-			box(drawer+Z*.031,.21,.076,.02,BLUE)
+	# Desk props are close enough for a player to inspect from either side.
+	var top=at+Y*1.03
+	var bases=[
+		[-1.368,-.02,.34,.19],[-1.368,-.268,.43,.14],[-1.659,-.268,.13,.16],
+		[-.72,.168,.17,.18],[-.335,.218,.534,.066],[.88,-.116,.24,.221],
+		[1.355,-.017,.33,.352],[1.85,-.225,.195,.195],[.929,.234,.08,.08],
+		[.765,.218,.113,.065]]
+	for item in bases:
+		footprint(top+Vector3(item[0],0,item[1]),item[2],item[3],Basis.IDENTITY,.095)
+	footprint(top+Vector3(.4,0,.16),.406,.329,Basis(Y,.118),.06)
+	for x in [-1.28,1.3]:
+		footprint(shelf+Vector3(x,1.224,0),.48,.21,Basis.IDENTITY,.085)
 
 func waiting():
 	wheelchair(Vector3(3.12,0,-4.96),-.53)
@@ -245,24 +305,14 @@ func waiting():
 		for z in [-6.9,-3.35]:
 			var p=Vector3(x,0,z)
 			block(p,.77,2.96,1.04)
-			box(p+Y*.373,.118,.098,2.84,STEEL,BRASS)
-			for k in [-1,1]:
-				box(p+Z*k*1.12+Y*.18,.105,.36,.088,INK,BRASS)
-				box(p+Z*k*1.12+Y*.035,.57,.07,.092,INK,BRASS)
-			for j in 4:
-				var seat=p+Z*(j-1.5)*.75
-				var tint=TEAL if j!=1 else BLUE
-				box(seat+Y*.414,.59,.092,.715,tint)
-				solid(seat+X*.292+Y*.715,X*.043-Y*.008,X*.051+Y*.309,Z*.35,tint)
-				box(seat+Y*.545+Z*.363,.049,.245,.042,STEEL,BRASS)
-				box(seat+Y*.66+Z*.363,.47,.055,.05,INK)
+			fixture("Waiting",p)
+			for k in [-1,1]: footprint(p+Z*k*1.12,.65,.063,Basis.IDENTITY,.32)
 	for s in [-1,1]:
 		for z in [-19.14,-16.89]:
 			var bench=Vector3(5.47*s,0,z)
 			block(bench,3.58,.73,1.04)
-			box(bench+Y*.39,3.54,.18,.7,BEECH,TIMBER)
-			box(bench+Y*.765-Z*.29,3.54,.59,.12,TEAL)
-			for i in [-1,1]: box(bench+X*i*1.48+Y*.17,.16,.34,.63,INK)
+			fixture("Gallery",bench,PI if z<-18. else 0.)
+			for k in [-1,1]: footprint(bench+X*k*1.53,.071,.48,Basis.IDENTITY,.27)
 		var pot=Vector3(3.21*s,0,-21.58)
 		planter(pot,1.16,true)
 		block(pot,1.02,1.02,.93)
@@ -274,27 +324,18 @@ func bed(at):
 		for t in [-1,1]:
 			var foot=at+Vector3(s*.47,0,t*.94)
 			box(foot+Y*.29,.064,.39,.064,STEEL,BRASS)
-			drum(foot+Y*.022,.069,.099,INK,0,8)
+			drum(foot,.069,.121,INK,0,10)
+			footprint(foot,.098,.098,Basis.IDENTITY,.154)
 		var bar=at+X*.57*s
 		for j in [-1,1]: box(bar+Z*j*.62+Y*.719,.048,.44,.05,STEEL,BRASS)
 		for y in [.81,.94]: box(bar+Y*y,.042,.042,1.32,STEEL,BRASS)
 	box(at+Y*.485,1.15,.095,2.16,STEEL,BRASS)
-	box(at+Y*.59,1.1,.16,2.08,LINEN)
+	fixture("Bedding",at)
 	box(at+Y*1.026-Z*1.1,1.18,.79,.087,WALL)
 	box(at+Y*1.124-Z*1.05,1.,.23,.03,AQUA)
 	box(at+Y*.754+Z*1.105,1.15,.45,.064,WALL)
 	box(at+Y*.814+Z*1.147,.88,.17,.022,TEAL)
 	box(at+Y*.986+Z*1.107,1.17,.058,.084,BEECH,TIMBER)
-	solid(at+Y*.75-Z*.68,X*.47,Y*.088-Z*.029,Z*.26+Y*.088,LINEN)
-	# Roll the edge of the blanket off the mattress, round each corner.
-	for i in 12:
-		var j=i-6
-		var left=X*.106*j-Y*.21*pow(absf(j/6.),12.)
-		var right=X*.106*(j+1)-Y*.21*pow(absf((j+1)/6.),12.)
-		var q=at+Y*.695
-		face(q+left+Z*1.058,q+left-Z*.24,q+right-Z*.24,q+right+Z*1.058,AQUA,CARPET)
-		face(q+left-Z*.24,q+left-Z*.34,q+right-Z*.34,q+right-Z*.24,LINEN)
-		face(q+left+Z*1.058-Y*.2,q+left+Z*1.058,q+right+Z*1.058,q+right+Z*1.058-Y*.2,AQUA,CARPET)
 	var locker=at+X*1.28-Z*.53
 	block(locker,.74,.62,.94)
 	box(locker+Y*.47,.73,.92,.6,WALL)
@@ -311,7 +352,12 @@ func bed(at):
 	box(trunk+Y*1.77,2.24,.058,.154,HONEY,TIMBER)
 	for s in [-1,1]: box(trunk+X*s*1.088+Y*1.23,.078,2.46,.17,BEECH,TIMBER)
 	box(trunk+Y*1.55,2.2,.26,.159,LINEN)
-	for i in [-2,-1,1,2]: box(trunk+X*i*.4+Y*1.55+Z*.087,.129,.15,.043,TEAL)
+	for i in [-2,-1,1,2]:
+		var port=trunk+X*i*.4+Y*1.55+Z*.087
+		box(port,.129,.15,.043,STEEL,BRASS)
+		disc(port+Z*.023,Z,.049,HONEY if abs(i)==1 else TEAL)
+		disc(port+Z*.025,Z,.028,INK)
+		disc(port+Z*.027,Z,.019,STEEL)
 	box(trunk+Y*2.08,1.18,.109,.265,STEEL,BRASS)
 	box(trunk+Y*2.03+Z*.06,1.08,.04,.173,Color("ffecca"),LIGHT)
 	block(trunk,2.24,.146,2.48)
@@ -322,16 +368,26 @@ func privacy(at):
 	for s in [-1,1]:
 		beam(p+Z*s*1.53,p+Z*s*1.53+Y*1.46,.029,STEEL,BRASS)
 	box(p,.07,.07,3.54,STEEL,BRASS)
-	for j in 17:
-		var a=p+Vector3(.048 if j%2 else -.048,-.13,-1.69+j*.119)
-		var b=p+Vector3(-.048 if j%2 else .048,-.13,-1.69+(j+1)*.119)
-		face(a-Y*2.38,a,b,b-Y*2.38,AQUA.darkened(.135 if j%2 else 0.),CARPET)
-		var trim=X*.007
-		face(a-Y*.44+trim,a-Y*.31+trim,b-Y*.31+trim,b-Y*.44+trim,TEAL,CARPET)
-		if j%2: beam(a,a+Y*.13,.023,STEEL,BRASS)
+	# Each half-wave has four strips with shared analytic normals. Height
+	# varies a little along the bottom hem, clear of the polished floor.
+	for j in 68:
+		for v in [Vector2.DOWN,Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.RIGHT,Vector2.ONE]:
+			var t=(j+v.x)*.25
+			var x=-.048*cos(t*PI)
+			var h=.13+v.y*(2.38+.015*sin(t*1.81))
+			mesh_tool.set_normal(Vector3(-1.,0.,1.267*sin(t*PI)).normalized())
+			mesh_tool.set_color(AQUA.srgb_to_linear() if linear_palette else AQUA)
+			mesh_tool.set_uv(Vector2(CURTAIN,x))
+			mesh_tool.add_vertex(p+Vector3(x,-h,-1.69+t*.119))
+	for j in range(1,17,2):
+		var hook=p+Vector3(.048,-.13,-1.69+j*.119)
+		beam(hook,hook+Y*.13,.023,STEEL,BRASS)
 	block(at-Z*.67,.12,2.02,2.65)
 
 func clinic():
+	var trolley=Vector3(-15.053,0,-15.27)
+	fixture("Monitor",trolley,.26)
+	block(trolley,.64,.59,1.59)
 	wheelchair(Vector3(-10.25,0,-19.94),-.63)
 	visitor_corner()
 	coast_print(Vector3(-8.193,2.16,-5.7),-X,true)
@@ -446,32 +502,50 @@ func disc(p,n,r,tint):
 		var b=TAU*(j+1)/24.
 		face(p,p+(side*cos(a)+Y*sin(a))*r,p+(side*cos(b)+Y*sin(b))*r,p,tint)
 
+# Negative UV.x reserves atlas coordinates without adding a separate
+# surface to the three room meshes. All other faces use a finish ID.
+func print_vertex(point,normal,px):
+	mesh_tool.set_normal(normal)
+	mesh_tool.set_color(Color.WHITE)
+	mesh_tool.set_uv(Vector2(-1.-px.x/1024.,px.y/1024.))
+	mesh_tool.add_vertex(point)
+
+func artwork(p,right,up,rect):
+	var n=right.cross(up).normalized()
+	for uv in [Vector2.DOWN,Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.RIGHT,Vector2.ONE]:
+		var surface=p+right*(2.*uv.x-1.)+up*(1.-2.*uv.y)
+		print_vertex(surface,n,rect.position+uv*rect.size)
+
 func wall_clock(p,n):
 	var side=Y.cross(n)
 	disc(p,n,.421,INK)
-	disc(p+n*.012,n,.384,LINEN)
-	for j in 12:
-		var radial=Y*cos(TAU*j/12.)+side*sin(TAU*j/12.)
-		var mark=p+n*.024
-		beam(mark+radial*.298,mark+radial*.349,.026,INK)
-	beam(p+n*.03,p+n*.03-Y*.028-side*.23,.03,INK)
-	beam(p+n*.032,p+n*.032+Y*.236-side*.157,.022,INK)
-	disc(p+n*.06,n,.042,GRAPE)
+	disc(p+n*.005,n,.4,STEEL)
+	var centre=p+n*.009
+	var origin=Vector2(160,864)
+	for j in 40:
+		print_vertex(centre,n,origin)
+		for k in [j+1,j]:
+			var a=TAU*k/40.
+			var xy=Vector2(cos(a),sin(a))
+			print_vertex(centre+(side*xy.x+Y*xy.y)*.384,n,origin+xy*Vector2(156,-156))
+	beam(p+n*.025,p+n*.025+Y*.116-side*.199,.026,INK)
+	beam(p+n*.028,p+n*.028+Y*.211+side*.157,.018,INK)
+	beam(p+n*.039+Y*.066,p+n*.039-Y*.316,.006,GRAPE)
+	disc(p+n*.05,n,.023,GRAPE)
 
 func notices(p,n):
 	var side=Y.cross(n)
 	solid(p,side*1.47,Y*.796,n*.063,WOOD,TIMBER)
 	solid(p+n*.06,side*1.413,Y*.741,n*.023,BEECH)
-	for i in 12:
-		var angle=.09*sin(i*3.67)
+	for i in 8:
+		var angle=.048*sin(i*3.67)
 		var up=Y*cos(angle)+side*sin(angle)
 		var r=side*cos(angle)-Y*sin(angle)
-		var at=p+n*.096+side*((i%6-2.5)*.443)+Y*((i/6-.5)*.624+.065*cos(i*2.35))
-		solid(at,r*.182,up*.259,n*.007,[LINEN,WALL,AQUA][i%3])
-		solid(at+n*.009+up*.151,r*.135,up*.026,n*.004,[TEAL,BLUE,GRAPE][i%3])
-		for j in 5:
-			solid(at+n*.009+up*(.058-j*.046),r*(.119+.025*sin(i+j)),up*.007,n*.004,SHALE)
-		solid(at+n*.018+up*.221,r*.014,up*.015,n*.011,GRAPE)
+		var at=p+n*.092+side*((i%4-1.5)*.665)+Y*((i/4-.5)*.691+.026*cos(i*2.35))
+		solid(at,r*.225,up*.311,n*.005,LINEN)
+		var slot=(i+(3 if n==X else 0))%8
+		artwork(at+n*.011,r*.223,up*.309,Rect2(3+256*(slot%4),3+352*(slot/4),250,346))
+		solid(at+n*.02+up*.286,r*.009,up*.009,n*.009,GRAPE)
 
 func coast_print(p,n,setting):
 	# A framed print in cut-paper shapes of the harbour at two times of day.
@@ -495,6 +569,7 @@ func coast_print(p,n,setting):
 
 func writing_desk(at):
 	# The pharmacist's pen, tied down with a cord beside an open register.
+	footprint(at-Y*.012,.72,.4,Basis.IDENTITY,.089)
 	box(at,.73,.021,.411,BLUE)
 	for s in [-1,1]:
 		var page=at+X*.178*s+Y*.026
@@ -511,21 +586,29 @@ func writing_desk(at):
 		last=q
 
 func keepsakes(at):
-	# A tea glass, a saucer and two old postcards pinned next to Rania.
-	drum(at,.124,.021,LINEN,MARBLE,12)
-	drum(at+Y*.024,.044,.108,Color("864320"),PANE,10,.065)
-	drum(at+Y*.129,.066,.013,HONEY,BRASS,10,.067,false)
-	beam(at+X*.019+Y*.094,at+X*.091+Y*.174,.011,STEEL,BRASS)
+	# A tulip-shaped glass of tea on a glazed saucer. Two postcards
+	# echo the fishing boat and the oranges in the courtyard.
+	drum(at,.084,.013,LINEN,MARBLE,18,.108)
+	drum(at+Y*.013,.108,.009,TEAL,PANE,18,.113)
+	drum(at+Y*.021,.108,.003,LINEN,MARBLE,18)
+	drum(at+Y*.024,.044,.009,HONEY,PANE,16,.049)
+	drum(at+Y*.033,.048,.045,Color("833411"),PANE,16,.044)
+	drum(at+Y*.078,.044,.047,Color("a24512"),PANE,16,.058,false)
+	drum(at+Y*.125,.059,.004,HONEY,BRASS,16)
+	drum(at+Y*.129,.057,.003,Color("783009"),PANE,16)
+	beam(at+X*.019+Y*.094,at+X*.091+Y*.174,.008,STEEL,BRASS)
 	for j in 2:
-		var picture=at+Vector3(.242+.29*j,.04,.05)
-		box(picture,.263,.093,.067,BEECH,TIMBER)
-		box(picture+Y*.089,.27,.198,.013,LINEN)
-		box(picture+Y*.092+Z*.007,.245,.173,.006,AQUA)
-		box(picture+Y*.053+Z*.012,.244,.092,.008,TEAL)
-		disc(picture+Y*.133+Z*.019-X*.042,Z,.027,HONEY)
+		var picture=at+Vector3(.242+.29*j,.025,.05)
+		box(picture,.261,.05,.058,BEECH,TIMBER)
+		var up=Vector3(0,.993,-.118)
+		var front=X.cross(up)
+		var card=picture+up*.114
+		solid(card,X*.132,up*.101,front*.003,LINEN)
+		artwork(card+front*.005,X*.122,up*.089,Rect2(324+352*j,708,344,246))
 
 func children_art(at):
 	# A miniature yellow bus on the bedside cabinet and two dark wheels.
+	footprint(at-Y*.018,.291,.122,Basis.IDENTITY,.105)
 	box(at+Y*.097,.32,.121,.137,HONEY)
 	for k in range(-2,3): box(at+Vector3(.059*k,.115,.069),.042,.044,.014,BLUE)
 	for k in [-1,1]:

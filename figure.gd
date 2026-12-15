@@ -22,6 +22,7 @@ const FEET=["shoes","boots"]
 const SPINE=["spine_01","spine_02","spine_03","neck_01","head"]
 # Beyond this the low-detail copies take over.
 const NEAR=18.0
+const Jaw=preload("res://people/jaw.gd")
 const FACIAL_DETAIL=["eyes","teeth","lashes"]
 
 static var scenes={}
@@ -67,6 +68,13 @@ var pelvis_rest=Vector3.ZERO
 var motion=1.0
 var masks={}
 var skin_material:ShaderMaterial
+var eye_material:ShaderMaterial
+var lash_material:ShaderMaterial
+var last_blink=0.
+var jaw_parts=[]
+var last_mouth=0.
+var inflection=0.
+var last_focus=Vector2.ZERO
 var tints={}
 var mouth_shape=-1
 var blink_shape=-1
@@ -128,6 +136,12 @@ func setup(name,outfit,colours={}):
 		if slot.ends_with("_lo"): lows[slot.trim_suffix("_lo")]=child
 		else: parts[slot]=child
 	body=parts.body
+	var dental_bounds=parts.teeth.mesh.get_aabb()
+	for slot in ["teeth","beard"]:
+		if slot not in parts or (slot=="beard" and "beard" not in outfit): continue
+		var part=parts[slot]
+		part.mesh=Jaw.mesh_for(name,slot,part.mesh,dental_bounds)
+		jaw_parts.append(part)
 	mouth_shape=body.find_blend_shape_by_name("mouth_open")
 	blink_shape=body.find_blend_shape_by_name("blink")
 	smile_shape=body.find_blend_shape_by_name("smile")
@@ -182,41 +196,48 @@ func material_for(slot,colours,hide):
 			m.set_shader_parameter("reference",Color(map[1]))
 			m.set_shader_parameter("cavities",preload("res://textures/people/face_ao.png"))
 			m.set_shader_parameter("detail",preload("res://textures/people/face_normal.jpg"))
+			m.set_shader_parameter("hairline",has_any(["hair_short","hair_long"]))
 			m.set_shader_parameter("stubble",1. if "beard" in worn else 0.)
 			m.set_shader_parameter("complexion",colour)
 			m.set_shader_parameter("hide",hide)
 			m.set_shader_parameter("speech_open",0.)
 			m.set_shader_parameter("brow_tint",colours.get("brows",.1))
+			m.set_shader_parameter("brow_arch",float(body_name in ["woman","elder_woman"]))
 			skin_material=m
 			return m
 		"eyes":
 			var m=ShaderMaterial.new()
 			m.shader=shader("eye")
 			m.set_shader_parameter("iris",Color(colours.get("eyes","3a2414")))
+			m.set_shader_parameter("phase",float(get_instance_id()%109)*.71)
+			eye_material=m
 			return m
 		"teeth":
 			var m=StandardMaterial3D.new()
 			# Shade the teeth for the occlusion from the lips.
-			m.albedo_color=Color("796761")
-			m.roughness=.64
+			m.albedo_color=Color("64514a")
+			m.vertex_color_use_as_albedo=true
+			m.roughness=.81
+			m.metallic_specular=.095
 			return m
-		"lashes","agal":
+		"lashes":
+			lash_material=ShaderMaterial.new()
+			lash_material.shader=shader("lashes")
+			return lash_material
+		"agal":
 			var m=StandardMaterial3D.new()
 			m.albedo_color=Color("141110")
-			if slot=="lashes":
-				# The supplied lash planes are solid strips. Soften their
-				# silhouette against the eye instead of a black outline.
-				m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.albedo_color=Color("251b18").darkened(.14)
-				m.albedo_color.a=.39
 			m.roughness=.6
 			m.cull_mode=BaseMaterial3D.CULL_DISABLED
 			return m
 		"hair_short","hair_long","beard":
 			var m=ShaderMaterial.new()
 			m.shader=shader("hair")
+			m.set_shader_parameter("scalp",Color(colours.get("body","a06446")))
 			m.set_shader_parameter("colour",colour)
 			m.set_shader_parameter("beard",slot=="beard")
+			m.set_shader_parameter("crop",slot=="hair_short" and not has_any(["cap","kufiya"]))
+			m.set_shader_parameter("sweep",-.61 if "beard" in worn else .47)
 			m.set_shader_parameter("grey",colours.get("grey",0.))
 			return m
 	var m=ShaderMaterial.new()
@@ -297,7 +318,15 @@ func blend(clip,time,weight,only=[]):
 			elif rot[b]!=q: rot[b]=rot[b].slerp(q,w)
 
 # Turn the neck and head (yaw left, pitch up, roll) in the body's own frame.
-func look(yaw,pitch,roll=0.):
+func look(yaw,pitch,roll=0.,target=null):
+	# A quick eye movement leads the slower neck turn. Send a residual
+	# angle only while tracking a nearby visitor, in the eyes' UV units.
+	var focus=Vector2.ZERO
+	if target is Vector2:
+		focus=(target-Vector2(yaw,pitch)).limit_length(.29)/PI
+	if eye_material and (focus-last_focus).length_squared()>.000001:
+		eye_material.set_shader_parameter("fixation",focus)
+		last_focus=focus
 	# Both rotations use the same parent chain. Only the neck changes
 	# during the first turn, so carry that transform into the second.
 	if is_zero_approx(yaw) and is_zero_approx(pitch) and is_zero_approx(roll): return
@@ -325,6 +354,17 @@ func commit():
 	skeleton.set_bone_pose_position(bone.pelvis,pelvis_pos)
 
 func face(mouth,blink,smile=0.):
+	# Brows lift over a phrase instead of bouncing on each syllable.
+	if skin_material and (mouth>0. or inflection>0.):
+		inflection=lerpf(inflection,clampf(mouth*2.,0.,1.),.105)
+		if inflection<.003: inflection=0.
+		skin_material.set_shader_parameter("inflection",inflection)
+	if lash_material and blink!=last_blink:
+		lash_material.set_shader_parameter("blink",blink)
+		last_blink=blink
+	if mouth!=last_mouth:
+		for part in jaw_parts: part.set_blend_shape_value(0,clampf(mouth,0,1))
+		last_mouth=mouth
 	if mouth_shape>=0: body.set_blend_shape_value(mouth_shape,clampf(mouth,0,1))
 	if blink_shape>=0: body.set_blend_shape_value(blink_shape,clampf(blink,0,1))
 	if smile_shape>=0: body.set_blend_shape_value(smile_shape,clampf(smile,0,1))

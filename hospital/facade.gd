@@ -1,7 +1,8 @@
 extends "res://hospital/palette.gd"
 
-# A fictional, playable courtyard hospital. All four walls share one stone
-# surface and one glazed surface. Both door openings are left for the sliders.
+# A fictional, playable courtyard hospital. Each material is batched across
+# all four elevations, including the 26 transparent ground-floor windows.
+# Both openings are left clear for the sliders.
 const TEAL=Color("2d615c")
 const SAGE=Color("9bb9ad")
 const LINEN=Color("e9e4d4")
@@ -16,15 +17,24 @@ const FRONT_WINDOWS=[-16.,-13.,-9.,-5.,5.,9.,13.,16.]
 const SIDE_WINDOWS=[-9.,-4.5,0.,4.5,9.]
 var stone=SurfaceTool.new()
 var glass=SurfaceTool.new()
+var upper=SurfaceTool.new()
+var contacts=SurfaceTool.new()
+var botany=preload("res://hospital/botany.gd").new()
 
 func build():
 	begin()
 	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	upper.begin(Mesh.PRIMITIVE_TRIANGLES)
+	contacts.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s in [-1,1]:
 		elevation(Vector3(0,0,-12.+12*s),Z*s,18.,FRONT_WINDOWS,true)
 		elevation(Vector3(18.*s,0,-12.),X*s,12.,SIDE_WINDOWS,false)
 	portico()
+	notice_case()
+	entry_clock()
+	shade_canopy()
+	threshold_mat()
 	skyline()
 	var shell=ShaderMaterial.new()
 	shell.shader=preload("res://stone.gdshader")
@@ -37,6 +47,16 @@ func build():
 	clear.set_shader_parameter("mottling",preload("res://textures/worn_cracked_plaster.jpg"))
 	var panes=surface(glass,clear,"WindowGlass")
 	panes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dark=ShaderMaterial.new()
+	dark.shader=preload("res://hospital/upper_glass.gdshader")
+	dark.set_shader_parameter("mottling",preload("res://textures/worn_cracked_plaster.jpg"))
+	dark.set_shader_parameter("gamma_output",not linear_palette)
+	surface(upper,dark,"UpperStorey")
+	var occlusion=ShaderMaterial.new()
+	occlusion.shader=preload("res://hospital/medical_shadow.gdshader")
+	var shade=surface(contacts,occlusion,"PorticoShade")
+	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	botany.flush(self)
 	mesh_tool.index()
 	bake().name="Millwork"
 
@@ -68,7 +88,8 @@ func plane_rect(tool,p,n,w,h,tint):
 	tool.set_color(tint.srgb_to_linear() if linear_palette else tint)
 	tool.set_normal(n)
 	for v in [p-r-up,p-r+up,p+r+up,p-r-up,p+r+up,p+r-up]:
-		tool.set_uv(Vector2(v.dot(Y.cross(n)),v.y))
+		var u=(v-p).dot(Y.cross(n))/w+.5
+		tool.set_uv(Vector2(u,(v.y-p.y)/h+.5))
 		tool.add_vertex(v)
 
 func panel(p,n,w,h,tint,material=0):
@@ -123,27 +144,33 @@ func elevation(base,n,half,windows,has_portal):
 		course(run+Y*.985-n*.231,n,length,.076,.082,TEAL,TIMBER)
 		course(run+Y*1.034-n*.237,n,length,.022,.087,TRIM)
 		for row in 14:
-			var corner=base+side*(span-.31)*s+Y*(.3+row*.58)
-			course(corner+n*.207,n,.56 if row%2 else .8,.56,.042,TRIM.darkened(.08+.024*(row%3)))
+			var width=.56 if row%2 else .8
+			var corner=base+side*(span-width*.5+.026)*s+Y*(.3+row*.58)
+			var ashlar=TRIM.darkened(.08+.024*(row%3))
+			var tile=corner+n*.235
+			panel(tile,n,width,.56,ashlar)
+			panel(tile-side*(s*width*.5)-n*.021,-side*s,.042,.56,ashlar)
 	course(base+Y*4.144-n*.24,n,span*2,.112,.12,LINEN)
-	# The upper floor is a closed shell, with recessed glazing and shutters.
-	plane_rect(stone,base+Y*6.2+n*.2,n,span*2,4.,HONEY)
+	upper_row(base,n,span,windows,has_portal)
 	for trim in [[4.13,.14,.15],[4.30,.20,.25],[7.98,.11,.14],[8.16,.22,.28]]:
 		course(base+Y*trim[0]+n*(.185+trim[2]*.5),n,span*2+.24,trim[1],trim[2],TRIM)
 	course(base+Y*8.53+n*.045,n,span*2,.64,.31,STONE,BLOCK)
 	course(base+Y*8.89+n*.052,n,span*2+.16,.105,.46,TRIM)
-	for offset in windows:
-		var s=1 if offset>0 else -1
-		var on_balcony=has_portal and (absf(offset)==5. or absf(offset)==13.)
-		upper_window(base+side*offset+n*.21,n,on_balcony)
-		if has_portal and absf(offset)==13.:
-			balcony(base+side*offset,n)
-		if absf(offset)==windows.back():
-			course(base+side*offset+n*.31+Y*8.5,n,1.26,.46,.12,TEAL,INLAY)
 	if has_portal:
-		for offset in [-1.52,1.52]:
-			upper_window(base+side*offset+n*.21,n,true)
-		if n.z<0: rail(base+n*.57+Y*4.35,n,6.)
+		for s in [-1,1]:
+			contact_patch(base+X*s*10.,Vector2(16.,.53))
+			downpipe(base+side*s*10.61,n)
+	else:
+		contact_patch(base,Vector2(.53,24.))
+		condenser(base+side*2.26,n)
+		condenser(base-side*6.79,n)
+
+func contact_patch(p,size):
+	for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2.ONE,Vector2(-1,-1),Vector2.ONE,Vector2(-1,1)]:
+		var local=corner*(size*.5+Vector2.ONE*.59)
+		contacts.set_uv2(size*.5)
+		contacts.set_uv(local)
+		contacts.add_vertex(p+Vector3(local.x,.018,local.y))
 
 func casement(base,n):
 	var side=Y.cross(n)
@@ -175,43 +202,78 @@ func casement(base,n):
 		beam(cord,cord-Y*1.07,.009,LINEN)
 		course(cord-Y*1.076,n,.021,.065,.022,WOOD,TIMBER)
 
-func upper_window(base,n,on_balcony):
+func upper_row(base,n,span,windows,has_portal):
+	# Reach the glass through real jambs. The lower edge of the opening
+	# follows the balcony deck and the clerestory sits under its own arch.
+	var offsets=windows.duplicate()
+	if has_portal:
+		offsets.append_array([-1.52,1.52])
+		offsets.sort()
+	var cursor=-span
 	var side=Y.cross(n)
-	var sill=4.46 if on_balcony else 5.08
+	for offset in offsets:
+		var outer=absf(offset)
+		var walkout=has_portal and (outer==13. or (n.z>0 and outer<6.))
+		var sill=5.08
+		if walkout: sill=4.88 if outer<6. else 4.46
+		var left=offset-.78
+		var origin=base+side*offset
+		plane_rect(stone,base+side*(cursor+left)*.5+Y*6.2+n*.2,n,left-cursor,4.,HONEY)
+		plane_rect(stone,origin+Y*(4.2+sill)*.5+n*.2,n,1.56,sill-4.2,HONEY)
+		plane_rect(stone,origin+Y*7.435+n*.2,n,1.56,1.53,HONEY)
+		cursor=offset+.78
+		upper_window(origin,n,sill)
+		if has_portal and outer==13.: balcony(origin,n)
+		if outer==windows.back():
+			course(origin+n*.31+Y*8.5,n,1.26,.46,.12,TEAL,INLAY)
+	plane_rect(stone,base+side*(cursor+span)*.5+Y*6.2+n*.2,n,span-cursor,4.,HONEY)
+
+func upper_window(base,n,sill):
+	var side=Y.cross(n)
 	var h=6.67-sill
 	var p=base+Y*(sill+h*.5)
-	var shade=sin(base.x*1.9+base.z*4.15)
-	var tint=TEAL.lightened(.045+.062*shade)
-	var pane=GLASS.lightened(.09*shade)
-	panel(p,n,1.54,h,pane,PANE)
+	var seed=fposmod(sin(base.x*1.94+base.z*4.15)*39.421,1.)
+	var tint=TEAL.lerp(Color("53766c"),seed)
+	upper.set_uv2(Vector2(h,seed))
+	plane_rect(upper,p-n*.144,n,1.56,h,Color.WHITE)
 	for s in [-1,1]:
-		course(p+side*s*.85+n*.068,n,.18,h,.18,TRIM)
-		course(p+side*s*.742+n*.09,n,.065,h,.086,tint,TIMBER)
-		# Tilt a louvred shutter pair away from the face. Slats use one
-		# surface each, with the hinge rails giving the profile its depth.
-		var hinge=p+side*s*.93+n*.12
-		var angle=-s*(.22+.16*shade)
+		var inner=p+side*s*.78
+		# Painted reveal, a bronze shadow line and the outer dressed jamb.
+		panel(inner+n*.028,-side*s,.35,h,Color("897767"))
+		course(p+side*s*.839+n*.24,n,.158,h,.115,TRIM)
+		course(p+side*s*.742-n*.088,n,.073,h,.108,tint,TIMBER)
+		# One hinge per leaf. Vary opening angles separately, including
+		# a few half-closed shutters, rather than mirroring the street.
+		var roll=fposmod(seed*3.47+s*.38,1.)
+		var hinge=p+side*s*.914+n*.315
+		var angle=-s*(.113+.86*roll*roll+(1.93 if roll>.886 else 0.))
 		var axis=side.rotated(Y,angle)
 		var out=n.rotated(Y,angle)
-		var shutter=hinge+axis*s*.286
-		course(shutter,out,.57,h,.048,tint.darkened(.23),TIMBER)
+		var shutter=hinge+axis*s*.331
+		course(shutter,out,.658,h,.048,tint.darkened(.29),TIMBER)
 		for end in [-1,1]:
-			course(shutter+axis*.251*end+out*.033,out,.065,h,.055,tint,TIMBER)
-		for j in 10:
-			var k=shutter+Y*h*(j-4.5)*.1+out*.03
-			var edge=Y*h*.038-out*.019
-			face(k-axis*.22-edge,k-axis*.22+edge,k+axis*.22+edge,k+axis*.22-edge,tint,TIMBER)
-	course(p+n*.068,n,.042,h,.072,TRIM)
-	course(p+n*.061,n,1.46,.045,.072,TRIM)
-	course(base+Y*sill+n*.11,n,2.1,.11,.31,TRIM)
-	course(base+Y*6.68+n*.09,n,1.87,.095,.16,TRIM)
-	var spring=base+Y*6.72+n*.137
+			panel(shutter+axis*.299*end+out*.027,out,.061,h,tint,TIMBER)
+		for j in 12:
+			var k=shutter+Y*h*(j-5.5)/12.+out*.042
+			var edge=Y*h*.034-out*.021
+			face(k-axis*.27-edge,k-axis*.27+edge,k+axis*.27+edge,k+axis*.27-edge,tint,TIMBER)
+		for y in [-.415,.409]:
+			panel(shutter+Y*h*y+out*.066,out,.64,.047,IRON,BRASS)
+	course(p-n*.089,n,.054,h,.058,TEAL,TIMBER)
+	for y in [-.246,.235]:
+		course(p-n*.092+Y*y*h,n,1.46,.036,.047,TEAL,TIMBER)
+	course(base+Y*sill+n*.11,n,2.1,.11,.73,TRIM)
+	course(base+Y*(sill-.08)+n*.234,n,1.86,.078,.28,STONE,BLOCK)
+	course(base+Y*6.68+n*.091,n,1.87,.095,.47,TRIM)
+	var spring=base+Y*6.72+n*.336
 	low=true
-	arch(spring,.742,.66,.189,.148,TRIM,side,GLASS,false,0,.045)
+	arch(spring,.742,.66,.189,.148,TRIM,side,Color("1a2526"),false,0,.045)
 	low=false
 	for i in [-1,0,1]:
 		var angle=i*.76
-		beam(spring,spring+side*(sin(angle)*.73)+Y*(cos(angle)*.65),.027,TRIM)
+		var end=spring+side*(sin(angle)*.73)+Y*(cos(angle)*.65)
+		var edge=n.cross(end-spring).normalized()*.019
+		face(spring-edge,spring+edge,end+edge,end-edge,TRIM)
 	course(spring+Y*.78,n,.15,.25,.082,HONEY)
 
 func rail(p,n,width):
@@ -228,8 +290,8 @@ func rail(p,n,width):
 		var mid=post+side*step*.5+Y*.49
 		for s in [-1,1]:
 			var corner=mid+side*step*.39*s
-			beam(corner,mid+Y*.35,.024,SLATE,BRASS)
-			beam(corner,mid-Y*.35,.024,SLATE,BRASS)
+			strap(corner,mid+Y*.35,n,.027)
+			strap(corner,mid-Y*.35,n,.027)
 
 func balcony(p,n):
 	var side=Y.cross(n)
@@ -242,12 +304,16 @@ func balcony(p,n):
 		var corbel=p+side*s*1.52
 		beam(corbel+n*.16+Y*3.46,corbel+n*(depth-.17)+Y*4.2,.19,HONEY)
 		course(corbel+Y*4.11+n*(depth*.5),n,.28,.14,depth,TRIM)
-	if p.x<0 and n.z>0: planter(p+side*1.56+Y*4.42+n*(depth*.57),.715,true)
+	if p.x<0 and n.z>0:
+		flowerbox(p+side*1.21+Y*4.42+n*(depth*.61),n,1.41)
+	elif n.z<0:
+		flowerbox(p-side*.9+Y*4.42+n*.507,n,.95)
 
 func portico():
 	# Three open bays with deep intradoses and stepped stone springers.
 	for x in [-7.95,-3.85,3.85,7.95]:
 		var p=X*x+Z*PORTICO
+		contact_patch(p,Vector2(.92,.92))
 		collider(p+Y*1.38,Vector3(.88,2.76,.88))
 		box(p+Y*.16,.92,.32,.92,SHALE,BLOCK)
 		box(p+Y*.38,.86,.12,.87,TRIM)
@@ -257,7 +323,10 @@ func portico():
 			drum(p+X*s*.27+Y*.48,.115,1.98,TRIM,MARBLE,8,.098)
 		for part in [[.48,.105,.76],[2.5,.12,.71],[2.6,.105,.78],[2.70,.11,.93]]:
 			box(p+Y*part[0],part[2],part[1],part[2],TRIM,MARBLE)
-		box(p+Y*1.94+Z*.31,.31,.375,.047,TEAL,INLAY)
+		box(p+Y*1.94+Z*.31,.35,.417,.047,GOLD,BRASS)
+		box(p+Y*1.94+Z*.34,.31,.375,.027,TEAL,INLAY)
+		for k in [-1,1]:
+			box(p+Y*(1.94+.224*k)+Z*.323,.48,.034,.117,TRIM)
 		box(p+Y*3.65,.58,1.81,.69,HONEY,BLOCK)
 		# Across the soffit, beams run all the way back to the main wall.
 		box(p+Y*4.25-Z*1.95,.49,.48,3.89,HONEY,BLOCK)
@@ -266,7 +335,8 @@ func portico():
 	for offset in [0.,-5.9,5.9]:
 		var r=3.52 if offset==0. else 1.72
 		var p=Vector3(offset,2.75,4.30)
-		arch(p,r,1.44,.278,.70,TRIM,X,null,false,0,.085,HONEY)
+		arch(p,r,1.44,.278,.70,SHALE,X,null,false,0,.085,HONEY)
+		cut_stones(p,r,25 if offset==0. else 15)
 		arch(p-Z*.065,r-.09,1.35,.098,.56,HONEY,X,null,false,0,.085)
 		box(p+Y*1.587+Z*.027,.29,.341,.13,TRIM)
 		for x in [-1,1]:
@@ -285,7 +355,7 @@ func portico():
 	for s in [-1,1]:
 		rail(Vector3(s*6.37,4.853,4.23),Z,3.81)
 		rail(Vector3(s*8.27,4.853,2.26),X*s,4.)
-		planter(Vector3(s*7.58,4.85,3.58),.83,s>0)
+		flowerbox(Vector3(s*(6.37+.26*s),4.86,3.89),Z,2.4-.44*s)
 		lamp(Vector3(s*5.87,4.44,2.38),.85)
 		# Stone jambs frame the glazed sliding doors without narrowing the opening.
 		var jamb=X*s*2.42+Z*.355
@@ -359,3 +429,227 @@ func skyline():
 		solid(p+up*.067,X*1.426,up*.014,back*1.21,Color("294468"),PANE)
 		for s in [-1,1]:
 			beam(p+X*s-Y*.85-Z*.86,p+X*s-back*.92,.11,SLATE,BRASS)
+
+func flowerbox(p,n,w):
+	var side=Y.cross(n)
+	course(p+Y*.198,n,w,.39,.45,Color("95583f"))
+	course(p+Y*.36,n,w+.069,.078,.505,Color("bd7755"))
+	course(p+Y*.401,n,w-.052,.009,.409,Color("372e1d"))
+	var total=ceili(w*4.35)
+	for i in total:
+		var start=p+side*((i+.5)/total-.5)*w+Y*.37
+		var tint=Color("708e43").lerp(Color("a7bc67"),.5+.49*sin(1.42*p.x+i*4.6))
+		botany.branch(start,.277,botany.VINE,tint,6)
+		var reach=.19+1.09*pow(absf(sin(i*3.27+p.x)),2.)
+		if i%2==0:
+			botany.spray(start+Y*.04,Y*.41,n.cross(Y)*.18,botany.HERBS,Color("bc9f83"),Y*.62+n)
+		for k in 3:
+			var anchor=start+n*(.11+k*.13)+Y*(.071*k)
+			botany.spray(anchor,n*.279+Y*(.27-.18*k),side*.29,botany.VINE,tint,Y+n*.82)
+		botany.spray(start+n*.588+Y*.214,-Y*reach+side*.27*sin(i*4.1),side*.235,botany.VINE,tint,Y*.51+n)
+		if (i+roundi(p.x))%3!=0:
+			var blossom=start+n*(.28+sin(i)*.08)+Y*(.3+.088*sin(i*2.7))
+			botany.blossom(blossom,.147,Color("ff7e79") if p.x<0 else Color("f5ddbc"))
+
+# Visible voussoirs follow the load-bearing ring, with a small open joint
+# between stones. Raised facets catch low sun from either side of the court.
+func cut_stones(origin,r,segments):
+	var count=float(segments)
+	for j in segments:
+		var front=.038+.012*sin(14.1*j+r)
+		var a0=(j+.018)*PI/count
+		var a1=(j+.982)*PI/count
+		var a=Vector3(-cos(a0),sin(a0)*(1.-.085*absf(cos(a0))),0)
+		var b=Vector3(-cos(a1),sin(a1)*(1.-.085*absf(cos(a1))),0)
+		var u=origin+a*Vector3(r,1.44,0)
+		var v=origin+b*Vector3(r,1.44,0)
+		var h=.257 if j!=segments/2 else .304
+		var c=TRIM.lerp(STONE,.11+.29*absf(sin(29.34*j)))
+		var top_u=u+a*h
+		var top_v=v+b*h
+		var bevel=Z*front
+		var lu=u+a*.016+bevel
+		var lv=v+b*.016+bevel
+		var hu=top_u-a*.012+bevel
+		var hv=top_v-b*.012+bevel
+		face(lu,hu,hv,lv,c)
+		face(u,lu,lv,v,c.darkened(.13))
+		face(hu,top_u,top_v,hv,c)
+		face(lu,u,top_u,hu,c.darkened(.12))
+		face(lv,hv,top_v,v,c.darkened(.12))
+
+# Rainwater outlets under the parapet, with their wall clips and drains.
+func downpipe(base,n):
+	var side=Y.cross(n)
+	var tube=base+n*.416
+	var paint=Color("46635e")
+	drum(tube+Y*.206,.066,7.77,paint,BRASS,8,-1.,false)
+	for y in [.52,1.61,3.8,4.59,6.42,7.83]:
+		var clip=tube+Y*y
+		drum(clip,.083,.086,SLATE,BRASS,8)
+		course(clip+Y*.043-n*.128,n,.15,.043,.215,IRON,BRASS)
+		course(clip+Y*.043-n*.202,n,.306,.097,.04,IRON,BRASS)
+	var spout=tube+Y*7.875
+	course(spout,n,.295,.25,.33,paint,BRASS)
+	course(spout+Y*.109,n,.352,.067,.362,SLATE,BRASS)
+	beam(tube+Y*.226,tube+Y*.064+n*.158,.113,paint,BRASS)
+	var grate=tube+n*.188+Y*.023
+	course(grate,n,.384,.016,.37,IRON)
+	for i in range(-3,4):
+		course(grate+side*i*.047+Y*.015,n,.018,.012,.33,SLATE,BRASS)
+
+# A serviced side elevation. The covers sit beyond the reveal and above
+# head height. All detail is part of the building batch.
+func condenser(base,n):
+	var side=Y.cross(n)
+	var p=base+Y*2.997+n*.481
+	var enamel=Color("c5c4aa")
+	course(p,n,1.154,.685,.46,enamel)
+	for s in [-1,1]:
+		var bracket=p+side*s*.368-Y*.367
+		course(bracket,n,.057,.062,.589,SLATE,BRASS)
+		beam(bracket+n*.213,bracket-n*.251-Y*.37,.044,SLATE,BRASS)
+	for i in 12:
+		panel(p+n*.232+side*.315+Y*(i-5.5)*.032,n,.317,.019,Color("696b60"))
+	var fan=p-side*.187+n*.235
+	for i in 16:
+		var a=side*cos(i*TAU/16.)+Y*sin(i*TAU/16.)
+		var b=side*cos((i+1)*TAU/16.)+Y*sin((i+1)*TAU/16.)
+		face(fan,fan+b*.292,fan+a*.292,fan,SLATE)
+		face(fan+a*.277+n*.008,fan+b*.277+n*.008,fan+b*.257+n*.008,fan+a*.257+n*.008,enamel)
+	for k in range(-5,6):
+		var length=sqrt(.263*.263-pow(.047*k,2.))*2.
+		panel(fan+Y*k*.047+n*.013,n,length,.014,enamel)
+	panel(p+n*.235+side*.315+Y*.251,n,.211,.056,TEAL)
+	var lead=p+side*.58-n*.125
+	beam(lead,lead+side*.17-Y*.18,.052,IRON)
+	beam(lead+side*.17-Y*.18,lead+side*.213-Y*.245-n*.188,.052,IRON)
+
+# A shallow glazed notice case, with individual thumbtacks and loose
+# curling corners. The papers are abstract and contain no patient details.
+func notice_case():
+	var p=Vector3(-3.39,1.82,.262)
+	box(p,1.132,1.137,.128,TEAL,TIMBER)
+	panel(p+Z*.069,Z,1.052,1.055,Color("876443"))
+	for s in [-1,1]:
+		box(p+Y*s*.534+Z*.103,1.132,.06,.133,TEAL,TIMBER)
+		box(p+X*s*.536+Z*.103,.058,1.088,.133,TEAL,TIMBER)
+	for i in 5:
+		var center=p+Z*(.077+i*.004)
+		var at=center+X*[-.294,.037,.315,-.209,.208][i]+Y*[.197,.205,.211,-.201,-.243][i]
+		var w=[.31,.27,.25,.387,.301][i]
+		var h=[.417,.383,.375,.35,.42][i]
+		var tint=[LINEN,Color("86bab6"),TRIM,LINEN,Color("b1c9d4")][i]
+		var angle=.048*sin(i*24.+.5)
+		var x=X.rotated(Z,angle)
+		var y=Y.rotated(Z,angle)
+		var edge=x*w*.5
+		var top=y*h*.5
+		face(at-edge-top,at-edge+top,at+edge+top,at+edge-top,tint)
+		var corners=at-top+edge
+		face(corners-x*.067,corners+y*.055,corners+Z*.029,corners-x*.067,tint.darkened(.12))
+		var pin=at+y*(h*.5-.018)+Z*.012
+		box(pin,.017,.017,.022,[TEAL,Color("a64d32"),GOLD][i%3],BRASS)
+		if i==3:
+			postcard(at)
+			continue
+		for j in 8:
+			var line=at+y*h*(.337-.086*j)+Z*.0018
+			var width=w*(.21 if j==0 else .24+.149*absf(sin(j*.65+i)))
+			var height=.009 if j==0 else .0018
+			face(line-x*width-y*height,line-x*width+y*height,line+x*width+y*height,line+x*width-y*height,TEAL if j==0 else SLATE)
+	plane_rect(glass,p+Z*.129,Z,1.028,1.018,Color.WHITE)
+	box(p+X*.536+Z*.17,.026,.072,.036,GOLD,BRASS)
+
+# Narrow wrought iron straps use two crossing ribbons. A full prism would
+# spend most of its triangles on end caps and back faces only pixels wide.
+func strap(a,b,n,thickness):
+	var w=n.cross(b-a).normalized()*thickness*.5
+	var d=n*thickness*.47
+	face(a-w,a+w,b+w,b-w,SLATE,BRASS)
+	face(a-d,a+d,b+d,b-d,IRON,BRASS)
+
+func shade_canopy():
+	# A sun-faded green canvas blind over the exposed east balcony.
+	# Each stripe follows the slope and the small sag between the arms.
+	var base=Vector3(13.,7.624,.236)
+	var stripes=19
+	for i in stripes:
+		var tint=Color("446659") if i%2==0 else Color("c2b9a2")
+		var start=base+X*((i-9.5)*.212)
+		var end=start+X*.212
+		var previous=start
+		var next=end
+		for j in range(1,5):
+			var t=j*.25
+			var offset=Z*t*1.35-Y*(.53*t+.104*sin(t*PI))
+			var a=start+offset
+			var b=end+offset
+			face(previous,next,b,a,tint)
+			previous=a
+			next=b
+		var mid=(previous+next)*.5
+		face(previous,mid-Y*.168,next-Y*.13,next,tint)
+		face(previous,previous-Y*.13,mid-Y*.168,previous,tint)
+	for s in [-1,1]:
+		var arm=base+X*1.865*s
+		beam(arm,arm+Z*1.35-Y*.53,.039,IRON,BRASS)
+		beam(arm-Y*.88,arm+Z*.79-Y*.32,.037,SLATE,BRASS)
+	box(base,4.14,.137,.161,TEAL,BRASS)
+	box(base+Z*1.326-Y*.567,4.1,.041,.045,IRON,BRASS)
+
+func postcard(p):
+	# A little drawing held up by a pin: red roof, sun, cypress and sea.
+	var a=p+Z*.006
+	panel(a+Y*.037,Z,.327,.137,Color("98c5d2"))
+	panel(a-Y*.058,Z,.327,.052,Color("46789b"))
+	panel(a-Y*.103,Z,.327,.039,Color("eac889"))
+	var sun=a+Vector3(.099,.06,.003)
+	for j in 10:
+		var b=X.rotated(Z,TAU*j/10.)*.028
+		var c=X.rotated(Z,TAU*(j+1)/10.)*.028
+		face(sun,sun+c,sun+b,sun,Color("e5ad38"))
+	var home=a+X*.028-Y*.021+Z*.003
+	panel(home,Z,.118,.128,LINEN)
+	face(home-X*.084+Y*.034,home+Y*.103,home+X*.078+Y*.034,home-X*.084+Y*.034,Color("bf5030"))
+	panel(home+Z*.006-Y*.03,Z,.032,.066,TEAL)
+	var tree=a-X*.088-Y*.046+Z*.003
+	face(tree-X*.024,tree+Y*.138,tree+X*.027,tree-X*.024,Color("497042"))
+	panel(tree-Y*.012,Z,.008,.057,WOOD)
+
+func entry_clock():
+	var center=Vector3(3.393,2.184,.259)
+	# Fixed hands for the morning vignette.
+	for i in 36:
+		var angle=i*TAU/36.
+		var a=Y.rotated(Z,-angle)
+		var b=Y.rotated(Z,-angle-TAU/36.)
+		face(center,center+a*.316,center+b*.316,center,LINEN)
+		face(center+a*.316,center+a*.354+Z*.012,center+b*.354+Z*.012,center+b*.316,TEAL)
+		face(center+a*.354+Z*.012,center+a*.354-Z*.08,center+b*.354-Z*.08,center+b*.354+Z*.012,SLATE)
+		if i%3==0:
+			var width=X.rotated(Z,-angle)*.011
+			var start=center+a*.232+Z*.009
+			face(start-width,start-width+a*.061,start+width+a*.061,start+width,IRON)
+	for hand in [[2.24,.148,.023],[-.71,.23,.015]]:
+		var stem=center+Z*.019
+		beam(stem,stem+Y.rotated(Z,hand[0])*hand[1],hand[2],IRON)
+	box(center+Z*.033,.031,.031,.011,GOLD,BRASS)
+
+func threshold_mat():
+	# Flush ribbed scraper. Ends before the sliding leaves' track and
+	# keeps the building entrance level with the accessible paving.
+	var p=Vector3(0,.019,.857)
+	box(p,3.52,.012,1.173,Color("282923"))
+	for s in [-1,1]:
+		box(p+X*s*1.738+Y*.006,.039,.011,1.151,SLATE,BRASS)
+		box(p+Z*s*.561+Y*.006,3.438,.011,.036,SLATE,BRASS)
+	for row in range(-16,17):
+		var mid=p+Z*row*.0323+Y*.007
+		var tint=Color("4e4639").lerp(Color("87775c"),.21+.17*sin(row*1.24))
+		for s in [-1,1]:
+			var end=mid+X*1.701*s
+			var wear=mid+X*(.67+.1*sin(row*.57))*s
+			var edge=Z*.012*s
+			face(mid+edge,mid-edge,wear-edge,wear+edge,tint.lightened(.045))
+			face(wear+edge,wear-edge,end-edge,end+edge,tint)

@@ -14,6 +14,8 @@ const BLUE="0078bc"
 const NAVY="124879"
 const BOOT="332821"
 const HAIR="271e1b"
+static var field_packs={}
+static var collars={}
 # Kept for code that read the old procedural joints; the rigged figure has
 # no such nodes.
 var hips=[]
@@ -224,7 +226,7 @@ func finish_pose():
 	if figure==null: return
 	figure.rot[figure.bone.neck_01]=base_neck
 	figure.rot[figure.bone.head]=base_head
-	figure.look(head.rotation.y,head.rotation.x,head.rotation.z)
+	figure.look(head.rotation.y,head.rotation.x,head.rotation.z,look_target if attention is Vector3 else null)
 	figure.commit()
 
 func _ready():
@@ -354,6 +356,21 @@ func rebuild():
 	skirt_y=INF
 	add_child(figure)
 	figure.setup(look_out[0],look_out[1],look_out[2])
+	if not crew: fit_collar(look_out[2])
+	# One shared fitted mesh for each wearer size. The original, simplified
+	# pack remains the distant LOD. Reuse its rig and badge attachment.
+	if crew and figure.parts.has("pack"):
+		var name_key=figure.body_name
+		if not field_packs.has(name_key):
+			var fitting=load("res://models/packs/"+name_key+".glb").instantiate()
+			field_packs[name_key]=fitting.find_child("pack",true,false).mesh
+			fitting.free()
+		var bag=figure.parts.pack
+		bag.mesh=field_packs[name_key]
+		var fabric=bag.material_override.duplicate()
+		fabric.set_shader_parameter("pattern",9)
+		fabric.set_shader_parameter("accent",Color(BLUE))
+		bag.material_override=fabric
 	walk_clip="walk_calm" if (variant%2==1 and not crew) or look_out[0].begins_with("elder") else "walk"
 	face=figure.skin_material
 	head=joint(figure,0,1.6,0)
@@ -380,13 +397,39 @@ func pose_still(clip,overlay="",only=[]):
 	if overlay!="": figure.blend(overlay,0.,1.,only)
 	figure.commit()
 
+# A close-fitting crew neck fills the shoulder cut-out in the outer
+# garment. Its exact original skin weights follow each loose sleeve.
+func fit_collar(colours):
+	if not figure.body_name in ["man","elder_man"] or figure.has_any(Figure.HEADS): return
+	var outer="jacket" if "jacket" in figure.worn else "sweater"
+	if not outer in figure.worn: return
+	var key=figure.body_name
+	if not collars.has(key):
+		var fit=load("res://models/hospital/collar_"+key+".glb").instantiate()
+		collars[key]=fit.find_child("collar",true,false).mesh
+		fit.free()
+	var inset=MeshInstance3D.new()
+	inset.name="UniformCollar"
+	inset.mesh=collars[key]
+	inset.skin=figure.parts[outer].skin
+	inset.skeleton=figure.parts[outer].skeleton
+	inset.visibility_range_end=8.
+	inset.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var knit=figure.parts[outer].material_override.duplicate()
+	knit.set_shader_parameter("pattern",9)
+	var dye=Color(colours.get("base_layer",colours[outer]))
+	knit.set_shader_parameter("accent",dye)
+	knit.set_shader_parameter("dye",dye.darkened(.24))
+	inset.material_override=knit
+	figure.skeleton.add_child(inset)
+
 func badges():
 	# Garment surfaces are found on the rest-pose meshes, so place the
 	# badges with the figure at rest.
 	figure.reset_pose()
 	figure.commit()
 	var chest=figure.bone_point("spine_03").y+.17
-	for spot in [["vest",Vector3(.085,chest,0),Vector3(0,0,-1),"spine_03",.11,PI],
+	for spot in [["vest",Vector3(.065,chest,0),Vector3(0,0,-1),"spine_03",.092,PI],
 			["pack",Vector3(0,chest-.12,0),Vector3(0,0,1),"spine_03",.2,0.],
 			["cap",Vector3(0,figure.bone_point("head").y+.1,0),Vector3(0,0,-1),"head",.075,PI]]:
 		if not spot[0] in figure.worn: continue

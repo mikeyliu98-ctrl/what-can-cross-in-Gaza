@@ -47,6 +47,17 @@ func _draw():
 			draw_rect(Rect2(108,650,1224*(.2+.8*v.load_step/(v.COMPONENTS.size()+2.)),4),GOLD)
 			text("An imagined visit. The buildings, people and conversations are fictional.",108,707,24)
 			return
+		"measure":
+			var test=v.performance
+			var fraction=(test.shot+test.cursor/test.SECONDS)/test.SHOTS.size()
+			draw_rect(Rect2(90,773,1260,74),PLATE)
+			draw_rect(Rect2(90,844,1260*clampf(fraction,0.,1.),3),GOLD)
+			text("PERFORMANCE WALK     /     "+test.SHOTS[test.shot][0],124,819,21,PALE,strong)
+			text("%d FPS      ·      Esc   Cancel"%Engine.get_frames_per_second(),1050,819,21,GOLD,strong)
+			return
+		"results":
+			report()
+			return
 		"pause": pause_panel()
 		"talk": speech_panel()
 		"review": review()
@@ -99,7 +110,7 @@ func speech_panel():
 	while size>20 and ar.get_string_size(line[1],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>1110: size-=1
 	centred(line[1],739,size,PALE,ar)
 	centred(line[0],783,25)
-	centred("E   Continue      ·      Esc   Leave",826,17,SOFT,strong)
+	centred("E   Continue      ·      R   Replay      ·      Esc   Leave",826,17,SOFT,strong)
 
 func viewfinder():
 	var v=visit
@@ -136,10 +147,11 @@ func pause_panel():
 		["E   /   V","Talk or switch perspective"],
 		["C   /   P","Camera outdoors or latest shot"],
 		["L   /   H","Change light or hide display"],
-		["G   /   I","Graphics or performance"]]
+		["G   /   I","Graphics or performance"],
+		["B","Run a 20-second performance walk"]]
 	for i in controls.size():
-		text(controls[i][0],130,344+i*41,21,GOLD,strong)
-		text(controls[i][1],346,344+i*41,22)
+		text(controls[i][0],130,336+i*37,21,GOLD,strong)
+		text(controls[i][1],346,336+i*37,22)
 	text("Leaving ends this visit. Save photos with S in the viewer.",130,602,20,SOFT)
 	buttons.clear()
 	for i in 3:
@@ -158,3 +170,22 @@ func click(p):
 			if i==0: visit.set_mode("walk")
 			else: visit.leave("res://city.tscn" if i==1 else "res://mission.tscn")
 			return
+
+func report():
+	var test=visit.performance
+	draw_rect(Rect2(0,0,1440,900),Color(.014,.04,.04,.59))
+	draw_rect(Rect2(151,115,1138,662),PLATE)
+	draw_rect(Rect2(151,115,66,4),GOLD)
+	text("AL-AHLI     /     PERFORMANCE WALK",219,198,21,GOLD,strong)
+	var size=test.initial_size
+	text("%s    ·    %d × %d    ·    %s    ·    %s"%[visit.graphics.NAMES[visit.graphics.tier],size.x,size.y,visit.LIGHTS[visit.daylight],visit.graphics.scaler],218,261,39,PALE,display)
+	var columns=[222,541,685,873,1062]
+	var labels=["VIEW","AVG FPS","95TH PERCENTILE","LONGEST","3D SCALE"]
+	for j in columns.size(): text(labels[j],columns[j],326,17,GOLD,strong)
+	for i in test.results.size():
+		var row=test.results[i]
+		var data=[row.scene,"%.1f"%row.fps,"%.1f ms"%row.p95_ms,"%.1f ms"%row.worst_ms,"%d–%d%%"%[row.min_percent,row.max_percent]]
+		for j in columns.size(): text(data[j],columns[j],379+i*50,25)
+	text("95% of frames completed within the listed time. Lower frame times are better.",222,603,21,SOFT)
+	if test.report_saved: text("Saved hospital-performance.json in the game’s local data folder.",222,639,20,SOFT)
+	text("Enter   Resume walk          B   Repeat",222,718,23,GOLD,strong)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://hospital/transport.gdshaderinc"
 // Dressed limestone for landmark buildings: photo-scanned sandstone ashlar in
 // world space, with alternating dark and light courses (ablaq) on Mamluk
 // buildings.
@@ -43,5 +44,12 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = .6 + .35 * scan.b - .12 * damp;
 	AO = .78 + .22 * smoothstep(.0, .28, lum);
+	if (use_transport) {
+		vec3 facing=mat3(INV_VIEW_MATRIX)*(dot(NORMAL,VIEW)<0. ? -NORMAL : NORMAL);
+		vec4 bounce=indirect_light(world,facing,false);
+		AO *= bounce.a;
+		AO_LIGHT_AFFECT=.12;
+		EMISSION=c*bounce.rgb;
+	}
 	NORMAL = scan_relief(NORMAL, VERTEX, uv, scan.rg, 1.7 * fade);
 }

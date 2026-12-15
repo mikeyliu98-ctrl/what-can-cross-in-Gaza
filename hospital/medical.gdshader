@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://hospital/transport.gdshaderinc"
 
 // A single batch per public room. Product surfaces share the courtyard's
 // colours, with fine-grained ceramic, beech, powdercoat and matte upholstery.
 uniform sampler2D finish_map : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D printed_matter : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D wood_map : source_color, repeat_enable, filter_linear_mipmap;
 uniform bool polished_floor=false;
 uniform sampler2D reflected_hall : source_color, filter_linear, repeat_disable;
 global uniform float dusk;
@@ -54,7 +57,7 @@ void fragment() {
 		float line=seam(tile,.005,blur*1.5);
 		float grain=texture(finish_map,plane*4.).g;
 		float sparkle=1.-smoothstep(.012,.065,blur);
-		col*=.91+.18*fleck+sparkle*(grain-.5)*.49;
+		col*=.91+.18*fleck+sparkle*(grain-.5)*.235;
 		col=mix(col,vec3(.043,.185,.153),1.-smoothstep(.073-blur,.078+blur,stripe));
 		col=mix(col,vec3(.53,.32,.12),1.-smoothstep(.009-blur,.013+blur,abs(stripe-.12)));
 		col*=1.-line*.36;
@@ -91,12 +94,39 @@ void fragment() {
 			d.x=-d.x;
 			mirror+=.17*(texture(reflected_hall,coords+d).rgb+texture(reflected_hall,coords-d).rgb);
 			float fresnel=pow(max(0.,1.-abs(dot(NORMAL,VIEW))),3.);
-			float film=(.068+.26*fresnel)*(1.-line)*(.86+.25*fleck);
+			float film=(.096+.38*fresnel)*(1.-line)*(.86+.25*fleck);
 			col*=1.-film*.71;
 			glow=glow*.52+mirror*film;
 		}
 		// Soft spill from the two glazed entrances.
 		light+=.27*(1.-smoothstep(0.,6.,length(vec2(q.x,min(q.y,24.-q.y)))));
+	} else if (material==13) {
+		// Ribbed translucent covers, two lamps behind each reflector.
+		float across=abs(mod(p.x+2.5,5.)-2.5);
+		float tube=min(min(abs(p.z+1.6),abs(p.z+6.5)),abs(p.z+13.));
+		tube=min(tube,min(abs(p.z+18.5),abs(p.z+22.6)));
+		float edge=1.-smoothstep(.65,.766,across);
+		float bulb=1.-smoothstep(.02,.138,abs(tube-.113));
+		float rib=1.-smoothstep(.013,.052,blur);
+		float louvre=1.-.25*seam(vec2(p.x*11.+.5,.5),.041,blur*11.)*rib;
+		glow=col*(.24+edge*(.62+bulb*1.12))*louvre;
+		col*=.34;
+		rough=.29;
+	} else if (material==14) {
+		// Suspended panels with a subtle reveal. Avoid aliasing the tracks.
+		float edge=seam((plane+vec2(.6,.3))/vec2(1.2,.6),.007,blur*1.4);
+		float joint=seam((plane+vec2(.6,.3))/vec2(1.2,.6),.016,blur*1.4);
+		col*=(1.-.35*edge+.055*joint)*(.85+.26*fleck);
+		rough=.91;
+	} else if (material==15) {
+		// Ribbed woven privacy screen. The far side reverses the folds.
+		float seam_y=abs(p.y-2.23);
+		float stripe=1.-smoothstep(.059,.069,seam_y);
+		stripe+=1.-smoothstep(.004,.012,abs(seam_y-.093));
+		float fold=.84+(FRONT_FACING?-3.2:3.2)*UV.y;
+		float cloth=texture(finish_map,p.zy*5.2).g;
+		col*=fold*(.91+.18*cloth)*(1.-stripe*vec3(.69,.49,.47));
+		rough=.87;
 	} else if (material==1 || material==6) {
 		vec2 q=plane*(material==1?vec2(1.46,3.17):vec2(4.,4.));
 		if (material==1) q.x+=.5*mod(floor(q.y),2.);
@@ -104,8 +134,9 @@ void fragment() {
 		col*=(.87+.28*fleck)*(1.-.25*line);
 		rough=material==1 ? .78 : .37;
 	} else if (material==2) {
-		float wood=texture(finish_map,plane*vec2(.36,5.)).r;
-		col*=.78+.38*wood+.09*fleck;
+		vec3 veneer=texture(wood_map,plane.yx*.58).rgb;
+		float grain=dot(veneer,vec3(.35,.52,.13));
+		col*=.67+grain*(OUTPUT_IS_SRGB?1.03:3.26);
 		rough=.47;
 	} else if (material==3 || material==4) {
 		rough=.24+.11*fleck;
@@ -116,6 +147,9 @@ void fragment() {
 	} else if (material==7) {
 		col*=.84+.26*fleck;
 		rough=.91;
+	} else if (UV.x<-.5) {
+		col=texture(printed_matter,vec2(-UV.x-1.,UV.y)).rgb*(.95+.09*fleck);
+		rough=.65;
 	} else if (material==11) {
 		col*=.96+.12*fleck;
 		rough=.31;
@@ -130,15 +164,20 @@ void fragment() {
 	float wash=1.-smoothstep(.1,6.,edge);
 	// The underside of the timber and stone picks up warm bounce.
 	// Keep the glow of the overhead panels separate from daylight.
-	if(material!=12 && material!=5) {
+	if(material!=12 && material!=5 && material!=13) {
 		ao*=.79+.21*smoothstep(.04,.77,4.2-p.y);
 		glow+=vec3(.024,.014,.006)*(1.-smoothstep(.15,1.26,p.y));
 	}
 	vec3 daylight=mix(vec3(1.,.86,.65),vec3(1.,.64,.34),warm);
-	glow+=col*(vec3(.075,.085,.092)+vec3(.13,.15,.15)*wash+daylight*light*.86)*(1.-night);
+	glow+=col*((vec3(.075,.085,.092)+vec3(.13,.15,.15)*wash)*(OUTPUT_IS_SRGB?1.:.54)+daylight*light*.86)*(1.-night);
+	vec3 facing=mat3(INV_VIEW_MATRIX)*(dot(NORMAL,VIEW)<0. ? -NORMAL : NORMAL);
+	vec4 bounce=indirect_light(p,facing,material==12);
+	float ambient=bounce.a;
 	ALBEDO=col*ao;
-	EMISSION=glow*ao;
+	AO=ambient;
+	AO_LIGHT_AFFECT=.2;
+	EMISSION=glow*ao*((material==5 || material==13) ? 1. : .31+.69*ambient)+col*bounce.rgb;
 	ROUGHNESS=rough;
 	METALLIC=metal;
-	NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
+	NORMAL=dot(NORMAL,VIEW)<0. ? -NORMAL : NORMAL;
 }

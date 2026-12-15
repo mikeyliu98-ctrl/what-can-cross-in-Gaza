@@ -12,11 +12,13 @@ Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **E
 
 ## Al-Ahli Arab Hospital walking demo
 
+**[Try the 1.8.0 beta](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/tag/v1.8.0-beta.1)** · This test version adds a performance walk, new lighting, refitted characters and Arabic voices. The stable release is available at the top of the page.
+
 Choose **Al-Ahli Arab Hospital** on the title screen. Walk across the market street, through two sets of automatic glass doors and out to the fountain. The examination room and pharmacy open off the main hall. The garden is also accessible along the sides of the building. This is a fictional January 2023 visit. The setting is inspired by the Old City, with an invented plan, characters and conversations. The upper floor and shops across the street are exterior scenery. This is an independent work with no hospital affiliation.
 
 ![Al-Ahli hospital in the game](docs/ahli-gate.png)
 
-**A postcard for Salma** is optional. Meet Rania at reception to the left of the front doors. In the garden, press **C** and frame the fountain, citrus trees or vine arbour. Use **Space** to take the photograph and **E** to keep it. Return to Rania to show her your picture. Each subject leads to a different memory. The five staff members have original Palestinian Arabic and English subtitles. These conversations are text only.
+**A postcard for Salma** is optional. Meet Rania at reception to the left of the front doors. In the garden, press **C** and frame the fountain, citrus trees or vine arbour. Use **Space** to take the photograph and **E** to keep it. Return to Rania to show her your picture. Each subject leads to a different memory. The five staff members have original Palestinian Arabic and English subtitles. The 22 new lines use [offline synthetic Arabic speech](data/HOSPITAL_AUDIO.md). Press **R** to replay a line or turn off **Arabic voices** in **Effects & subtitles**. A Gazan speaker has yet to review the accent.
 
 | Controls | During the visit |
 | --- | --- |
@@ -28,6 +30,7 @@ Choose **Al-Ahli Arab Hospital** on the title screen. Walk across the market str
 | P, H | Review the latest photo, show or hide the HUD |
 | L | Morning, noon or golden hour |
 | G, I | Cycle graphics, show frame rate and resolution scale |
+| Esc, then B | Run a 20-second performance walk. Esc cancels it. |
 | Esc | Back or pause. From pause use **Q** for the main menu or **M** for the city atlas |
 
 ![Fountain and courtyard in golden hour](docs/ahli-courtyard.png)
@@ -35,6 +38,16 @@ Choose **Al-Ahli Arab Hospital** on the title screen. Walk across the market str
 The visit also opens with **U** when Al-Ahli is selected on the atlas or its plaque appears while walking. It loads a separate block with no city tile streaming. Your saved city location and historical period stay intact. The optional errand and unsaved photos last for the current visit. Only **S** in the viewer writes a photo to disk.
 
 The scene uses a [Poly Haven HDR sky](textures/CREDITS.md), local reflection probes on Forward+ Balanced and Cinematic, and a mirrored camera shared by the polished floor and fountain. The Air profile skips the floor reflection. The water mirror has a smaller render target and lower update rate on Air. The character update combines [MakeHuman materials and Blender-baked facial occlusion](textures/people/CREDITS.md) with [four fabric scans](textures/fabric/CREDITS.md). The [terracotta plants](models/flora/CREDITS.md) use a simplified public model. The [wheelchair](tools/blender/wheelchair.py) and [staff scarf fitting](tools/blender/hospital_scarf.py) were made in Blender for this scene. All runtime assets are included and work offline.
+
+The [offline lighting bake](tools/lighting/README.md) traces the gates, trees, furnishings and walls. Changes in time of day select a matching sun bounce. The fountain renders a moving reflection with refracted tilework and individual splash droplets. [Orchard scans](models/orchard/CREDITS.md), [furniture, printed materials and wood](textures/hospital/CREDITS.md) and [new fitted clothing and daypacks](models/packs/CREDITS.md) have source and rebuilding notes.
+
+### Check performance on a MacBook Air
+
+Select **Air** with **G**, pause with **Esc**, then press **B**. Keep the window at a constant size. Four five-second camera moves cover the entrance, main hall, reception and garden. The first 0.8 seconds per view allow the view to settle. The remaining frames contribute to average FPS, the 95th percentile and longest frame time. The 3D scale column records how far the renderer adjusted resolution. **Enter** returns to the same spot. **B** repeats the run. The report stays local in `user://hospital-performance.json`. The app does not upload data.
+
+On a supported Metal device, Air uses MetalFX Spatial. Balanced uses MetalFX Temporal inside the device’s reported scaling range and falls back to spatial upscaling when necessary. Other renderers retain the existing fallback. The report shows the scaler selected at the end of the run. Repeat on Balanced and after ten minutes of play to compare sustained performance. The scripted camera pass does not measure launch time, input latency or the whole city.
+
+See the [hospital test report](docs/hospital-review.md) for what has and has not been verified.
 
 ## Visit the Old City
 
@@ -70,7 +83,7 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 | Balanced (default) | 82 m | 252 m | Adaptive 3D scale, ambient occlusion, glow, local reflections |
 | Cinematic | 114 m | 335 m | Four shadow splits, indirect lighting, volumetric fog, screen-space reflections and 2× MSAA |
 
-Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The Mac downloads include four prebuilt January blocks covering the Old City approaches. The other streets and the wartime layer generate on demand. The full source ZIP includes nine prebuilt blocks in each era.
+Distances refer to the nearest edge of each block. Driving and recently passed blocks have extra clearance. Air and Balanced adjust the 3D scale in response to sustained slow frames. The atlas and text stay at display resolution. The city data loads in the background when opening exploration. Travel loads nearby collisions first, then adds lower-detail surroundings. The Mac downloads include one prebuilt January block at the market. The other streets and the wartime layer generate on demand. The full source ZIP includes nine prebuilt blocks in each era.
 
 The implementation uses Godot’s [background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html), [visibility ranges](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html) and [resolution scaling](https://docs.godotengine.org/en/stable/tutorials/3d/resolution_scaling.html). The adaptive profiles use FSR 1 on Forward+. A Mac game can also use [MetalFX](https://developer.apple.com/metal/) for upscaling. This project has no custom MetalFX integration.
 
@@ -116,7 +129,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.7.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.7.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.8.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.8.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -148,7 +161,7 @@ mkdir -p ../build
 godot --headless --import
 godot --rendering-method gl_compatibility --audio-driver Dummy --script tools/bake_city.gd
 godot --headless --import
-godot --headless --export-release macOS ../build/WhatCanCross-1.7.0-macOS.zip
+godot --headless --export-release macOS ../build/WhatCanCross-1.8.0-macOS.zip
 ```
 
 The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
@@ -160,7 +173,7 @@ godot --headless --export-release "Mac downloads" ../build/WhatCanCross-download
 python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build
 ```
 
-This second preset keeps four prebuilt January blocks. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
+This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -181,6 +194,9 @@ godot --headless --fixed-fps 60 --script tests/places.gd
 godot --headless --fixed-fps 60 --script tests/visitors.gd
 godot --headless --fixed-fps 60 --script tests/old_town.gd
 godot --headless --fixed-fps 60 --script tests/hospital.gd
+godot --headless --fixed-fps 60 --script tests/hospital_walk.gd
+godot --headless --fixed-fps 60 --script tests/hospital_audio.gd
+godot --headless --fixed-fps 60 --script tests/hospital_performance.gd
 godot --headless --script tests/streaming.gd
 godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```

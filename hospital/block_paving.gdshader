@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://hospital/transport.gdshaderinc"
 uniform sampler2D road : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D road_nr : repeat_enable, filter_linear_mipmap;
 uniform sampler2D pavers : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -44,10 +45,15 @@ void fragment() {
 		float fleck=texture(sand,p*.87).b;
 		float chips=clamp(.27+fleck*.65+age*.51,.21,.76);
 		surface=mix(surface,vec3(.63,.61,.53),max(dash,crossing)*chips);
-		damp*=.08+.92*gutter;
+		// Darken the low spots around the gullies and leave patches of
+		// glossy water, broken by the measured relief of the road.
+		float by_drain=1.-smoothstep(.17,1.31,abs(mod(across-1.15,6.)-3.));
+		float run=smoothstep(.22,.91,gutter+by_drain*.46-.47*(1.-age));
+		damp=max(damp*(.08+.92*gutter),run*.91);
 		finish=.78+.18*scan.b;
 	} else {
 		scan=texture(pavers,uv).rgb;
+		strength=.72-.36*smoothstep(.011,.072,aa);
 		float pit=1.-smoothstep(.082,.22,scan.b);
 		float apron=step(p.y,16.)*(1.-smoothstep(3.26,3.29,across));
 		vec3 sandstone=mix(vec3(.34,.295,.242),vec3(.44,.411,.351),apron);
@@ -59,9 +65,21 @@ void fragment() {
 		float edge=min(abs(across-39.2),abs(p.y-15.5)+3.*apron);
 		surface*=.72+.28*smoothstep(.02,.84,edge+.28*age);
 		damp*=.21+.53*pit+.3*smoothstep(3.68,4.85,across);
+		float drainage=1.-smoothstep(.17,.61,abs(p.y-18.66));
+		float curb=smoothstep(3.,3.4,across)*drainage;
+		damp=max(damp,curb*smoothstep(.12,.58,age*.86+dust.g*.66));
+		vec3 stain=mix(vec3(.8,.71,.55),vec3(.39,.355,.235),pit);
+		surface*=mix(vec3(1.),stain,curb);
+		// The worn entrance path picks up fine grit along either edge.
+		float lane=1.-smoothstep(.01,.91,abs(across-2.85));
+		surface*=1.-lane*step(0.,p.y)*step(p.y,16.)*(.25-.12*dust.g);
 		finish=.79+.17*pit;
 	}
+	vec4 bounce=indirect_light(vec3(p.x,.012,p.y),vec3(0.,1.,0.),true);
 	ALBEDO=surface*(1.-.33*damp);
+	AO=bounce.a;
+	AO_LIGHT_AFFECT=.25;
+	EMISSION=ALBEDO*bounce.rgb;
 	ROUGHNESS=clamp(finish-.55*damp,.29,.93);
 	SPECULAR=.36+.23*damp;
 	NORMAL=scan_relief(NORMAL,VERTEX,uv,scan.rg,near*strength*(1.-.24*damp));
