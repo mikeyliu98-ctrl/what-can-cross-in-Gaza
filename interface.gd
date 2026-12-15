@@ -137,7 +137,11 @@ func opening():
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
 		["settings","Effects & subtitles",""],
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
-	if game.journal.available(): buttons_list.insert(2,["tickets","Two Bus Tickets",game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
+	if game.journal.available():
+		var chapter="One More Bowl" if game.journal.record.get("kitchen","")!="" else "Two Bus Tickets"
+		buttons_list.insert(2,["tickets",chapter,game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
+	if game.journal.record.get("appointment")!="done":
+		buttons_list.insert(2,["ticket_practice","One More Bowl","PRACTICE  /  NO SAVE"])
 	buttons_list.append(["classic_chapter","Short route","LOCAL"])
 	if game.checkpoint.saved:
 		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])

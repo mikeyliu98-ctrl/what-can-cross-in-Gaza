@@ -9,6 +9,7 @@ const START=Vector2(190.,482.)
 const PARK=Vector2(325.,614.)
 const SHOP=Vector2(329.33,610.30)
 const SAVE=["daylight","mode","mounted","heading","drive_yaw","look","pin","velocity","autosave_in","show_hud","nearest","first_person","destination"]
+var kitchen
 var cue=Nav.Directions.new()
 var target=SHOP
 var gate
@@ -129,6 +130,18 @@ func _gate(c,is_red,helped,returning):
 	door.build(c,is_red,helped,returning)
 	return door
 
+func start_kitchen(game,step):
+	if previous_gate:
+		previous_gate.queue_free()
+		previous_gate=null
+	if gate:
+		gate.queue_free()
+		gate=null
+	red=false
+	follow_up=false
+	kitchen=preload("res://kitchen_chapter.gd").new()
+	kitchen.start(game,step)
+
 func depart(c,visit:bool,helped:bool,returning:bool=false):
 	if previous_gate:
 		previous_gate.queue_free()
@@ -248,6 +261,7 @@ func _shot(c):
 
 func finish(g):
 	var c=g.city
+	if kitchen: kitchen.cleanup(c)
 	performance.finish()
 	if gate: reply.stop(gate.recipient)
 	if previous_gate: previous_gate.queue_free()
@@ -297,6 +311,7 @@ func warn(message:String):
 	alert_for=3.
 
 func can_interact(c):
+	if kitchen: return kitchen.near_door(c)
 	if c.mounted:
 		return follow_up and red and absf(c.velocity)<.45 and c.point(c.truck.position).distance_to(cue.path[-1])<6.
 	if c.point(c.player.position).distance_to(target)>=3.2: return false
@@ -481,12 +496,14 @@ func draw(ui):
 	elif close:
 		prompt=("E    Deliver the parcel" if red else "E    Check the household plates") if gate else "E    Compare the bus tickets"
 		if follow_up and not red: prompt="E    Find the second bell"
+		if kitchen: prompt="E    Step into the kitchen"
 	else:
 		prompt="WASD    Walk to the gate" if gate else "WASD    Walk to the striped awning"
+	if kitchen and not close and not driving: prompt="WASD    Walk to the kitchen"
 	var pos=Vector2(84,84)
 	var yaw=c.drive_yaw if driving and (rear or hood_view) else c.heading
 	var direction=(aim-here).rotated(yaw+(PI if rear else 0.)).normalized()
-	var name="Corner grocery"
+	var name="Kitchen" if kitchen else "Corner grocery"
 	if gate: name="01    Red gate" if red else "02    Green gate"
 	ui.rect(32,32,465,104,ui.PLATE)
 	ui.draw_circle(pos,34.,Color("a7422b") if gate and red else ui.teal,true,-1,true)
@@ -500,6 +517,7 @@ func draw(ui):
 		ui.draw_colored_polygon(PackedVector2Array([pos+direction*22,pos-direction*15+normal*14,pos-direction*7,pos-direction*15-normal*14]),ui.paper)
 	var stamp="DAY  02     /     OLD CITY"
 	if follow_up: stamp="DAY  02     /     18:00" if red else "DAY  03     /     08:00"
+	if kitchen: stamp="PRACTICE    /    NO SAVE" if ui.game.journal.practice else "DAY  03     /     ONE MORE BOWL"
 	ui.txt(stamp,139,70,19,ui.pop,ui.bold)
 	ui.txt(name+"    ·    %d m"%ceili(dist),139,111,26,ui.paper,ui.bold)
 	if driving:
@@ -507,7 +525,7 @@ func draw(ui):
 		ui.txt("%d km/h"%roundi(absf(c.velocity)*3.6),1256,77,30,ui.paper,ui.bold)
 	ui.rect(66,794,1308,66,ui.PLATE)
 	ui.txt(alert if alert_for>0. else prompt,96,836,24,ui.paper,ui.bold)
-	var shortcut="Tab   Skip drive" if gate else "Tab   Sketch"
+	var shortcut="Tab   Skip drive" if (gate or kitchen) else "Tab   Sketch"
 	var options="V   View     Q   Rear     " if driving else ""
 	var keys=options+shortcut+"    I   Stats    R   Restart    Esc   Exit"
 	ui.draw_string(ui.bold,Vector2(728,835),keys,HORIZONTAL_ALIGNMENT_RIGHT,615,18,ui.pop)

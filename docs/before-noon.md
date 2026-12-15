@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 4** · The first shift, grocery, first visit and return appointment take place on shared city streets. Chapters 3–5 and the proposed opening below are in development planning. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 5** · The first shift, grocery, gate visits and kitchen take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -81,21 +81,24 @@ The first choice changes the time and the work left for the driver. After the fi
 
 The choice and both visits save separately. A quit during a drive resumes at the start of that leg. The saved receipt can replay either drive. An older receipt opens at the outstanding appointment. The sets are shallow and the scene stays outside. The four [Arabic performances](../data/GATE_AUDIO.md) are synthetic and need local review.
 
-## Next goal · Make the kitchen decision change the street
+## Chapter 3 · One More Bowl
 
-1. **Check the new drives first.** On an M4 Air, run both orders with the same camera and settings, then repeat when warm. Press **I** during the appointment. Compare the grocery turn, worst frame, 95th percentile and minimum render scale in the local report. Record startup separately. Have a Gazan speaker review the four lines, especially the nameplates and tea invitation. Check the interaction on mute with a new player.
-2. **Build one playable kitchen.** Drive from the second gate to Sami’s working kitchen. Let the player recognise it from his stirring rhythm, step inside and match the dented lid by sight or sound. Use the existing first-day delivery count to change the stock visible on the counter. One direct choice sends the van. Keep reading optional.
-3. **Prove the consequence.** Show the pots leaving now or the cooks arriving on the next shift. Revisit the same street to see what changed. Both branches must survive a quit before dispatch and a quit after dispatch, with exactly one van trip. Keep free-roam saves separate. Watch five new players attempt the sequence without coaching. At least four should find the kitchen, send the van and explain who has to wait.
+**Playable** · The last gate determines the approach. From the west, drive 206 m past the grocer’s awning. From the east, take the right turn and cover 188 m. Step through the green shutters at the T-junction. Inside, Sami stirs by a row of numbered pots. Count the tied sacks from the first morning. Listen for a pair of metal taps, watch the lids or ask for help. Find the dent in the lid. It opens over a pot of lentil stew.
+
+**Decision** · There’s time for one van trip. Send hot food to people waiting today or collect the two cooks whose help will keep the second stove running tomorrow. One press commits the van. There is no loading chore.
+
+| Van assignment | Dispatch shot | Next morning |
+|---|---|---|
+| Hot meals | Lidded pots in a strapped rack | People return stacks of empty bowls. No extra cooks arrive. |
+| Two cooks | Two seated passengers with their bags | Both cooking stations are working. Yesterday’s pots missed their ride. |
+
+Walk through the courtyard to see the result and listen to Sami’s [recorded line](../data/KITCHEN_AUDIO.md). Reloading restores the same decision. Replaying a completed chapter preserves the first outcome. A separate practice drive from the title is available before the campaign reaches the kitchen.
+
+**Open playtest** · Watch five new players attempt the sequence without coaching. At least four should find the kitchen, send the van and explain who has to wait. Repeat on mute and check that marks and motion are enough to solve the clue. Ask a Gazan speaker to review the synthetic Arabic. On an M4 Air, compare cold and warm runs with the same graphics settings using the local frame report. Inspect thin overhead wires, Arabic signs, lid movement and fingers against the bowl.
+
+**Next design goal** · Give the van choice a consequence that changes the next drive. If the cooks arrived, start with a pot to deliver. If the bowls came back, start by collecting the missing helper. The player should recognise their earlier decision before any prompt appears. Measure both drives end to end and keep the first shift’s signed amounts intact. The family recipe, nephew, lemon and alternate host remain ideas for a later pass.
 
 ## Proposed follow-up chapters
-
-### 3 · One more bowl  /  12–15 minutes
-
-Sami’s nephew is trying to recreate a family recipe from a voice note. The word after “add the” is buried under the sound of the pot lid. Play the recording in the kitchen, hear the familiar rattle and find the right lid by its dent. Ask the boy what his uncle always forgets. He hands you a lemon.
-
-**Decision** · A working van can take one trip before its volunteer driver goes home. Send insulated pots out now, or bring two cooks and their equipment back to help with tomorrow’s batch. Let the player walk between the van and the kitchen to hear what each choice would mean. One tap commits the trip.
-
-**Consequence** · If the pump stopped before yesterday’s handoff, this is a borrowed kitchen with a different host. Sami is the visitor. The missing pot changes where you look for the clue. Tomorrow the courtyard either opens with people returning bowls or two cooks already at work. Both outcomes add a scene.
 
 ### 4 · Outside the frame  /  12 minutes
 

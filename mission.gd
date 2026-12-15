@@ -843,7 +843,8 @@ func finish():
 
 func action(key):
 	if key.begins_with("ticket"):
-		if key=="tickets" and page in ["letters","title"] and journal.available(): journal.begin(self)
+		if key=="ticket_practice": journal.sample_kitchen(self)
+		elif key=="tickets" and page in ["letters","title"] and journal.available(): journal.begin(self)
 		elif page=="tickets": journal.action(self,key)
 		ui.queue_redraw()
 		return

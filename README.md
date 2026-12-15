@@ -10,9 +10,11 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · Keep the Appointment · 1.10.0 beta 4
+## Before Noon · One More Bowl · 1.10.0 beta 5
 
-Select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
+**Try the new chapter** · Select **One More Bowl → Practice** on the title screen to drive from the red gate. Practice leaves your campaign untouched and ends when you leave the courtyard. If you already finished both gate visits, open **Two Bus Tickets** and choose **Drive to the kitchen** to continue the story. Saved kitchen runs appear under **One More Bowl**.
+
+For the full story, select **Before Noon → Load and drive**. The crew starts with eight crates ready. Press **Return** to accept the load or use the arrow keys to change it. **Space** skips the loading shot.
 
 | In the cab | Control |
 |---|---|
@@ -49,7 +51,18 @@ Use **Space** to brake, **F** to park and **E** on foot to knock. **R** restarts
 
 Both departures and visits save separately. Use **Esc** to leave and **Two Bus Tickets** on the title screen to resume the current leg. A beta 2 decision continues from the grocery. A beta 3 receipt opens with the return drive ready. Replay keeps both stamps and the original delivery count. Completing a different first morning replaces the previous campaign record.
 
-**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
+### One More Bowl · One van trip
+
+Drive to the green shutters of the Olive Kitchen from your last address. It’s 206 m from the red gate or 188 m from the green gate. The kitchen occupies a storefront on the same street map. Your first delivery to Sami changes the number of sacks on the shelf.
+
+1. Brake with **Space**, get out with **F** and approach the open door. Walk in or press **E** near the threshold. Indoors, walk with **WASD** and look with the mouse or arrows. **Tab** skips the drive or takes you to the counter.
+2. Press **E** at the pots. Listen for two taps or watch for the moving lid and curved marks. Click the pot or press **1**, **2** or **3**. **R** repeats the clue and **H** helps. Four [synthetic Arabic lines](data/KITCHEN_AUDIO.md) have Arabic and English captions.
+3. Send hot meals with **1** or collect two cooks with **2**. The choice is immediate. You can also click a card, or use the arrow keys and **Return**. Press **Return** after dispatch to see the next morning.
+4. Use **WASD** to walk around the changed courtyard. **V** restores the wide view. **Return** opens the receipt or ends practice. **Esc** exits at any time.
+
+The story saves the drive, kitchen entry, solved clue and van decision. After dispatch, reopening the story goes directly to the courtyard. A replay keeps the original van choice. Practice has no effect on story stock, signatures or discoveries.
+
+**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames, plus separate kitchen and courtyard samples. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
 
 Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
 
@@ -206,7 +219,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.4-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.4-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.5-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.5-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -251,10 +264,10 @@ To produce the smaller per-architecture ZIPs for the downloads branch, follow th
 
 ```sh
 godot --headless --export-release "Mac downloads" ../build/WhatCanCross-downloads.zip
-python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build
+python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build --local
 ```
 
-This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Each file must fit under GitHub’s 100 MiB Git limit.
+This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 5 Intel archive exceeds that limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -268,7 +281,7 @@ The steering test drives both branches under keyboard input and checks actual pa
 for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
 done
-for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits appointments ticket_replies ticket_performance campaign_navigation cedar skyline_event street_reaction distant_rumble; do
+for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits appointments ticket_replies ticket_performance kitchen_driving kitchen_access kitchen_journal campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done
 ```

@@ -7,11 +7,12 @@ var line={}
 var voice:AudioStreamPlayer
 var delay=-1.
 
-func start(game,gate,stem:String):
-	if FileAccess.file_exists(SCRIPT):
-		line=JSON.parse_string(FileAccess.get_file_as_string(SCRIPT))[stem]
+func start(game,gate,stem:String,script_path=SCRIPT,folder="gates"):
+	line={}
+	if FileAccess.file_exists(script_path):
+		line=JSON.parse_string(FileAccess.get_file_as_string(script_path))[stem]
 	if not game.options["Arabic voices"]: return
-	var path="res://voices/gates/"+stem+".ogg"
+	var path="res://voices/"+folder+"/"+stem+".ogg"
 	if not ResourceLoader.exists(path): return
 	voice=AudioStreamPlayer.new()
 	gate.add_child(voice)
@@ -20,6 +21,7 @@ func start(game,gate,stem:String):
 	delay=.52
 
 func _pose(person,amount:float):
+	if not is_instance_valid(person): return
 	person.talking=amount>0.
 	if person.face: person.face.set_shader_parameter("speech_open",amount)
 

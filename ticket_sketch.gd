@@ -138,9 +138,12 @@ static func draw(ui,journal):
 		if done:
 			ui.txt("Day 2    ·    Parcel delivered" if visit else "Day 2    ·    Homes confirmed",1016,449,21,ui.ink)
 			ui.txt("Day 3    ·    Homes confirmed" if visit else "18:00    ·    Parcel delivered",1016,481,21,ui.ink)
-			ui.btn("ticket_back","Return",998,537,345,62,true)
-			ui.btn("ticket_revisit","Replay the return drive",998,613,345,62)
-			ui.btn("ticket_drive","Replay the first drive",998,689,345,62)
+			var replay=note.get("kitchen","") in ["pots","cooks"]
+			ui.btn("ticket_kitchen","Replay One More Bowl" if replay else "Drive to the kitchen",998,525,345,54,true)
+			ui.btn("ticket_revisit","Replay the return drive",998,588,345,54)
+			ui.btn("ticket_drive","Replay the first drive",998,651,345,54)
+			ui.btn("ticket_back","Return    /    Esc",998,714,345,54)
+			if journal.hint: ui.paragraph(journal.hint,998,794,335,19,ORANGE,2)
 		else:
 			ui.txt("Find the second bell" if visit else "Deliver from the truck",1016,449,22,ui.ink,ui.bold)
 			ui.txt("Day 3   ·   08:00   ·   394 m" if visit else "Day 2   ·   18:00   ·   394 m",1016,481,20,ui.ink)

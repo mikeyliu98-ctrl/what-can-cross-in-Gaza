@@ -9,6 +9,9 @@ const Sketch=preload("res://ticket_sketch.gd")
 const VERSION=1
 var path=""
 var record={}
+# Practice uses a temporary record. Restore the exact prior journal on exit.
+var practice=false
+var prior_record={}
 var origin="title"
 var stage=""
 var trip
@@ -42,6 +45,9 @@ func _valid(value)->bool:
 	var appointment=value.get("appointment","")
 	if appointment not in ["","driving","done"]: return false
 	if appointment!="" and not value.get("visited",false): return false
+	var kitchen=value.get("kitchen","")
+	if kitchen not in ["","drive","inside","choose","pots","cooks"]: return false
+	if kitchen!="" and appointment!="done": return false
 	if value.get("north","Pending") not in ["Pending","Open","Closed"]: return false
 	if not value.get("verified",false) is bool: return false
 	if not value.get("meals",false) is bool: return false
@@ -106,9 +112,16 @@ func persist(game)->bool:
 		"recent":history,"choice":"","visited":false,"appointment":""})
 
 func day_label()->String:
+	if record.get("kitchen","") in ["pots","cooks"]: return "Day 4"
+	if record.get("kitchen","")!="": return "Day 3"
 	return "Day 3" if record.get("visited",false) and record.choice=="visit" else "Day 2"
 
 func next_stop()->String:
+	match record.get("kitchen",""):
+		"drive": return "Kitchen drive"
+		"inside": return "Find the lid"
+		"choose": return "One van"
+		"pots","cooks": return "Courtyard"
 	if record.get("appointment")=="done": return "Both visits"
 	if record.get("visited",false):
 		return "Morning check" if record.choice=="visit" else "18:00 delivery"
@@ -116,6 +129,16 @@ func next_stop()->String:
 		"visit": return "Red gate"
 		"verify": return "Green gate"
 	return "Drive to the market"
+
+func sample_kitchen(game):
+	if game.page!="title" or practice: return
+	practice=true
+	prior_record=record
+	record={"format":VERSION,"run":"sample","signed":[2,3,0],"promised":[2,3,3],
+		"held":{"R":0,"D":0},"north":"Closed","verified":true,"meals":true,
+		"outcome":"","callback":"","recent":[],"choice":"verify","visited":true,
+		"appointment":"done","kitchen":"drive"}
+	begin(game)
 
 func begin(game):
 	if not available() or game.page not in ["title","letters","debrief"]: return
@@ -125,12 +148,21 @@ func begin(game):
 	offset=1 if record.outcome in ["checked","runner","copy"] else 2
 	game.ui.focus=0
 	if record.get("verified",false): offset=0
-	if record.get("appointment")=="driving":
+	if record.get("kitchen","")!="":
+		_kitchen(game,record.kitchen)
+	elif record.get("appointment")=="driving":
 		_start_trip(game,true)
 	elif record.get("visited",false):
 		stage="receipt"
 	else:
 		_start_trip(game)
+
+func _kitchen(game,step):
+	if not trip:
+		trip=Trip.new()
+		trip.start(game)
+	hint=""
+	trip.start_kitchen(game,step)
 
 func _start_trip(game,follow_up=false):
 	if not trip:
@@ -178,6 +210,20 @@ func action(game,key:String):
 			_stop_trip(game)
 			game.page=origin
 			stage=""
+			if practice:
+				practice=false
+				record=prior_record
+				prior_record={}
+		"ticket_kitchen":
+			if stage!="receipt" or record.get("appointment")!="done": return
+			var state=record.get("kitchen","")
+			if state=="":
+				var next=record.duplicate(true)
+				next.kitchen="drive"
+				if not _write(next):
+					hint="Couldn’t save. Check disk space and try again."
+					return
+			_kitchen(game,"drive" if state in ["","pots","cooks"] else state)
 		"ticket_drive":
 			if stage=="receipt": _start_trip(game)
 		"ticket_continue":
@@ -225,6 +271,7 @@ func action(game,key:String):
 
 func input(game,e)->bool:
 	if game.page!="tickets": return false
+	if trip and trip.kitchen: return trip.kitchen.input(game,e)
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k=e.physical_keycode
 		if k==KEY_ESCAPE:
@@ -278,12 +325,16 @@ func input(game,e)->bool:
 
 func tick(game,dt)->bool:
 	if not trip: return false
-	if stage in ["drive","gate","arrival","bells"]: trip.tick(game,dt)
+	if trip.kitchen: trip.kitchen.tick(game,dt)
+	elif stage in ["drive","gate","arrival","bells"]: trip.tick(game,dt)
 	game.ui.queue_redraw()
 	return true
 
 func draw(ui):
-	if stage in ["drive","gate","arrival","bells"]:
+	if trip and trip.kitchen:
+		trip.kitchen.draw(ui)
+		trip.performance.draw(ui)
+	elif stage in ["drive","gate","arrival","bells"]:
 		trip.draw(ui)
 		trip.performance.draw(ui)
 	else: Sketch.draw(ui,self)

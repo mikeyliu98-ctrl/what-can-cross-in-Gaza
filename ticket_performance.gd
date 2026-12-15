@@ -10,7 +10,11 @@ const RED="Red gate"
 const GREEN="Green gate"
 const RED_FOLLOW="Red follow-up"
 const GREEN_FOLLOW="Green follow-up"
-const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW]
+const KITCHEN_RED="From red gate"
+const KITCHEN_GREEN="From green gate"
+const COOKING="Kitchen"
+const YARD="Courtyard"
+const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW,KITCHEN_RED,KITCHEN_GREEN,COOKING,YARD]
 
 var visible=false
 var active=false

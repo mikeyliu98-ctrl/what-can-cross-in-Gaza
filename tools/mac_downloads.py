@@ -1,6 +1,6 @@
 """Split Godot's ad hoc signed universal ZIP for the downloads branch.
 
-Usage: python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build
+Usage: python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build [--local]
 Each executable slice already has its own signature. Keep the executable
 mode, bundle metadata and signed resources exactly as Godot exported them.
 """
@@ -8,11 +8,11 @@ from pathlib import Path
 import copy
 import plistlib
 import struct
-import sys
+import argparse
 import zipfile
 
 
-def split(archive, out):
+def split(archive, out, *, local=False):
     out.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive) as source:
         plist = next(p for p in source.namelist() if p.endswith(".app/Contents/Info.plist"))
@@ -36,9 +36,15 @@ def split(archive, out):
                     dest.writestr(copy.copy(entry), payload, compress_type=zipfile.ZIP_DEFLATED,
                                   compresslevel=9)
             print(target, target.stat().st_size)
-            if target.stat().st_size >= 100 * 1024**2:
+            if not local and target.stat().st_size >= 100 * 1024**2:
                 raise ValueError("Build exceeds the GitHub file limit")
 
 
 if __name__ == "__main__":
-    split(Path(sys.argv[1]), Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--local", action="store_true",
+                        help="Package local downloads without the GitHub branch file size limit")
+    args = parser.parse_args()
+    split(args.archive, args.out, local=args.local)
