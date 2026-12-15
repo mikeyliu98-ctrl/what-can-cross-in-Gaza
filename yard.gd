@@ -381,6 +381,19 @@ func lighting(coastal=false):
 	screen.material.shader=preload("res://weather.gdshader")
 	layer.add_child(screen)
 
+func city_terrain(obj,texture,tiling):
+	# A single world-space shader for bare lots and gaps between the
+	# generated blocks. Keep the title diorama's triplanar walls separate.
+	obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://soil.gdshader")
+	mat.set_shader_parameter("gravel",texture)
+	mat.set_shader_parameter("fines",preload("res://textures/worn_mossy_plasterwall.jpg"))
+	mat.set_shader_parameter("aggregate",preload("res://textures/rubble.jpg"))
+	mat.set_shader_parameter("aggregate_nr",preload("res://textures/rubble_nr.jpg"))
+	mat.set_shader_parameter("span",float(tiling))
+	obj.material_override=mat
+
 func terrain(obj,texture,tiling):
 	# The ground never needs to cast a shadow, and a huge caster spoils the
 	# shadow cascades fitting in the Forward+ renderer.

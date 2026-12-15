@@ -114,15 +114,18 @@ func opening():
 		["profile","Choose character",game.player.identity.first_name().to_upper()],
 		["settings","Effects & subtitles",""],
 		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
+	if game.checkpoint.saved:
+		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])
+	var height=40 if game.checkpoint.saved else 46
 	for i in buttons_list.size():
-		var y=478+i*46
-		var r=Rect2(84,y,503,45)
+		var y=478+i*height
+		var r=Rect2(84,y,503,height-1)
 		var sel=focus==i or r.has_point(mouse)
 		if sel:
 			rect(84,y,503,45,Color(.89,.84,.69,.1))
-			rect(84,y+6,3,36,amber)
-		txt(buttons_list[i][1],105,y+32,26,pale if sel else light,bold)
-		draw_string(bold,Vector2(406,y+30),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
+			rect(84,y+5,3,height-10,amber)
+		txt(buttons_list[i][1],105,y+height/2+9,26,pale if sel else light,bold)
+		draw_string(bold,Vector2(406,y+height/2+7),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,161,17,amber)
 		actions.append([buttons_list[i][0],r])
 	paragraph("Story includes displacement, sudden strikes and non-graphic death. Adjust effects before playing.",86,776,517,19,pale)
 	paragraph(LIGHT,86,855,990,17,light)
@@ -329,6 +332,7 @@ func board():
 	paragraph("WASD   Move or steer     E   Lift or place     Q   Drop     R   Rotate     G   Dolly\nB   Second crate     Z   Recover     T   Straps     F   Drive or park     H   Receipt",650,720,702,19,grey,2)
 	btn("settings","Effects & subtitles",426,776,253,61)
 	if b.entry=="Pending": btn("plan","Plan load",699,776,195,61)
+	btn("save_shift","Save shift   /   S",914,776,212,61)
 	btn("finish","End shift",1146,776,206,61)
 
 func key_marker(at,key):
@@ -416,7 +420,8 @@ func hud():
 		if game.options["Sound captions"]: txt("["+game.subtitle+"]",210,783,18,grey)
 	if game.city.graphics.stats:
 		var gfx=game.city.graphics
-		rect(518,30,513,50,PLATE)
+		rect(518,30,513,90,PLATE)
+		txt(gfx.timing_line,538,99,18,paper)
 		txt("%d FPS   %.1f ms    /    %s   ·   %s   %d%%"%[Engine.get_frames_per_second(),gfx.frame_ms,gfx.NAMES[gfx.tier],gfx.scaler,roundi(gfx.scale_3d*100.)],538,62,19,MINT,bold)
 
 func card(heading,body,buttons,tag="DIMA     /     DISPATCH"):
@@ -447,8 +452,21 @@ func card(heading,body,buttons,tag="DIMA     /     DISPATCH"):
 
 func dialog():
 	match last:
+		"saved_shift":
+			card("SHIFT SAVED","Resume from the main menu or the city briefing. The truck will be stopped. Your city journal is saved separately.",[["play","Resume shift"],["board","Return to dispatch"],["restart","Main menu"]],game.checkpoint.describe())
+		"save_error":
+			card("COULD NOT SAVE","Check that there is free space on this device. You can continue playing and try again from dispatch.",[["board","Return to dispatch"]])
+		"missing_shift":
+			card("SAVE UNAVAILABLE","The saved shift could not be opened on this device. Your city journal is separate.",[["return_to_start","Go back"]])
+		"replace_shift":
+			var previous=game.checkpoint.describe() if game.checkpoint.saved else "UNREADABLE SAVE"
+			card("REPLACE SAVED SHIFT?","This device keeps one shift at a time. Replacing it removes the earlier checkpoint. The city journal stays intact.",[["board","Keep previous save"],["replace_shift","Replace with current shift"]],previous)
 		"brief":
-			card("ONE TRUCK, THREE REQUESTS","Take a fictional aid shift on the city streets. This story includes displacement, sudden strikes and non-graphic deaths. Adjust effects before starting.",[["start","Open dispatch board"],["shift","Change shift     /     %02d of %02d"%[game.shift+1,b.data.variants.size()]],["settings","Effects & subtitles"],["cancel_shift","Return to the street" if game.city.brief_from_street else "Return to the city map"]],"GAZA CITY    /    STORY")
+			var options=[["start","Open dispatch board"],["shift","Change shift     /     %02d of %02d"%[game.shift+1,b.data.variants.size()]],["settings","Effects & subtitles"],["cancel_shift","Return to the street" if game.city.brief_from_street else "Return to the city map"]]
+			if game.checkpoint.saved:
+				options[0][1]="Start new shift"
+				options.push_front(["continue_shift","Continue    /    "+game.checkpoint.describe()])
+			card("ONE TRUCK, THREE REQUESTS","Take a fictional aid shift on the city streets. This story includes displacement, sudden strikes and non-graphic deaths. Adjust effects before starting.",options,"GAZA CITY    /    STORY")
 		"note":
 			var site=b.sites[game.note_site]
 			card(site.name.to_upper(),site.line,[["next_note","Next message    /    "+b.sites[(game.note_site+1)%3].lead],["board","Return to dispatch    /    Esc"]],"VOICE NOTE   %d OF 3    /    %s    /    %s"%[game.note_site+1,site.time,site.access.to_upper()])

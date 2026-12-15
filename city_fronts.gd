@@ -172,6 +172,35 @@ static func pennant(block,base,d,n,accent):
 		c+=d*.008*s
 		block.quad(block.props,c-n*.177,c+UP*.306,c+n*.177,c-UP*.306,accent,1,1,d*s)
 
+# Narrow grass blades taper to one point. Group them in the opaque
+# street mesh and halve the triangle count of each existing tuft.
+static func blade(mesh,root,width,tip,tint):
+	mesh.set_normal(UP)
+	mesh.set_color(tint)
+	mesh.add_vertex(root-width)
+	mesh.add_vertex(root+width)
+	mesh.add_vertex(tip)
+
+static func verge(block,start,end,d,n,span,war):
+	# A few clumps at the back edge of the pavement catch low sunlight
+	# without a transparent card or an extra draw. Keep the kerb clear.
+	var roll=RandomNumberGenerator.new()
+	roll.seed=hash(start)+181
+	var base=(start+n+UP*.005)
+	var last=(end+n+UP*.005)
+	block.quad(block.contact,base,last,last+n*.42,base+n*.42,Color.WHITE)
+	for i in mini(3,1+int(span/13.)):
+		var p=start+d*roll.randf_range(1.3,span-1.3)+n*1.19
+		var clump=roll.randf_range(.12,.28)
+		var green=Color("908257") if war else Color("626834")
+		for j in 6:
+			var drift=roll.randf_range(-.74,.74)
+			var root=p+d*drift+n*roll.randf_range(-.17,.19)-UP*.046
+			var leaf=UP*clump*(1.22-absf(drift))+d*roll.randf_range(-.13,.14)+n*roll.randf_range(-.12,.12)
+			var tint=green.lerp(Color("b7a45e"),roll.randf_range(.0,.85))
+			blade(block.props,root,d*.052,root+leaf,tint)
+			blade(block.props,root,n*.048,root+leaf*.81+n*.11,tint*.83)
+
 static func tree_bed(block,p,d,n,war):
 	# A shallow cut in the paving and grasses sheltering at the trunk. Keep
 	# the entire bed within the existing path and leave the collider alone.

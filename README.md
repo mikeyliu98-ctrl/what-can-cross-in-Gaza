@@ -10,15 +10,15 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Walk the city in 1.9.0 beta 2
+## Walk the city in 1.9.0 beta 3
 
 Choose **Explore Gaza City**. In the field journal, select a district and press **R** to start a short walk. Follow the blue line on the minimap or the compass at the top of the screen. Get out of the truck and press **E** at each stop to read a memory. The third page adds an illustrated keepsake to the journal. **R** pauses a walk. To continue, open the atlas with **M**, select the district and press **R** again. Completed walks can be replayed. Each story is original fiction.
 
 Press **P** on the atlas to browse 25 places. Click the search box or press **/** to filter by English or Arabic name, or by type such as `stadium`. Press **Enter** to select the first result and **Enter** again to travel. Alternatively, press **M** after selecting a place and approach it yourself. In January 2023, try the Port of Gaza, a university hall and a shop in Rimal. If the wartime layer closes a building, the directory marks it **Exterior only**.
 
-Press **B** at a shop door. Bakeries, bookshops, greengrocers, sweet shops, tailors and corner groceries have different counters and goods. In the January setting, talk to Rawan, ask the keeper about her order, then tell her when it is ready. Taking a wrong guess leaves the order open. A return visit to the same shop restores progress. New conversations have English and Arabic subtitles. The new journal pages are English text. Existing recorded lines retain their voices.
+Press **S** on the free-roam atlas to find a shop. Select a trade with **1–6** or the arrow keys. Press **M** to walk the route or **Enter** to travel to the entrance. Press **B** at the door. Bakeries, bookshops, greengrocers, sweet shops, tailors and corner groceries have different counters and goods. In the January setting, talk to Rawan, ask the keeper about her order, then tell her when it is ready. Taking a wrong guess leaves the order open. The finder gives priority to unfinished orders. New orders remember the exact shop. With older journals, you may need to approach the same block again. New conversations have English and Arabic subtitles. The new journal pages are English text. Existing recorded lines retain their voices.
 
-All ten districts use the same streaming system. The city adds more distinct street fronts, open grounds, farming areas and parks. The 25 named places and six Old City sites are interpretations of historical locations. Floor plans, shops, plantings, residents and the details of individual streets are invented. The [city review](docs/city-review.md) records the play checks and rendering tradeoffs.
+Listen for surf near the coast and for the change in footfalls between asphalt, grit and stone. Indoors, street noise fades under the room sounds. All ten districts use the same streaming system. It keeps a few recently visited streets ready for the trip back. The city adds more distinct street fronts, open grounds, farming areas and parks. The 25 named places and six Old City sites are interpretations of historical locations. Floor plans, shops, plantings, residents and the details of individual streets are invented. The [city review](docs/city-review.md) records the play checks and rendering tradeoffs.
 
 ## Play a story shift in Gaza City
 
@@ -26,7 +26,8 @@ Choose **One truck, three requests** to start at the staging yard, or press **D*
 
 The player, truck, camera, street geometry and people live in the same city throughout the shift. Follow the short marked route or take side streets. The city still streams as you go. The clock and fuel budget apply to detours. On foot with empty hands and the dolly put away, press **Enter** near a resident or door. Leave the conversation or interior with **Esc**.
 
-- **M** opens dispatch. Select a request to track it. The next required access decision takes priority.
+- **M** opens dispatch. The board and map pause loose cargo. Select a request to track it. The next required access decision takes priority.
+- **M → S** saves the current shift manually. Choose **Continue shift** on the title screen or **Continue** in the city briefing. The truck resumes stopped, with dispatch open. This device keeps one shift slot separate from the exploration journal. Saving a different shift asks for confirmation. Finishing the saved shift clears its slot. Progress since the last manual save is lost if you quit.
 - **Tab** brings up the city atlas. Click a numbered stop or press **1–6**. Press **0** to fit the route and **Enter** to resume where you stopped. Fast travel and changes of historical period are unavailable while on duty.
 - **M → End shift → Explore the city** clears the temporary delivery sites and lets you keep walking from your finishing position. The shift uses the wartime city in morning light. Exploring again restores the previous period and lighting.
 
@@ -101,7 +102,7 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 
 ## Performance on Mac
 
-**G** on the atlas or outdoors in free roam cycles three profiles. Use **F3** during a shift. Your choice is saved locally. Press **I** while walking to see frames per second, frame time, upscaler, 3D resolution scale and the number of near, distant and queued blocks. For an M4 MacBook Air, try **Balanced** first and switch to **Air** if frame times are uneven. Cinematic has the highest GPU cost. These recommendations still need timing on a physical Mac.
+**G** on the atlas or outdoors in free roam cycles three profiles. Use **F3** during a shift. Your choice is saved locally. Press **I** in free roam or during deliveries for frame timing, the upscaler, 3D resolution scale and block counts. A second line shows the latest ten seconds of average FPS, 95th-percentile frame time and worst frame. Opening the map or switching profiles clears the sample. For an M4 MacBook Air, try **Balanced** first and switch to **Air** if frame times are uneven. Cinematic has the highest GPU cost. These recommendations still need timing on a physical Mac.
 
 | Profile | Full detail within | Far plane | Rendering |
 | --- | ---: | ---: | --- |
@@ -126,6 +127,7 @@ Select **Choose character** to cycle between Mariam (woman), Yousef (man) and No
 | D on the atlas, Enter at the yard | Open the story briefing |
 | Tab on the atlas | Switch between the journal and the six landmarks |
 | R in the journal or at a district stop | Start, pause, continue or replay a three-stop walk |
+| S on the atlas | Find shops. Pick a trade with 1–6, press Enter to travel or M to walk |
 | P on the atlas | Browse places. Up and down select, left and right turn pages |
 | / while browsing places | Search. Press Esc to clear or Enter to select a result |
 | K on the atlas | Cycle through 25 more real places across the city, or click a gold marker |
@@ -159,7 +161,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.9.0-beta.2-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.2-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.9.0-beta.3-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.3-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -221,6 +223,11 @@ godot --headless --script tests/branches.gd
 godot --headless --fixed-fps 60 --script tests/cargo.gd
 godot --headless --fixed-fps 10 --script tests/route.gd
 godot --headless --fixed-fps 60 --script tests/dispatch.gd
+godot --headless --fixed-fps 60 --script tests/checkpoints.gd
+godot --headless --fixed-fps 60 --script tests/save_integrity.gd
+godot --headless --fixed-fps 60 --script tests/shop_finder.gd
+godot --headless --fixed-fps 60 --script tests/city_audio.gd
+godot --headless --fixed-fps 60 --script tests/stream_returns.gd
 godot --headless --fixed-fps 60 --script tests/dispatch_atlas.gd
 godot --headless --fixed-fps 60 --script tests/city_graphics.gd
 godot --headless --fixed-fps 60 --script tests/explore.gd
@@ -273,5 +280,5 @@ Select the shift number on the opening screen to cycle through variants. Future 
 
 - `data/shift.json` holds cargo, reports and events. `data/sources.json` contains dated WFP and OCHA cards and links. Keep the two cargo keys, three site order and eight truck slots when editing this mission. The atlas, minimap, parking checks and temporary street fixtures share the stops and road geometry in `dispatch_route.gd`.
 - `ledger.gd` owns the crate history and access decisions. `mission.gd` coordinates interactions, timing, audio and cameras. `city.gd` owns the shared world. `yard.gd` provides common geometry and a title backdrop. `dispatch_sites.gd` builds the street fixtures. `interface.gd` draws menus, HUD and credits. Barlow fonts are bundled under the licenses in `fonts/`.
-- The truck steers freely with collision checks. There is braking assistance in the painted entry and inland bays. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. There is no mid-shift save.
+- The truck steers freely with collision checks. There is braking assistance in the painted entry and inland bays. Crates use Jolt rigid bodies and snap into place for carrying, securing and signing. The crossing is a simplified transfer. Save from the dispatch board before quitting a shift.
 - The 15–20 minute target has not been timed with human players. Early closure, short routes and scripted losses can end much sooner. Linux graphical checks use software rendering and dummy audio. City beta Mac performance, live browser launch and audible playback remain unverified.

@@ -4,6 +4,7 @@ const Landmark=preload("res://landmark.gd")
 const CELL=160
 var sites=Landmark.sites
 var site_index=-1
+var shops=preload("res://shop_finder.gd").new()
 var doorway=[]
 var room
 const Threshold=preload("res://threshold.gd")
@@ -93,7 +94,7 @@ var show_hud=true
 var nearby_roads={}
 var engine=AudioStreamPlayer.new()
 var time=0.0
-var last_step=0.0
+var soundscape=preload("res://city_audio.gd").new()
 var foot=AudioStreamPlayer.new()
 var wind=AudioStreamPlayer.new()
 var shake=false
@@ -160,7 +161,7 @@ func _ready():
 		trees.append(preload("res://grove.gd").new().build(variant[0],variant[1]))
 	var floor_body=StaticBody3D.new()
 	world.add_child(floor_body)
-	world.terrain(world.box(floor_body,0,-.52,0,18000,1,16000,"988b73",true),preload("res://textures/sandy_gravel.jpg"),5)
+	world.city_terrain(world.box(floor_body,0,-.52,0,18000,1,16000,"988b73",true),preload("res://textures/sandy_gravel.jpg"),5)
 	ocean()
 	var walls=ShaderMaterial.new()
 	walls.shader=preload("res://facade.gdshader")
@@ -207,18 +208,14 @@ func _ready():
 	add_child(engine)
 	engine.stream=motor_loop()
 	engine.volume_db=-28
-	foot.stream=noise(.18,false)
-	foot.volume_db=-20
-	wind.stream=noise(5,true)
-	wind.volume_db=-21
-	wind.play()
+	soundscape.setup(self)
 	ui.city=self
 	add_child(ui)
 	ui.add_child(places)
 	select(0)
 	if shift_game:
-		# A shift starts at its yard. Never load the journal's distant
-		# neighbourhood just to discard it on the next frame.
+		# Keep the free-roam destination without loading its neighbourhood.
+		restore_target()
 		return
 	var saved_place=progress.get_value("exploration","position",Vector2.INF)
 	var saved_heading=progress.get_value("exploration","heading",0.0)
@@ -231,24 +228,27 @@ func _ready():
 		if saved_heading is float and is_finite(saved_heading):
 			heading=saved_heading
 			player.rotation.y=heading
-		var goal=progress.get_value("exploration","destination",nearest)
-		var custom=progress.get_value("exploration","pin",Vector2.INF)
-		if goal is int and goal>=0 and goal<pins.size():
-			select(goal)
-		elif custom is Vector2 and custom.is_finite() and allowed(custom):
-			destination=-1
-			pin=custom
-			marker.position=pos(pin)
-			for i in sites.size():
-				if pin.is_equal_approx(Landmark.approach(sites[i],sites[i].approach)):
-					select_site(i)
-					break
-			if site_index<0 and places.selected<0: set_pin(custom)
-		else:
-			select(nearest)
-		guide.restore(progress,destination)
+		restore_target()
 	mode="map"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func restore_target():
+	var goal=progress.get_value("exploration","destination",nearest)
+	var custom=progress.get_value("exploration","pin",Vector2.INF)
+	if goal is int and goal>=0 and goal<pins.size():
+		select(goal)
+	elif custom is Vector2 and custom.is_finite() and allowed(custom):
+		destination=-1
+		pin=custom
+		marker.position=pos(pin)
+		for i in sites.size():
+			if pin.is_equal_approx(Landmark.approach(sites[i],sites[i].approach)):
+				select_site(i)
+				break
+		if site_index<0 and places.selected<0 and not shops.restore(self,custom): set_pin(custom)
+	else:
+		select(nearest)
+	guide.restore(progress,destination)
 
 func dispatch_yard():
 	return preload("res://dispatch_route.gd").START
@@ -262,6 +262,7 @@ func start_shift():
 	save_place()
 	var game=load("res://mission.tscn").instantiate()
 	game.city=self
+	game.journal_path=journal_path
 	game.page="brief"
 	shift_game=game
 	mode="brief"
@@ -368,6 +369,7 @@ func save_place():
 	progress.set_value("exploration","heading",heading)
 	progress.set_value("exploration","destination",destination)
 	progress.set_value("exploration","pin",pin)
+	progress.set_value("exploration","shop",shops.selected)
 	progress.set_value("exploration","lighting",daylight)
 	progress.set_value("exploration","conversations",memories)
 	progress.set_value("exploration","auto_reply",auto_reply)
@@ -396,26 +398,6 @@ func motor_loop():
 	wave.data=pcm
 	wave.loop_end=22050
 	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	return wave
-
-func noise(duration,looping):
-	var pcm=PackedByteArray()
-	var n=int(22050*duration)
-	pcm.resize(2*n)
-	var rng=RandomNumberGenerator.new()
-	var a=0.0
-	for i in n:
-		var u=float(i)/n
-		a=lerpf(a,rng.randf_range(-1,1),.065 if looping else .36)
-		var gain=(.48+.38*sin(u*TAU)) if looping else exp(-u*6)
-		pcm.encode_s16(i*2,int(a*gain*32000))
-	var wave=AudioStreamWAV.new()
-	wave.format=AudioStreamWAV.FORMAT_16_BITS
-	wave.mix_rate=22050
-	wave.data=pcm
-	if looping:
-		wave.loop_end=n
-		wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
 	return wave
 
 func ocean():
@@ -452,9 +434,23 @@ func ocean():
 	foam.material_override.set_shader_parameter("sand",preload("res://textures/sandy_gravel.jpg"))
 	world.add_child(foam)
 
+# Geometry, the atlas and travel all read the same immutable outlines.
+# Keep a neighbourhood of decoded rows, never the large city-wide index.
+const ROW_LIMIT=32
+var tile_rows={}
+
 func read_tile(key):
+	if tile_rows.has(key):
+		var rows=tile_rows[key]
+		tile_rows.erase(key)
+		tile_rows[key]=rows
+		return rows
 	if not db.file_exists(key): return [[],[]]
-	return JSON.parse_string(db.read_file(key).get_string_from_utf8())
+	var data=JSON.parse_string(db.read_file(key).get_string_from_utf8())
+	if key!="index":
+		if tile_rows.size()>=ROW_LIMIT: tile_rows.erase(tile_rows.keys()[0])
+		tile_rows[key]=data
+	return data
 
 func discard_pending():
 	if pending:
@@ -469,6 +465,43 @@ var desired={}
 var bake_hits=0
 var loading_block=""
 var streamed_bakes=0
+
+# Keep the last few detailed blocks when their distant versions take over.
+# Removing them from the tree stops rendering, processing and collisions.
+# Limit both the number of blocks and generated vertices, since a single
+# dense block can cost much more than several quiet streets.
+const RETURN_LIMIT=[1,2,3]
+const RETURN_VERTICES=[180000,400000,550000]
+var return_blocks={}
+var return_vertices=0
+var return_hits=0
+
+func release_block(k):
+	var entry=return_blocks[k]
+	return_blocks.erase(k)
+	return_vertices-=entry[1]
+	return entry[0]
+
+func trim_blocks(extra=0):
+	var tier=graphics.tier
+	var slots=RETURN_LIMIT[tier]-int(extra>0)
+	while return_blocks.size()>slots or return_vertices+extra>RETURN_VERTICES[tier]:
+		release_block(return_blocks.keys()[0]).free()
+
+func keep_block(k):
+	var tile=live[k]
+	var count=0
+	for child in tile.find_children("*","MeshInstance3D",true,false):
+		if child.mesh is ArrayMesh:
+			for surface in child.mesh.get_surface_count():
+				count+=child.mesh.surface_get_array_len(surface)
+	if count==0 or count>RETURN_VERTICES[graphics.tier]:
+		tile.queue_free()
+		return
+	trim_blocks(count)
+	world.remove_child(tile)
+	return_blocks[k]=[tile,count]
+	return_vertices+=count
 
 # Only one compressed block can be in flight. A teleport or a layer swap
 # retires the request without ever attaching its geometry to the new world.
@@ -510,6 +543,11 @@ func stream(p,immediate=false,background=false):
 			live[k].queue_free()
 			nearby_roads.erase(k)
 			live.erase(k)
+		# A layer change clears live. A tile that left the streaming
+		# radius also loses its detached copy, even on a long teleport.
+		for k in return_blocks.keys():
+			if not live.has(k): release_block(k).free()
+		trim_blocks()
 		desired=next
 		queue.clear()
 		for k in desired:
@@ -522,8 +560,9 @@ func stream(p,immediate=false,background=false):
 			else:
 				queue.erase(old)
 				queue.append(old)
-	if not loading_block.is_empty() and (queue.is_empty() or immediate):
-		take_loaded_block()
+	if not loading_block.is_empty() and queue.is_empty():
+		if ResourceLoader.load_threaded_get_status(loading_block)!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			take_loaded_block()
 	# Load the collision envelope on travel. Other blocks are constructed
 	# incrementally, or restored from their compressed scene in the Mac build.
 	var deadline=0 if immediate else Time.get_ticks_usec()+1900
@@ -534,20 +573,28 @@ func stream(p,immediate=false,background=false):
 		if immediate and distance>36.: return
 		var key="%d_%d"%[k.x,k.y]
 		var cached=false
-		if not pending:
+		if not pending and not distant and return_blocks.has(k):
+			pending=release_block(k)
+			pending_data=read_tile(key)
+			return_hits+=1
+			cached=true
+		elif not pending:
 			var path=StreetCache.path(key,world.wartime)
 			var baked=use_bakes and not distant and key in StreetCache.KEYS and Block.Kit.enabled and ResourceLoader.exists(path)
 			var resource=null
 			var state_ok=true
 			if not loading_block.is_empty():
 				var state=ResourceLoader.load_threaded_get_status(loading_block)
-				if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS and background and distance>24.: return
-				var match_key=loading_block==path
-				state_ok=not match_key or state==ResourceLoader.THREAD_LOAD_LOADED
-				var ready=take_loaded_block()
-				if match_key and baked and ready!=null:
-					resource=ready
-					streamed_bakes+=1
+				var needed=baked and loading_block==path
+				# A teleport can strand a worker on another neighbourhood.
+				# Wait only for this exact scene inside the collision envelope.
+				if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS and baked and background and distance>24.: return
+				if needed or state!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					state_ok=not needed or state==ResourceLoader.THREAD_LOAD_LOADED
+					var ready=take_loaded_block()
+					if needed and ready!=null:
+						resource=ready
+						streamed_bakes+=1
 			if baked and resource==null and background and state_ok and distance>24.:
 				if ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
 					loading_block=path
@@ -564,7 +611,9 @@ func stream(p,immediate=false,background=false):
 		# A fast truck must never outrun the collision loader.
 		if not cached and not pending.build_slice(pending_data,materials,scenery.get(key,EMPTY_SCENERY),0 if distance<18. else deadline):
 			return
-		if k in live: live[k].queue_free()
+		if k in live:
+			if distant: keep_block(k)
+			else: live[k].queue_free()
 		nearby_roads[k]=pending_data[0]
 		live[k]=pending
 		world.add_child(pending)
@@ -574,6 +623,7 @@ func stream(p,immediate=false,background=false):
 		if not immediate: return
 
 func select_site(index):
+	shops.clear()
 	guide.pause()
 	site_index=index
 	destination=-1
@@ -581,6 +631,7 @@ func select_site(index):
 	marker.position=pos(pin)
 
 func select(index):
+	shops.clear()
 	if guide.active!=index: guide.pause()
 	site_index=-1
 	destination=index
@@ -598,6 +649,7 @@ func set_pin(at):
 	var snapped=guide.street_point(at)
 	if not snapped.is_finite() or not allowed(snapped): return
 	guide.pause()
+	shops.clear()
 	site_index=-1
 	pin=snapped
 	destination=-1
@@ -665,10 +717,21 @@ func travel():
 		heading=deg_to_rad(sites[site_index].yaw)
 		look=.29 if sites[site_index].id in ["omari","church","hashim"] else .16
 		camera_distance=4.2
+	elif shops.selected:
+		heading=shops.selected[3]
+		look=-.06
 	elif places.selected>=0:
 		heading=places.arrival_heading()
 	player.rotation.y=heading
 	clear_landmark_spawn()
+	if shops.selected:
+		nearby_door()
+		if not doorway or doorway[3]!=int(shops.selected[0]) or not clear_at(player.position,.32,.32,0):
+			# A modified map or a legacy order can reference a stale entrance.
+			set_pin(pin)
+			stand_outside(pin)
+			stream(pin,true)
+			caution("Shop entrance unavailable    /    Arrived on the street")
 	if destination<0 and site_index<0 and places.selected<0 and not clear_at(player.position,.32,.32,0):
 		# A parked vehicle or a pile of rubble can occupy a historical road.
 		# Keep the pin and arrive alongside it on the closest clear stretch.
@@ -697,6 +760,7 @@ func stand_outside(at):
 		velocity=0.
 
 func clear_landmark_spawn():
+	shops.changed_period(self)
 	var visitor=truck if mounted else player
 	if world.wartime:
 		# An open walk-in hall can be a sealed shell in the other era.
@@ -990,6 +1054,7 @@ func nearby_door():
 					var toward=Vector2(sin(heading),cos(heading))
 					var score=dist+1.25*(1.-toward.dot(delta.normalized()))
 					if not regular and site_index>=0 and sites[site_index].id==door[2]: score-=8.
+					if shops.selected and door[2]=="shop" and door[3]==int(shops.selected[0]): score-=8.
 					if score>=best: continue
 					var target=door[0]+UP*1.35+door[1]*.19
 					var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.35,target,1)
@@ -1009,12 +1074,16 @@ func enter_room():
 	var key="%s_%s_%s"%[doorway[2],doorway[3] if DOOR_LABEL.has(doorway[2]) else 0,world.wartime]
 	if not memories.get(key) is Dictionary: memories[key]={}
 	room.memory=memories[key]
+	if doorway[2]=="shop" and not world.wartime:
+		var facing=doorway[1]
+		room.memory["shop"]=[doorway[3],player.position.x,player.position.z,atan2(facing.x,facing.z)]
+		shops.origin=Vector2.INF
 	room.position=Vector3(0,-80,0)
 	room.build(doorway[2],door_label(doorway[2]),doorway[3],daylight,world.sky_environment,doorway[4] if doorway.size()>4 else 0)
 	add_child(room)
 	world.hide()
 	mode="inside"
-	wind.volume_db=-37.
+	soundscape.enter(self)
 	camera.environment=room.env
 	camera.fov=74
 	camera.far=54
@@ -1071,7 +1140,6 @@ func leave_room(crossing=false):
 	camera.environment=null
 	camera.fov=58
 	camera.far=graphics.horizon()
-	wind.volume_db=-21.
 	alert_time=0.
 	close_map()
 
@@ -1384,10 +1452,7 @@ func _physics_process(dt):
 	if show_hud or mode=="talk" or graphics.stats: ui.queue_redraw()
 
 func step_sound(pace):
-	if time-last_step>(.31 if pace>4 else .45):
-		last_step=time
-		foot.pitch_scale=randf_range(.8,1.2)
-		foot.play()
+	soundscape.step(self,pace)
 
 func locate_interactions(here):
 	speaking_to=-1
@@ -1512,6 +1577,9 @@ func walk_residents(dt):
 		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*(3.4 if body.gait>.4 else 4.6)))
 
 func _exit_tree():
+	soundscape.stop()
+	for k in return_blocks.keys(): release_block(k).free()
+	tile_rows.clear()
 	guide.ready()
 	take_loaded_block()
 	Block.scan_meshes.clear()
@@ -1523,6 +1591,7 @@ func _exit_tree():
 
 func _process(dt):
 	if ui.city==null: return
+	soundscape.update(self,dt)
 	if mode in ["map","brief"]:
 		if not get_viewport().disable_3d: get_viewport().disable_3d=true
 	elif get_viewport().disable_3d:

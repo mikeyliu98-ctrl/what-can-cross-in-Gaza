@@ -30,6 +30,7 @@ void fragment() {
 	float fine = mask.y;
 	float across = abs(UV.x-.5);
 	float war_level = COLOR.b;
+	bool apron = COLOR.r>.25 && COLOR.r<.4;
 	float damage = mix(COLOR.g, max(COLOR.g*.6, war_level), war);
 	float fade = smoothstep(25.,100.,length(VERTEX));
 	float verge = (.5-across)*road_width;
@@ -87,7 +88,16 @@ void fragment() {
 		laidcol = mix(laidcol, dirt, drift * .5);
 		relief_amount = 1.6 * (1. - fade) * (1. - drift * .6);
 		rough = .62 + .3 * smoothstep(.2, 1.2, lum) + .1 * drift - .2 * stain;
-		col = laidcol*(1.-.085*rut);
+		if (apron) {
+			// Paving at a doorway. Measure the border across the apron
+			// instead of repeating tyre ruts right up to the shopfront.
+			float lip = (1.-UV.y)*COLOR.g*4.;
+			float border = smoothstep(.015,.05,lip)*(1.-smoothstep(.17,.21,lip));
+			laidcol *= 1.-.26*border-.16*(1.-smoothstep(.0,.2,UV.y));
+			col = mix(laidcol,dirt*.63,1.-smoothstep(.0,.25,lip+.45*(fine-.68)));
+		} else {
+			col = laidcol*(1.-.085*rut);
+		}
 	}
 	if (war > .0) {
 		// Old strike craters: a scorched pit with a ring of thrown debris.

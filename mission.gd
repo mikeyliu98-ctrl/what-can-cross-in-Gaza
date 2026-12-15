@@ -12,6 +12,8 @@ var route=preload("res://dispatch_route.gd").new()
 var sites_root
 var chosen_stop=2
 var journal_path="user://journal.cfg"
+var checkpoint=preload("res://shift_save.gd").new()
+var prior_profile=[]
 var wreckage
 var ui = PanelUI.new()
 var cam
@@ -87,6 +89,7 @@ var city_progress=0.
 
 func _ready():
 	DisplayServer.window_set_title("What Can Cross?")
+	checkpoint.setup(journal_path)
 	cfg.load("user://settings.cfg")
 	for k in options:
 		options[k] = cfg.get_value("effects",k,options[k])
@@ -131,7 +134,8 @@ func cargo():
 		var spawn=Transform3D(truck.basis,yard_spot(id))
 		bodies[id]=world.crate(world,id,book.cargo[id[0]],spawn)
 
-func start_dispatch():
+func start_dispatch(resuming=false):
+	if resuming: shift=checkpoint.saved.shift
 	if not city:
 		world.free()
 		bodies.clear()
@@ -151,14 +155,18 @@ func start_dispatch():
 	player.visible=true
 	yaw=truck.rotation.y
 	player.rotation.y=yaw
+	if resuming:
+		prior_profile=[player.identity.gender,player.identity.style,player.identity.tone]
+		checkpoint.restore_manifest(self)
 	city.begin_shift(self)
 	sites_root=load("res://dispatch_sites.gd").new()
 	world.add_child(sites_root)
 	sites_root.build(city,route,book)
 	cargo()
+	if resuming: checkpoint.restore_cargo(self)
 	cam.current=true
 	camera_pose()
-	tell("Load crates beside the truck    /    Tab   City map")
+	if not resuming: tell("Load crates beside the truck    /    Tab   City map")
 
 func leave_dispatch(cancelled=false):
 	audio.stop()
@@ -174,6 +182,11 @@ func leave_dispatch(cancelled=false):
 		# already been checked for clearance during the drive.
 		if driving: player.position=truck.position+Vector3.UP*.06
 		city.heading=yaw
+	if prior_profile:
+		player.identity.gender=prior_profile[0]
+		player.identity.style=prior_profile[1]
+		player.identity.tone=prior_profile[2]
+		player.rebuild()
 	city.release_shift(cancelled)
 	if get_parent()==city:
 		queue_free()
@@ -648,7 +661,20 @@ func sync_speech():
 	if speech.clip!=id:
 		speech.cue(id)
 
+var cargo_paused=false
+func update_cargo_pause():
+	# A menu stops the truck and the clock. Remove the rigid bodies from
+	# physics while it is open so loose loads cannot roll off a parked bed.
+	# This preserves the freeze state of strapped, staged and carried cargo.
+	# The scripted interruption still animates physical cargo.
+	var paused=city.mode!="shift" or (page!="" and strike<0.)
+	if paused==cargo_paused: return
+	cargo_paused=paused
+	for crate in bodies.values():
+		crate.process_mode=Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+
 func _physics_process(dt):
+	if city and not bodies.is_empty(): update_cargo_pause()
 	if city and city.mode not in ["shift","brief"]: return
 	if page=="city_load":
 		var fraction=[]
@@ -691,6 +717,7 @@ func _physics_process(dt):
 
 func finish():
 	book.close()
+	checkpoint.clear_finished()
 	page="debrief"
 
 func action(key):
@@ -718,6 +745,20 @@ func action(key):
 			return
 		"start":
 			start_dispatch()
+		"continue_shift":
+			if page not in ["title","brief"]: return
+			checkpoint.refresh()
+			if checkpoint.saved: start_dispatch(true)
+			else: page="missing_shift"
+		"return_to_start":
+			page="brief" if city else "title"
+		"save_shift","replace_shift":
+			if page not in ["board","replace_shift"] or not city: return
+			if key=="save_shift": checkpoint.refresh()
+			if key=="save_shift" and (checkpoint.unreadable or (checkpoint.saved and not checkpoint.owned())):
+				page="replace_shift"
+			else:
+				page="saved_shift" if checkpoint.write(self) else "save_error"
 		"cancel_shift":
 			leave_dispatch(true)
 			return
@@ -871,7 +912,9 @@ func _input(e):
 			speech.replay()
 		elif k==KEY_ESCAPE and page=="profile":
 			action("saved")
-		elif k==KEY_ESCAPE and page=="plan":
+		elif k==KEY_S and page=="board":
+			action("save_shift")
+		elif k==KEY_ESCAPE and page in ["plan","saved_shift","save_error","replace_shift"]:
 			action("board")
 		elif k==KEY_ESCAPE and page in ["settings","board","sources","credits"]:
 			action({"settings":"back","board":"play","sources":"closing","credits":"closing"}[page])

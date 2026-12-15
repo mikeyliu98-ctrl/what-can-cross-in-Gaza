@@ -50,3 +50,7 @@ The atlas and minimap share the resulting route. The compass points toward the n
 The species, 21,041 tree positions, 52,714 low plant clusters, crop rows and extra scrub on unclassified land are procedural scenery. Pitches stay open. Wartime thinning and colour changes are artistic choices and imply no assessment of vegetation damage. The [orchard credits](../models/orchard/CREDITS.md) cover the plant materials.
 
 After rebuilding the map, street, place and infill data, run `python3 tools/greenery.py /path/to/israel-and-palestine-230101.osm.pbf` from the project root using Python 3.11+, osmium, NumPy and Shapely 2.1+ with GEOS 3.10+. Each 160 m block contains triangulated ground patches, tree locations and low plant locations. The game shares meshes among nearby blocks, simplifies distant trees and omits far ground cover.
+
+## Shop finder
+
+`shops.json` is a derived database under ODbL 1.0, © OpenStreetMap contributors, using the historical extract described above. Run `godot --headless --script tools/shop_index.gd` from the imported Godot project to regenerate it. Each row represents a fictional storefront seed, an approach point in game coordinates and a facing angle. The offline sample has 658 January entrances and 381 wartime entrances. The game also checks nearby loaded doors. Neither shop types nor availability describe actual businesses.

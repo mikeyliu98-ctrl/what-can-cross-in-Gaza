@@ -78,6 +78,35 @@ func capture_views():
 			await process_frame
 		print("Street ",stop," blocks ",city.live.size()," draws ",roundi(calls/3.)," primitives ",roundi(primitives/3.)," shadow ",roundi(shadows/3.))
 
+func check_history(g):
+	g.record_frame(500000)
+	check(g.interval_count==0 and g.intervals.is_empty(),"Stats off skip collection and allocation")
+	g.stats=true
+	g.previous_usec=Time.get_ticks_usec()-5000000
+	g.tick(root)
+	check(g.interval_count==0,"Enabling stats ignores earlier time")
+	for i in 18: g.record_frame(20000)
+	g.record_frame(40000)
+	g.record_frame(200000)
+	check(g.interval_us==600000 and is_equal_approx(g.average_fps,20./.6),"Average uses total raw elapsed time")
+	check(g.p95_ms==40. and g.worst_ms==200.,"Nearest-rank p95 and full 200 ms hitch")
+	for i in 500: g.record_frame(20000)
+	check(g.interval_us==g.HISTORY_US and g.interval_count==500 and g.worst_ms==20.,"Old stalls expire after ten seconds")
+	g.pause_timer()
+	check(g.interval_count==0 and g.worst_ms==0. and not g.stats_ready,"Map or pause clears history")
+	for i in 3000: g.record_frame(1000)
+	check(g.interval_count==g.HISTORY_CAP and g.interval_us==2400000,"Rolling buffer has a hard capacity")
+	g.apply(city)
+	check(g.interval_count==0 and g.average_fps==0.,"Changing profile clears history")
+	g.record_frame(550000)
+	g.stats=false
+	check(g.interval_count==0 and g.p95_ms==0.,"Hiding stats resets readings")
+	var other=preload("res://graphics.gd").new()
+	other.hospital=true
+	other.stats=true
+	other.record_frame(500000)
+	check(other.intervals.is_empty(),"Hospital overlay leaves city statistics unused")
+
 func run():
 	var saved=viewport_state()
 	city=load("res://city.tscn").instantiate()
@@ -121,6 +150,7 @@ func run():
 	g.tier=2
 	g.apply(city)
 	check_lighting()
+	check_history(g)
 	if captures!="" and DisplayServer.get_name()!="headless": await capture_views()
 	city.wind.stop()
 	city.queue_free()

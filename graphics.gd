@@ -4,7 +4,11 @@ extends RefCounted
 const NAMES=["Air","Balanced","Cinematic"]
 const TEMPORAL=Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 var tier=1
-var stats=false
+var stats=false:
+	set(value):
+		if stats==value: return
+		stats=value
+		if not hospital: clear_stats()
 var factor=1.
 var seconds=0.
 var frames=0
@@ -156,7 +160,59 @@ func cycle(city):
 	city.caution("Graphics   /   "+NAMES[tier]+"       ·       I   Performance")
 	city.ui.queue_redraw()
 
+# Recent frame intervals in microseconds. The city overlay samples the same
+# render clock as adaptive scaling, before its stall clamp or warm-up delay.
+# Keep at most ten seconds or 2,400 intervals on high-refresh displays.
+const HISTORY_US=10000000
+const HISTORY_CAP=2400
+var intervals=PackedInt64Array()
+var ranked=PackedInt64Array()
+var interval_count=0
+var interval_start=0
+var interval_us=0
+var refresh_us=0
+var stats_ready=false
+var average_fps=0.
+var p95_ms=0.
+var worst_ms=0.
+var timing_line="Measuring frames…"
+
+func clear_stats():
+	interval_count=0
+	interval_start=0
+	interval_us=0
+	refresh_us=0
+	stats_ready=false
+	average_fps=0.
+	p95_ms=0.
+	worst_ms=0.
+	timing_line="Measuring frames…"
+
+func record_frame(usec):
+	if not stats or hospital or usec<=0: return
+	if intervals.is_empty(): intervals.resize(HISTORY_CAP)
+	while interval_count>0 and (interval_count==HISTORY_CAP or interval_us+usec>HISTORY_US):
+		interval_us-=intervals[interval_start]
+		interval_start=(interval_start+1)%HISTORY_CAP
+		interval_count-=1
+	intervals[(interval_start+interval_count)%HISTORY_CAP]=usec
+	interval_count+=1
+	interval_us+=usec
+	refresh_us+=usec
+	# At most two percentile calculations and label changes per second.
+	if refresh_us<500000: return
+	refresh_us=0
+	ranked.resize(interval_count)
+	for i in interval_count:
+		ranked[i]=intervals[(interval_start+i)%HISTORY_CAP]
+	ranked.sort()
+	average_fps=interval_count*1000000./interval_us
+	p95_ms=ranked[ceili(.95*interval_count)-1]*.001
+	worst_ms=ranked[-1]*.001
+	timing_line="%.1f s   ·   %.1f avg FPS   ·   p95 %.1f ms   ·   worst %.1f ms"%[interval_us*.000001,average_fps,p95_ms,worst_ms]
+
 func pause_timer():
+	if stats_ready or interval_count: clear_stats()
 	previous_usec=0
 	frame_ms=0.
 
@@ -165,9 +221,11 @@ func tick(viewport):
 	# intervals between rendered frames, excluding time on the map.
 	var now=Time.get_ticks_usec()
 	if previous_usec:
+		if stats_ready: record_frame(now-previous_usec)
 		var dt=(now-previous_usec)/1000000.
 		frame_ms=lerpf(frame_ms,dt*1000.,1.-exp(-dt*3.)) if frame_ms>0. else dt*1000.
 		sample(viewport,dt)
+	stats_ready=stats and not hospital
 	previous_usec=now
 
 func sample(viewport,dt):

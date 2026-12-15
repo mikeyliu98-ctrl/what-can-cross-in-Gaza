@@ -249,6 +249,14 @@ func building(row):
 			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "home")
 			add_door(threshold,outward,kind,row_hash,maxi(1,level) if wartime else 0,length/bays*.494)
+			if frontage and not historic and ruin_state==0:
+				# The worn apron sits above the earth but below every street
+				# and kerb. Existing geometry clips it naturally at junctions.
+				var depth=2.65 if kind=="shop" else 1.65
+				var left=a+UP*.079
+				var right=b+UP*.079
+				var reach=outward*depth-UP*.009
+				quad(roads,left,right,right+reach,left+reach,Color(.33,depth*.25,0))
 		if not frontage and ruin_state==0 and level<2:
 			continue
 		if kitted:
@@ -664,6 +672,12 @@ func pavement_life(start,end,dir,out,width):
 	local_rng.seed=hash(start)
 	var span=start.distance_to(end)
 	var kerb=-out*.88
+	# A narrow occlusion band beds the kerb in the road. Fade from the
+	# vertical face toward the road, clear of the painted kerb top.
+	var lip=-out*1.001+UP*.009
+	quad(contact,start+lip,end+lip,end+lip-out*.38,start+lip-out*.38,Color.WHITE)
+	if span>6.:
+		Fronts.verge(self,start,end,dir,out,span,wartime)
 	if width>=8:
 		var paint=Color("d8c24a") if local_rng.randf()<.5 else Color("e8e4da")
 		var c=start+kerb+UP*.098
@@ -994,9 +1008,9 @@ func street(row,index,scenery):
 		for k in 28:
 			var v=edge+dir*rng.randf_range(-2.7,2.7)+side*rng.randf_range(-.82,.82)
 			var tip=v+UP*rng.randf_range(.19,.86)+side*rng.randf_range(-.33,.33)
-			quad(props,v-dir*.03,v+dir*.03,tip+dir*.01,tip,Color("656338"))
+			Fronts.blade(props,v,dir*.034,tip,Color("656338"))
 			var bend=(tip-v)*.68+side*sin(k*2.7)*.23
-			quad(props,v-side*.033,v+side*.033,v+bend+side*.008,v+bend,Color("788044"))
+			Fronts.blade(props,v,side*.037,v+bend,Color("788044"))
 
 func street_lamp(base,inward,dir):
 	# A curved arm on the utility pole. Not every lamp works during outages,

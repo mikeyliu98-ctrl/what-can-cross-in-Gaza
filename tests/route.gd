@@ -100,6 +100,8 @@ func run():
 	press(KEY_H)
 	check(game.book.ids("received").size()==1,"signed receipt")
 	await snap("incoming")
+	for id in game.book.ids("truck"):
+		check(PhysicsServer3D.body_get_space(game.bodies[id].get_rid()).is_valid(),"Onboard cargo stays in the physics world during scripted events")
 	await create_timer(1.7).timeout
 	await snap("strike")
 	check(game.page=="impact","interruption before loss")

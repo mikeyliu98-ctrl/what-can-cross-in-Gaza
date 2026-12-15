@@ -30,6 +30,10 @@ func run():
 			print("Baked ",Cache.path(key,war)," ",tile.doors.size()," door bins")
 			tile.free()
 	city.wind.stop()
+	# Let the renderer finish the pending sky update before freeing its
+	# environment. On Godot 4.6 OpenGL, freeing it before the first draw
+	# leaves the two radiance textures allocated at shutdown.
+	await RenderingServer.frame_post_draw
 	city.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://baker-%d.cfg"%OS.get_process_id()))

@@ -26,6 +26,9 @@ const TAB_MODE=Rect2(1273,31,129,48)
 const PAGE_SIZE=9
 const PLACE_ROWS=Rect2(962,132,440,51*PAGE_SIZE)
 var directory=false
+var shopping=false
+const SHOPS=Rect2(161,15,124,49)
+const SHOP_ROWS=Rect2(962,144,440,69*6)
 var directory_page=0
 const SEARCH=Rect2(962,88,286,37)
 var order=[]
@@ -123,7 +126,35 @@ func reset_drag():
 	dragging=false
 	hover=-1
 
+func refresh_shops():
+	var here=city.point(city.truck.position if city.mounted else city.player.position)
+	city.shops.update(city,here)
+	return here
+
+func toggle_shops():
+	shopping=not shopping
+	landmarks=false
+	directory=false
+	searching=false
+	reset_drag()
+	if shopping:
+		var here=refresh_shops()
+		zoom=15.
+		pan=bounds.size*.5-(here+ORIGIN)*SCALE*zoom
+		limit_pan()
+		if city.shops.selected: reveal(city.pin)
+	else:
+		reset_view()
+	queue_redraw()
+
+func select_shop(index):
+	refresh_shops()
+	city.shops.choose(city,index)
+	reveal(city.pin)
+	queue_redraw()
+
 func toggle_directory():
+	shopping=false
 	if landmarks:
 		landmarks=false
 		reset_view()
@@ -178,6 +209,7 @@ func turn_page(direction):
 	queue_redraw()
 
 func toggle_sites():
+	shopping=false
 	searching=false
 	directory=false
 	landmarks=not landmarks
@@ -275,6 +307,9 @@ func row_at(p):
 	if city.shift_game:
 		if SHIFT_ROWS.has_point(p): return int((p.y-SHIFT_ROWS.position.y)/SHIFT_ROW_HEIGHT)
 		return -1
+	if shopping:
+		if SHOP_ROWS.has_point(p): return int((p.y-SHOP_ROWS.position.y)/69)
+		return -1
 	if directory:
 		if PLACE_ROWS.has_point(p):
 			var i=directory_page*PAGE_SIZE+int((p.y-PLACE_ROWS.position.y)/51.)
@@ -295,6 +330,26 @@ func map_input(e):
 		return true
 	if e is InputEventKey and e.pressed and not e.echo:
 		var key=e.physical_keycode
+		if key==KEY_S:
+			toggle_shops()
+			return true
+		if shopping:
+			if key>=KEY_1 and key<=KEY_6:
+				select_shop(key-KEY_1)
+				return true
+			if key in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN]:
+				var direction=1 if key in [KEY_RIGHT,KEY_DOWN] else -1
+				var previous=city.shops.trade()
+				select_shop(posmod((0 if previous<0 and direction<0 else previous)+direction,6))
+				return true
+			if key==KEY_K:
+				toggle_shops()
+				city.places.choose((city.places.selected+1)%city.places.marks.size())
+				return true
+			if key in [KEY_N,KEY_R,KEY_J,KEY_O]: toggle_shops()
+			if key in [KEY_ENTER,KEY_KP_ENTER] and not city.shops.selected:
+				select_shop(0)
+				return true
 		if key==KEY_P:
 			toggle_directory()
 			return true
@@ -365,10 +420,12 @@ func click(p):
 		return
 	var row=row_at(p)
 	if row>=0:
-		if directory: city.places.choose(order[row])
+		if shopping: select_shop(row)
+		elif directory: city.places.choose(order[row])
 		elif landmarks: city.select_site(row)
 		else: city.select(row)
 		reveal(city.pin)
+	elif SHOPS.has_point(p): toggle_shops()
 	elif BROWSE.has_point(p): toggle_directory()
 	elif TAB_MODE.has_point(p): toggle_sites()
 	elif directory and SEARCH.has_point(p):
@@ -377,19 +434,36 @@ func click(p):
 	elif directory and WALK.has_point(p): turn_page(-1 if p.x<WALK.get_center().x else 1)
 	elif LAYER.has_point(p): city.world.toggle_layer()
 	elif LIGHT.has_point(p): city.cycle_light()
-	elif TRAVEL.has_point(p): city.travel()
+	elif TRAVEL.has_point(p):
+		if shopping and not city.shops.selected: select_shop(0)
+		else: city.travel()
 	elif RESUME.has_point(p): city.close_map()
 	elif MENU.has_point(p): city.menu()
 	elif GRAPHICS.has_point(p): city.graphics.cycle(city)
 	elif OLD_TOWN.has_point(p):
 		city.select_site(4)
 		city.travel()
-	elif not landmarks and not directory and NEXT.has_point(p):
+	elif not landmarks and not directory and not shopping and NEXT.has_point(p):
 		city.next_unread()
 		reveal(city.pin)
-	elif not landmarks and not directory and READ.has_point(p): city.open_note(city.destination,true)
-	elif not landmarks and not directory and WALK.has_point(p): city.district_walk()
+	elif not landmarks and not directory and not shopping and READ.has_point(p): city.open_note(city.destination,true)
+	elif not landmarks and not directory and not shopping and WALK.has_point(p): city.district_walk()
 	elif bounds.has_point(p):
+		if shopping:
+			refresh_shops()
+			var pick=-1
+			var distance=18.
+			for i in city.shops.entries.size():
+				var entry=city.shops.entries[i]
+				if not entry: continue
+				var d=project(city.shops.point(entry)).distance_to(p)
+				if d<distance:
+					pick=i
+					distance=d
+			if pick>=0:
+				select_shop(pick)
+				return
+			shopping=false
 		for i in (city.sites.size() if landmarks else city.pins.size()):
 			var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
 			if project(target).distance_to(p)<19:
@@ -483,7 +557,7 @@ func draw_symbols():
 func draw_roam_symbols():
 	var here=city.point(city.truck.position if city.mounted else city.player.position)
 	var guide=city.guide
-	if guide.ready(false):
+	if (not shopping or city.shops.selected) and guide.ready(false):
 		guide.update(here,city.pin)
 		if guide.path.size()>guide.index:
 			var line=PackedVector2Array([project(here)-bounds.position])
@@ -494,6 +568,22 @@ func draw_roam_symbols():
 			var point=project(guide.focus(city.pin))-bounds.position
 			symbols.draw_circle(point,10.,amber,true,-1,true)
 			symbols.draw_circle(point,5.,dark,true,-1,true)
+	if shopping:
+		var shops=city.shops
+		for i in shops.entries.size():
+			var entry=shops.entries[i]
+			if not entry: continue
+			var m=project(shops.point(entry))-bounds.position
+			var active=shops.trade()==i
+			var colour=amber if active else cyan
+			symbols.draw_circle(m,14,dark,true,-1,true)
+			symbols.draw_arc(m,13,0,TAU,32,colour,2,true)
+			symbols.draw_string(bold,m+Vector2(-10,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,17,colour)
+		if shops.selected:
+			var m=project(city.pin)-bounds.position
+			symbols.draw_arc(m,18,0,TAU,40,amber,2,true)
+		player_arrow(symbols,project(here)-bounds.position,city.heading,1.15)
+		return
 	if zoom>=4.:
 		var yard=project(city.dispatch_yard())-bounds.position
 		symbols.draw_rect(Rect2(yard-Vector2(13,13),Vector2(26,26)),cyan)
@@ -609,7 +699,9 @@ func draw_map(here):
 	if city.shift_game:
 		draw_shift_map()
 		return
-	text("GAZA CITY  /  EXPLORE",34,50,30,pale,title)
+	text("GAZA CITY",34,50,30,pale,title)
+	button(SHOPS,"Journal   S" if shopping else "Shops    S")
+	box(SHOPS.position.x,SHOPS.position.y,4,SHOPS.size.y,cyan)
 	button(START_SHIFT,"Story shift    /    D")
 	box(START_SHIFT.position.x,START_SHIFT.position.y,4,START_SHIFT.size.y,cyan)
 	button(LIGHT,city.LIGHTS[city.daylight]+"    /    L")
@@ -621,7 +713,9 @@ func draw_map(here):
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional scenes and writing. No live access information.",35,878,17,muted)
 	button(BROWSE,"Journal  P" if directory else "Places   P")
 	button(TAB_MODE,"Journal  Tab" if landmarks else "Old City  Tab")
-	if directory:
+	if shopping:
+		draw_shops(here)
+	elif directory:
 		draw_directory(here)
 	elif landmarks:
 		text("OLD CITY",961,76,51,pale,title)
@@ -660,11 +754,45 @@ func draw_map(here):
 	var target="Visit landmark" if city.site_index>=0 or city.places.selected>=0 else "Travel to pin" if city.destination<0 else "Travel"
 	if city.guide.active>=0: target="Return to start"
 	var distance=here.distance_to(city.pin)
-	button(TRAVEL,("Start here" if distance<1 else target+"    ·    "+distance_label(distance))+"    /    Enter",true)
+	if city.shops.selected: target="Visit shop"
+	if shopping and not city.shops.selected: button(TRAVEL,"Choose a shop    /    1–6")
+	else: button(TRAVEL,("Start here" if distance<1 else target+"    ·    "+distance_label(distance))+"    /    Enter",true)
 	button(RESUME,"Resume    /    M" if city.restored or not city.intro else "Walk here    /    M")
 	button(OLD_TOWN,"Old City    /    O")
 	button(MENU,"Main menu    /    Q")
 	button(GRAPHICS,city.graphics.NAMES[city.graphics.tier]+"    /    G")
+
+func draw_shops(here):
+	refresh_shops()
+	var shops=city.shops
+	text("SHOPS",961,68,39,pale,title)
+	text("CHOOSE A DOOR    /    1–6 OR ARROWS",965,111,19,amber,bold)
+	for i in shops.entries.size():
+		var y=SHOP_ROWS.position.y+i*69
+		var record=shops.entries[i]
+		var selected=shops.trade()==i
+		if selected or i==hover: box(962,y,440,65,Color("363e32") if selected else Color("29312c"))
+		if selected: box(962,y,4,65,amber)
+		text(str(i+1),978,y+28,21,amber if selected else cyan,bold)
+		text(shops.NAMES[i],1008,y+28,23,pale,bold)
+		if not record: continue
+		var point=shops.point(record)
+		var stage=shops.stage(city,record)
+		var nearest=0
+		for j in city.pins.size():
+			if city.pins[j].distance_squared_to(point)<city.pins[nearest].distance_squared_to(point): nearest=j
+		var label=city.walks[nearest][0]
+		if stage==1: label="Ask the keeper"
+		elif stage==2: label="Return to Rawan"
+		elif stage==3: label="Order complete"
+		text(label,1008,y+52,18,cyan if stage in [1,2] else muted)
+		draw_string(regular,Vector2(1295,y+28),distance_label(here.distance_to(point)),HORIZONTAL_ALIGNMENT_RIGHT,90,19,amber)
+		draw_string(city.speech.arabic_font,Vector2(1180,y+54),shops.SIGNS[i],HORIZONTAL_ALIGNMENT_RIGHT,205,20,pale)
+	var hint="January 2023    /    Help Rawan with an order"
+	if city.world.wartime: hint="Wartime    /    Only accessible doors shown"
+	if shops.notice: hint=shops.notice
+	text(hint,967,592,19,amber,bold,432)
+	text("M   Follow the route     ·     B   Enter the shop",967,628,19,muted)
 
 func draw_directory(here):
 	text("CITY PLACES",961,68,37,pale,title)
@@ -810,11 +938,14 @@ func draw_heading(here):
 	var bearing=guide.bearing(here,city.pin)
 	var dest=city.walks[city.destination][0] if city.destination>=0 else "Waypoint"
 	if city.site_index>=0: dest=city.sites[city.site_index].name
+	if city.shops.selected: dest=city.shops.NAMES[city.shops.trade()]
 	if city.places.selected>=0: dest=city.places.marks[city.places.selected].name
 	if guide.active>=0:
 		dest="%d / 3    ·    "%(guide.step+1)+guide.stories[guide.active].steps[guide.step].label
 	var distance=here.distance_to(guide.focus(city.pin))
 	var arrived=distance<=(5 if guide.active>=0 else (14 if city.destination>=0 else 6))
+	if city.shops.selected:
+		arrived=city.doorway and city.doorway[2]=="shop" and city.doorway[3]==int(city.shops.selected[0])
 	var display=dest+"    ·    "+("Arrived" if arrived else distance_label(distance))
 	var width=bold.get_string_size(display,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+46
 	box(720-width*.5,35,width,40,panel)
@@ -945,10 +1076,10 @@ func _draw():
 		var active=0
 		for tile in city.live.values():
 			if not tile.distant: active+=1
-		box(38,127,327,86,panel)
-		text("%d FPS    /    %s    /    3D %d%%"%[Engine.get_frames_per_second(),g.NAMES[g.tier],roundi(g.scale_3d*100.)],54,153,20,amber,bold)
-		text("%d near    ·    %d far    ·    %d queued"%[active,city.live.size()-active,city.queue.size()],54,201,17,pale)
-		text("%s    ·    %.1f ms"%[g.scaler,g.frame_ms],54,177,17,pale)
+		box(38,127,442,86,panel)
+		text("%d FPS   /   %s   ·   %s   %d%%"%[Engine.get_frames_per_second(),g.NAMES[g.tier],g.scaler,roundi(g.scale_3d*100.)],54,153,19,amber,bold)
+		text(g.timing_line,54,177,17,pale)
+		text("%.1f ms   ·   %d near   ·   %d far   ·   %d queued"%[g.frame_ms,active,city.live.size()-active,city.queue.size()],54,201,17,pale)
 	if city.mode=="shift": return
 	if city.mode=="inside" and city.room.speaking>=0:
 		draw_room_talk()
@@ -1012,12 +1143,13 @@ func _draw():
 				draw_arc(badge,15,0,TAU,32,amber,1.3,true)
 				draw_string(bold,badge+Vector2(-13,6),"B",HORIZONTAL_ALIGNMENT_CENTER,26,17,pale)
 		var entry=("B   Knock and enter   /   " if city.doorway[2]=="home" else "B   Open   /   ")+city.door_label(city.doorway[2])
+		if city.doorway[2]=="shop": entry="B   Enter   /   "+city.shops.NAMES[city.doorway[3]%6]
 		hint=entry+("        ·        E   Listen" if city.speaking_to>=0 else "")
 	var on_walk=city.guide.active>=0
 	if on_walk and not city.mounted:
 		if city.guide.at_stop(here): hint="E   Read this memory      ·      R   Pause walk"
 		elif city.doorway.is_empty() and city.speaking_to<0: hint=("Follow the blue line on your map" if not city.guide.path.is_empty() else "Follow the compass") + "      ·      R   Pause walk"
-	elif not city.mounted and here.distance_to(city.pins[city.nearest])<=14. and city.speaking_to<0:
+	elif not city.mounted and city.doorway.is_empty() and here.distance_to(city.pins[city.nearest])<=14. and city.speaking_to<0:
 		hint="E   Read journal      ·      R   Walk this story      ·      M   Atlas"
 	if city.by_noticeboard(): hint="Enter   Read the dispatch board    /    Story shift"
 	if city.alert_time>0: hint=city.message

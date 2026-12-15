@@ -67,6 +67,7 @@ func closed_in_layer(mark):
 func choose(i):
 	var c=city()
 	c.guide.pause()
+	c.shops.clear()
 	c.site_index=-1
 	var at=entrance(i)
 	if not c.allowed(at):
@@ -82,6 +83,7 @@ func choose(i):
 
 func _input(e):
 	var c=city()
+	if c and c.mode=="map" and atlas().shopping: return
 	if c and c.mode=="map" and atlas().searching and e is InputEventKey: return
 	if c and c.mode in ["map",""] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_U:
 		var place=selected if c.mode=="map" else near
@@ -120,6 +122,7 @@ var last_pin=Vector2.INF
 var last_pan=Vector2.INF
 var last_zoom=0.0
 var last_tab=false
+var last_shopping=false
 var last_hud=true
 var last_war=false
 
@@ -132,7 +135,8 @@ func _process(_dt):
 	last_war=c.world.wartime
 	if c.mode=="map":
 		var a=atlas()
-		if redraw or c.pin!=last_pin or a.pan!=last_pan or a.zoom!=last_zoom or a.landmarks!=last_tab:
+		if redraw or c.pin!=last_pin or a.pan!=last_pan or a.zoom!=last_zoom or a.landmarks!=last_tab or a.shopping!=last_shopping:
+			last_shopping=a.shopping
 			last_pin=c.pin
 			last_pan=a.pan
 			last_zoom=a.zoom
@@ -165,7 +169,7 @@ func _draw():
 	if c==null: return
 	if c.mode=="map":
 		var a=atlas()
-		if a.landmarks: return
+		if a.landmarks or a.shopping: return
 		var active=selected
 		for i in marks.size():
 			var m=a.project(centers[i])
