@@ -731,7 +731,27 @@ func _input(e):
 	if mode=="inside":
 		if e is InputEventMouseMotion:
 			room.turn(-e.relative.x*.0032,-e.relative.y*.0028)
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and room.speaking>=0:
+			if room.choosing:
+				var row=ui.room_reply_at(e.position)
+				if row>=0: room.pick(row)
+			else:
+				room.advance()
+			ui.queue_redraw()
 		if e is InputEventKey and e.pressed and not e.echo:
+			# Talking to the people in the room.
+			if e.physical_keycode in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER] and (room.speaking>=0 or room.near>=0):
+				room.interact()
+				ui.queue_redraw()
+				return
+			if room.speaking>=0 and e.physical_keycode>=KEY_1 and e.physical_keycode<=KEY_5:
+				room.pick(e.physical_keycode-KEY_1)
+				ui.queue_redraw()
+				return
+			if room.speaking>=0 and e.physical_keycode==KEY_ESCAPE:
+				room.end_talk()
+				ui.queue_redraw()
+				return
 			match e.physical_keycode:
 				KEY_B: leave_room(true)
 				KEY_ESCAPE: leave_room()
@@ -838,8 +858,9 @@ func _physics_process(dt):
 	if ui.city==null: return
 	if room:
 		var previous_exit=across_market()
+		var before=[room.near,room.speaking,room.line,room.choosing]
 		room.walk(self,dt)
-		if across_market()!=previous_exit: ui.queue_redraw()
+		if across_market()!=previous_exit or before!=[room.near,room.speaking,room.line,room.choosing]: ui.queue_redraw()
 		return
 	time+=dt
 	alert_time-=dt

@@ -32,6 +32,9 @@ var face:ShaderMaterial
 var eyes=[]
 var hair=HAIR
 var seated=false
+# Indoor residents: what they are doing, and the height they sit at.
+var activity=""
+var seat=.45
 
 func joint(parent,x,y,z):
 	var j=Node3D.new()
@@ -168,6 +171,7 @@ func _process(dt):
 	if not visible: return
 	if carried: carried.visible=preload("res://block.gd").wartime
 	animate(dt,walk_speed)
+	if activity!="": pose()
 	animate_gesture(dt)
 
 func animate_gesture(dt):
@@ -175,7 +179,7 @@ func animate_gesture(dt):
 	gesture=move_toward(gesture,1.0 if talking else 0.0,dt*3)
 	# Nods and small turns while speaking, on top of the steadied head.
 	head.rotation.x=head_base.x+.05*gesture*sin(t*4.9)*maxf(0,sin(t*1.3))
-	head.rotation.y=head_base.y*(1-gesture*.7)+.07*gesture*sin(t*.83)
+	head.rotation.y=head_base.y+.07*gesture*sin(t*.83)
 	if gait<.2 and gesture>0:
 		arms[0].rotation.x+=gesture*(.34+.14*sin(t*2.7))
 		elbows[0].rotation.x=lerpf(elbows[0].rotation.x,.4+.2*sin(t*1.58)+(.65+.25*cos(t*3.1)),gesture)
@@ -301,6 +305,7 @@ func rebuild():
 		arm.rotation.z=.086*s
 	if npc and carries and not crew and not seated:
 		war_load()
+	if activity!="": activity_props()
 	animate(0,0)
 
 func scarf(color):
@@ -451,3 +456,90 @@ func war_load():
 		part(sack,0,0,0,.4,tall,.22,"e3ded0",false)
 		for e in [-1,1]: part(sack,0,e*tall*.5,0,.4,.06,.22,"e3ded0")
 		part(sack,0,tall*.08,-.111 if kind=="sack" else .111,.3,.07,.004,"4f86c6",false)
+
+func activity_props():
+	match activity:
+		"read":
+			# A newspaper held open in both hands, or a small book.
+			var paper=joint(trunk,0,.27,-.34)
+			paper.rotation.x=-.9
+			if seat>.5:
+				part(paper,0,0,0,.52,.36,.006,"e8e3d6",false)
+				part(paper,-.13,.05,-.004,.2,.12,.002,"5c5c58",false)
+			else:
+				part(paper,0,0,0,.3,.21,.03,"2f5a43",false)
+				part(paper,0,0,-.016,.28,.19,.004,"ece5d0",false)
+		"sweep":
+			var broom=joint(elbows[1],0,-.25,0)
+			broom.rotation.x=.9
+			part(broom,0,-.35,0,.026,1.2,.026,"8a6a43",false)
+			part(broom,0,-.96,0,.28,.12,.07,"2f3a5a",false)
+		"cook":
+			var spoon=joint(elbows[1],0,-.25,0)
+			spoon.rotation.x=.4
+			part(spoon,0,-.14,0,.018,.34,.018,"a07a4c",false)
+
+func pose():
+	# Indoor activities layered over the breathing, glances and weight shifts.
+	var t=Time.get_ticks_msec()*.001+variant*2.3
+	var busy=1-gesture
+	model.position.y=0
+	match activity:
+		"cook":
+			arms[1].rotation.x=1.0
+			arms[1].rotation.z=.12+.16*sin(t*3.1)*busy
+			elbows[1].rotation.x=1.0+.2*cos(t*3.1)*busy
+			arms[0].rotation.x=.55
+			elbows[0].rotation.x=1.05
+			trunk.rotation.x-=.1
+			head_base.x-=.36*busy
+		"sit","read":
+			var hip=seat+.03
+			model.position.y=hip-.92
+			var a=acos(clampf((hip-.49)/.41,-1,1))
+			for i in 2:
+				hips[i].rotation=Vector3(a,0,.05*(1 if i==1 else -1))
+				knees[i].rotation.x=-a+.08
+				arms[i].rotation.x=.42
+				elbows[i].rotation.x=.75
+			if activity=="read":
+				for i in 2:
+					arms[i].rotation.x=.62
+					elbows[i].rotation.x=1.3
+					arms[i].rotation.z=-.18*(1 if i==1 else -1)
+				head_base.x-=.42*busy
+				trunk.rotation.x-=.06
+		"hug":
+			# Sitting on a mattress with the knees drawn up.
+			model.position.y=seat+.05-.92
+			for i in 2:
+				hips[i].rotation=Vector3(2.35,0,.1*(1 if i==1 else -1))
+				knees[i].rotation.x=-2.35
+				arms[i].rotation.x=.95
+				arms[i].rotation.z=.05*(1 if i==1 else -1)
+				elbows[i].rotation.x=.7
+			trunk.rotation.x-=.14
+			head_base.x-=.12*busy
+		"sweep":
+			var stroke=sin(t*1.8)*busy
+			arms[1].rotation.x=.55
+			arms[0].rotation.x=.75
+			elbows[1].rotation.x=.35
+			elbows[0].rotation.x=.9
+			for i in 2: arms[i].rotation.z=.25*stroke
+			trunk.rotation.x-=.2*busy
+			trunk.rotation.y=.25*stroke
+			head_base.x-=.3*busy
+		"lean":
+			# Hands resting on the counter top.
+			for i in 2:
+				arms[i].rotation.x=.5
+				elbows[i].rotation.x=.85
+			trunk.rotation.x-=.06
+		"browse":
+			if gait<.1:
+				var reach=smoothstep(.6,1.,sin(t*.7))*busy
+				arms[1].rotation.x=-.07+1.35*reach
+				elbows[1].rotation.x=.2+.25*reach
+				head_base.x+=.12*reach
+	head.rotation=Vector3(head_base.x,head_base.y,head.rotation.z)

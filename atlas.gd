@@ -412,6 +412,46 @@ func reply_at(p):
 		if Rect2(96,REPLY_TOP+i*REPLY_ROW-6,1250,REPLY_ROW-4).has_point(p): return i
 	return -1
 
+func room_reply_at(p):
+	var room=city.room
+	if room==null or not room.choosing: return -1
+	for i in room.replies().size():
+		if Rect2(96,REPLY_TOP+i*ROOM_ROW-6,1250,ROOM_ROW-4).has_point(p): return i
+	return -1
+
+const ROOM_ROW=40
+
+func draw_room_talk():
+	# Unvoiced conversations with the people inside: subtitles and replies.
+	var room=city.room
+	box(0,635,1440,265,Color(.044,.064,.053,.94))
+	box(111,675,38,3,amber)
+	var name=room.speaker_name()
+	var era="WARTIME" if room.damage>0 else "JANUARY 2023"
+	if room.choosing:
+		text(name[1].to_upper()+"    /    "+room.title.to_upper(),166,684,23,amber,bold)
+		text(era+"    /    YOUR REPLY",1020,684,17,muted,bold)
+		var rows=room.replies()
+		for i in rows.size():
+			var y=REPLY_TOP+12+i*ROOM_ROW
+			var last=i==rows.size()-1
+			text(str(i+1),111,y+8,20,muted if last else amber,bold)
+			draw_string(regular,Vector2(150,y+8),rows[i][1],HORIZONTAL_ALIGNMENT_LEFT,640,21,muted if last else pale)
+			draw_string(city.speech.arabic_font,Vector2(800,y+10),rows[i][0],HORIZONTAL_ALIGNMENT_RIGHT,530,23,muted if last else pale)
+		text("1-%d or click    /    Choose"%rows.size(),111,885,18,amber,bold)
+		text("Esc    /    Step away",1150,885,18,muted,bold)
+		return
+	var row=room.lines[room.line]
+	var who=city.player.identity.first_name() if row[0]==1 else name[1]
+	text(who.to_upper()+"    /    "+room.title.to_upper(),166,684,23,amber,bold)
+	text(era+"    /    SUBTITLES",1020,684,17,muted,bold)
+	draw_string(city.speech.arabic_font,Vector2(111,745),row[1][0],HORIZONTAL_ALIGNMENT_RIGHT,1218,33,pale)
+	draw_multiline_string(regular,Vector2(111,795),row[1][1],HORIZONTAL_ALIGNMENT_LEFT,1218,27,2,pale)
+	var action="Continue"
+	if room.line>=room.lines.size()-1: action="Step away" if room.ending else "Reply"
+	text("E or click    /    "+action,111,868,20,amber,bold)
+	text("Esc    /    Step away",1150,868,20,muted,bold)
+
 const REPLY_TOP=712
 const REPLY_ROW=52
 
@@ -470,6 +510,14 @@ func _draw():
 		text(city.room.title.to_upper(),56,73,30,pale,title)
 		var era="WARTIME    /    NO GRID POWER" if city.room.damage>0 else "JANUARY 2023    /    INTERPRETIVE INTERIOR"
 		text(era,56,100,17,muted,bold)
+		if city.room.speaking>=0:
+			draw_room_talk()
+			return
+		if city.room.near>=0:
+			var who=city.room.speaker_name(city.room.near)
+			box(520,700,400,74,panel)
+			text("E    /    Talk to "+who[1],540,733,22,amber,bold)
+			text(city.room.doing(city.room.near).to_upper(),540,758,16,muted,bold)
 		box(334,806,772,55,panel)
 		var hint="WASD   Walk      Mouse or arrows   Look      B or Esc   Exit      M   Atlas      H   HUD"
 		if city.room.kind=="market":

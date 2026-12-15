@@ -37,6 +37,8 @@ Background reading for the wartime scenes:
 
 The new lines are subtitles only and have no recorded voice. A Gazan speaker has yet to review them.
 
+[rooms.json](rooms.json) holds the people inside homes, shops and mosque halls. Each has an opening line, three questions the player can ask in any order, and a goodbye, with separate lines for January 2023 and wartime. A mother cooks maqluba and later shelters relatives on mattresses; her husband reads the paper and later carries water from the truck; a grocer leans on his counter and later sweeps up glass; an older man reads in the mosque, which in wartime shelters a family from Beit Hanoun. These are subtitles only, written for this game.
+
 ## Performance and limitations
 
 The script uses colloquial Palestinian Arabic with English translations. Regional vocabulary, pronunciation and conversational rhythm vary. A Gazan speaker has yet to review this rendition. It is a synthetic dub, with shared base voices and audible limitations in accent, emphasis and timing.

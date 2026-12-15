@@ -11,6 +11,18 @@ const ROOMS={
 # UNOSAT damage level of the building in wartime (0 before the war).
 var damage=0
 var hole=null
+# People living or working in the room. Each can be spoken to (E), with
+# replies chosen by number; the lines change in wartime (data/rooms.json).
+static var lines_data={}
+var occupants=[]
+var near=-1
+var speaking=-1
+var lines=[]
+var line=0
+var options=[]
+var choosing=false
+var ending=false
+var reading=0.
 const TEAL=Color("246059")
 const AZURE=Color("214163")
 const RED=Color("88392d")
@@ -115,6 +127,7 @@ func build(key,label,seed_value,lighting,sky,war_level=0):
 		"shop": shop()
 		"lobby": lobby()
 		"home": home()
+	cast(key)
 	if damage>0:
 		match key:
 			"home": war_home(damage)
@@ -210,6 +223,7 @@ func walk(city,dt):
 			city.foot.play()
 	city.camera.position=position+eye
 	city.camera.basis=Basis(Y,yaw)*Basis(X,pitch)
+	tend(city.camera.global_position,-city.camera.global_basis.z,dt)
 	if mirror_camera:
 		var reflect_y=Basis(X,-Y,Z)
 		var orientation=reflect_y*city.camera.basis*reflect_y
@@ -857,3 +871,169 @@ func war_shop(level):
 		var a=rng.randf()*TAU
 		solid(at+Y*.05,Vector3(cos(a),0,sin(a))*.14,Y*.05,Vector3(-sin(a),0,cos(a))*.09,[Color("b55835"),Color("c68a40"),Color("677344"),IVORY][k%4])
 	for k in 3: scan_prop("plastic_crate_02",Vector3(-1.5+k*1.1,0,1.2+k*.4),rng.randf()*TAU,Vector3(0,0,(k%2)*1.4))
+
+func cast(key):
+	# Who is here and what they are doing, before and during the war.
+	var war=damage>0
+	match key:
+		"home":
+			if war:
+				occupant(Vector3(4.05,0,-.55),PI/2,"mother","hug",5,0,1,.14)
+				var carrier=occupant(Vector3(-1.2,0,2.45),-PI/2,"father","",10,1,2)
+				carrier.path=[Vector3(-1.2,0,2.45),Vector3(2.3,0,1.95)]
+				occupant(Vector3(-3.7,0,-.9),-PI/2,"","hug",14,1,2,0.,.62)
+			else:
+				occupant(Vector3(-2.6,0,-4.92),0.,"mother","cook",5,0,1)
+				occupant(Vector3(4.22,0,.3),PI/2,"father","read",3,1,2,.57)
+		"shop":
+			if war:
+				occupant(Vector3(.6,0,-1.1),PI+.4,"grocer","sweep",11,1,0)
+			else:
+				occupant(Vector3(0,0,-3.3),PI,"grocer","lean",11,1,0)
+				var shopper=occupant(Vector3(-1.8,0,2.1),PI/2,"customer","browse",9,0,1)
+				shopper.path=[Vector3(-1.8,0,2.1),Vector3(-1.8,0,-1.)]
+		"hall":
+			if war:
+				occupant(Vector3(3.7,0,-.4),PI/2,"shelter","hug",7,0,1,.14)
+				occupant(Vector3(3.6,0,1.),PI/2,"","hug",12,1,2,0.,.6)
+			else:
+				scan_prop("plastic_monobloc_chair_01",Vector3(-2.4,0,-1.6),-PI/2+.5)
+				occupant(Vector3(-2.4,0,-1.6),-PI/2+.5,"elder","read",3,1,2,.44)
+
+func occupant(p,facing,role,activity,look,gender,style,seat=.45,size=1.):
+	var b=preload("res://walker.gd").new()
+	b.npc=true
+	b.crew=false
+	b.variant=look
+	b.identity.gender=gender
+	b.identity.style=style
+	b.identity.tone=look%3
+	b.activity=activity
+	b.seat=seat
+	b.seated=activity in ["sit","read","hug"]
+	b.carries=damage>0 and activity==""
+	b.position=p
+	b.rotation.y=facing
+	b.base_yaw=facing
+	b.scale=Vector3.ONE*size
+	add_child(b)
+	b.collision_layer=0
+	b.collision_mask=0
+	var o={"body":b,"role":role,"path":[],"wait":0.}
+	occupants.append(o)
+	if activity not in ["","browse"]: obstacle(p,.55,.55)
+	return o
+
+func tend(eye_at,forward,dt):
+	near=-1
+	var best=2.8
+	for i in occupants.size():
+		var o=occupants[i]
+		var b=o.body
+		var to=b.global_position+Y*1.1*b.scale.y-eye_at
+		var d=Vector2(to.x,to.z).length()
+		b.attention=eye_at if d<4.6 or i==speaking else null
+		b.talking=i==speaking and not choosing and not lines.is_empty() and lines[line][0]==0
+		if i==speaking or d<1.1:
+			b.walk_speed=0.
+		elif o.path.size()==2:
+			stroll(o,dt)
+		if o.role!="" and d<best and forward.dot(to.normalized())>.5:
+			best=d
+			near=i
+	if speaking>=0:
+		var b=occupants[speaking].body
+		if Vector2(b.global_position.x-eye_at.x,b.global_position.z-eye_at.z).length()>3.8:
+			end_talk()
+		elif not choosing:
+			reading-=dt
+			if reading<=0: advance()
+
+func stroll(o,dt):
+	var b=o.body
+	if o.wait>0:
+		o.wait-=dt
+		b.walk_speed=0.
+		return
+	var goal=o.path[1]
+	var flat=goal-b.position
+	flat.y=0
+	if flat.length()<.1:
+		o.path.reverse()
+		o.wait=randf_range(2.5,6.)
+		return
+	var heading=atan2(-flat.x,-flat.z)
+	b.rotation.y=lerp_angle(b.rotation.y,heading,minf(1,dt*4))
+	if absf(angle_difference(b.rotation.y,heading))<.5:
+		b.walk_speed=.95*clampf(flat.length()/.8,.35,1.)
+		b.position+=flat.normalized()*minf(flat.length(),maxf(b.gait,.12)*dt)
+	else:
+		b.walk_speed=0.
+
+func talk_data(role):
+	if lines_data.is_empty():
+		lines_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms.json"))
+	var entry=lines_data.roles[role]
+	return entry["war" if damage>0 and entry.has("war") else "peace"]
+
+func speaker_name(i=speaking):
+	if i<0: return ""
+	if lines_data.is_empty(): talk_data(occupants[i].role)
+	return lines_data.roles[occupants[i].role].name
+
+func doing(i):
+	return talk_data(occupants[i].role).doing
+
+func interact():
+	if speaking>=0:
+		advance()
+		return
+	if near<0: return
+	speaking=near
+	ending=false
+	var data=talk_data(occupants[speaking].role)
+	options=range(data.choices.size())
+	show_lines([[0,data.open]])
+
+func show_lines(rows):
+	lines=rows
+	line=0
+	choosing=false
+	reading=clampf(len(lines[0][1][1])*.065,2.4,6.5)
+
+func advance():
+	if speaking<0 or choosing: return
+	if line<lines.size()-1:
+		line+=1
+		reading=clampf(len(lines[line][1][1])*.065,2.4,6.5)
+	elif ending:
+		end_talk()
+	else:
+		choosing=true
+
+func replies():
+	# Questions not yet asked, then goodbye.
+	var data=talk_data(occupants[speaking].role)
+	var rows=[]
+	for k in options: rows.append(data.choices[k].say)
+	rows.append(lines_data.say_bye)
+	return rows
+
+func pick(k):
+	if speaking<0 or not choosing or k<0 or k>options.size(): return
+	var data=talk_data(occupants[speaking].role)
+	if k==options.size():
+		ending=true
+		show_lines([[1,lines_data.say_bye],[0,data.bye]])
+		return
+	var chosen=data.choices[options[k]]
+	options.remove_at(k)
+	var rows=[[1,chosen.say]]
+	for r in chosen.reply: rows.append([0,r])
+	show_lines(rows)
+
+func end_talk():
+	speaking=-1
+	lines=[]
+	choosing=false
+	ending=false
