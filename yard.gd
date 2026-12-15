@@ -265,7 +265,8 @@ func forward_grade():
 	sky_sun.light_energy=[2.1,2.35,1.9,.32][i]
 	e.ambient_light_energy=[.5,.55,.46,.55][i]
 	e.fog_density=[.0022,.0018,.0028,.0045][i]*(1.4 if wartime else 1.0)
-	e.volumetric_fog_density=[.0045,.0035,.007,.004][i]*(1.8 if wartime else 1.0)
+	e.volumetric_fog_density=[.003,.003,.006,.004][i]*(1.8 if wartime else 1.0)
+	e.fog_sun_scatter=[.07,.05,.14,.02][i]
 	e.volumetric_fog_albedo=Color("cdb89a") if wartime else Color("e2dccb")
 	e.tonemap_exposure=[.92,.86,.98,1.2][i]
 	e.adjustment_contrast=1.12 if wartime else 1.08

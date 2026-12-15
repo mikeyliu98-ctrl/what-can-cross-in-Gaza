@@ -94,7 +94,7 @@ void fragment() {
 	col = mix(col, vec3(.5,.48,.45)*(.85+.3*fine), war*(.25+.3*grit));
 	vec3 debris = texture(rubble, ground * .5).rgb;
 	vec3 debris_nr = texture(rubble_nr, ground * .5).rgb;
-	float strewn = war * smoothstep(.66, .8, grit * .8 + .3 * damage + .3 * (fine - .5) + .3 * smoothstep(.3, .5, across)) * (1. - fade * .5);
+	float strewn = war * smoothstep(.6, .78, grit * .8 + .3 * damage + .3 * (fine - .5) + .3 * smoothstep(.3, .5, across)) * (1. - fade * .5);
 	col = mix(col, debris * .85, strewn);
 	relief_uv = mix(relief_uv, ground * .5, step(.5, strewn));
 	scan = mix(scan, debris_nr, step(.5, strewn));

@@ -179,7 +179,12 @@ func run():
 	city.world.toggle_layer()
 	await settle()
 	check(city.world.wartime and city.doorway.is_empty(),"No historical visits in wartime")
-	check(city.live.values().all(func(tile):return tile.doors.is_empty() and tile.replaced.is_empty()),"Wartime keeps original footprint indices")
+	check(city.live.values().all(func(tile):return tile.doors.is_empty()),"No landmark doors in wartime")
+	var ruins=[]
+	for tile in city.live.values():
+		for model in tile.get_children():
+			if model.get("ruined")!=null: ruins.append(model)
+	check(not ruins.is_empty() and ruins.all(func(model):return model.ruined),"Wartime shows landmarks as ruins")
 	city.player.position=Vector3(city.sites[0].x,.04,city.sites[0].z)
 	city.world.toggle_layer()
 	await settle()

@@ -3,10 +3,14 @@ render_mode cull_disabled;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D patina : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D plaster_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D ashlar_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
 #include "res://detail.gdshaderinc"
 uniform vec3 room_size=vec3(0.);
 uniform bool mirrored_bath=false;
+// Wartime: walls broken off along a ragged line near this height (metres),
+// soot above openings and grey dust over everything.
+uniform float ruin=0.;
+uniform float ruin_seed=0.;
+uniform bool scorched=false;
 global uniform float night;
 global uniform float dusk;
 global uniform float war;
@@ -32,6 +36,19 @@ float edge(vec2 p) {
 
 void fragment(){
 	if(mirrored_bath && local.y<.51) discard;
+	float broken_top=1e6;
+	if(ruin>0.){
+		// Ragged courses: coarse slumps along the wall with blocky steps.
+		float u=(abs(local.x)>abs(local.z)?local.z*.7+local.x*.3:local.x*.7+local.z*.3)+ruin_seed*7.;
+		float slump=hash(vec2(floor(u/3.1),ruin_seed));
+		float next=hash(vec2(floor(u/3.1)+1.,ruin_seed));
+		float coarse=mix(slump,next,smoothstep(.2,.8,fract(u/3.1)));
+		float fine=hash(vec2(floor(u/(.45+.5*coarse)),ruin_seed+3.));
+		float grit=texture(grain,vec2(u*.9,local.y*.2)).r;
+		broken_top=ruin*(.35+1.1*coarse)+.32*fine+.35*(grit-.5);
+		broken_top=mix(broken_top,floor(broken_top/.42)*.42+.2,.6);
+		if(local.y>broken_top) discard;
+	}
 	int kind=int(UV.x+.5);
 	vec3 c=COLOR.rgb;
 	vec3 norm=FRONT_FACING?NORMAL:-NORMAL;
@@ -66,7 +83,7 @@ void fragment(){
 		float block=hash(floor(stones));
 		float runoff=texture(patina,plane*vec2(.73,.076)).g;
 		float grime=(1.-smoothstep(.14,.66,runoff))*(.36+.64*wear);
-		c*=mix(.77,1.15,block)*(.76+.39*surface)*(.75+.34*wear);
+		c*=mix(.86,1.08,block)*(.78+.34*surface)*(.75+.34*wear)*vec3(1.05,1.,.9);
 		c*=vec3(1.,.951+.061*block,.914+.115*block)*(1.-.2*grime);
 		c=mix(c,vec3(.31,.345,.19),.29*grime*(1.-smoothstep(.04,1.21,local.y)));
 		c=mix(c,vec3(.39,.335,.28),close*(1.-mortar)*.71);
@@ -122,12 +139,22 @@ void fragment(){
 		metal=.24;
 		relief=0.;
 	} else c*=.81+.25*surface+.095*wear;
-	// Photo-scanned relief: sandstone ashlar on stone, cracked render elsewhere.
+	// Photo-scanned relief from the cracked render scan, finer on stone.
 	if(kind!=3 && kind!=8){
-		vec2 scan_uv=kind==1?plane/3.:plane*.55;
-		vec3 scan=kind==1?texture(ashlar_nr,scan_uv).rgb:texture(plaster_nr,scan_uv).rgb;
-		norm=scan_relief(norm,VERTEX,scan_uv,scan.rg,(kind==1?1.5:1.1)*(.3+.7*close));
+		// Stone takes the scan at a finer scale so it reads as tooled grain
+		// inside the drawn courses rather than as a second set of joints.
+		vec2 scan_uv=plane*(kind==1?.9:.55);
+		vec3 scan=texture(plaster_nr,scan_uv).rgb;
+		norm=scan_relief(norm,VERTEX,scan_uv,scan.rg,(kind==1?1.4:1.1)*(.3+.7*close));
 		if(rough>.6) rough=.62+.34*scan.b;
+	}
+	if(scorched){
+		// Burnt edges along the break, soot streaks and settled dust.
+		float burn=ruin>0.?smoothstep(broken_top-2.2,broken_top,local.y):0.;
+		float soot=smoothstep(.45,.8,texture(patina,plane*vec2(.31,.09)+ruin_seed).r);
+		c*=1.-.55*max(burn*(.5+.5*soot),soot*.35);
+		c=mix(c,vec3(.55,.53,.5)*(.8+.4*surface),.22+.2*wear);
+		glow=vec3(0.);
 	}
 	vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
 	vec3 u=cross(dy,norm), v=cross(norm,dx);

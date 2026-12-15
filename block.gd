@@ -661,7 +661,7 @@ func bunting(a,b,dir,side,width):
 			var e1=s0.lerp(s1,(k+1)/6.0)-UP*sin((k+1)/6.0*PI)*.7
 			quad(props,e0,e1,e1+UP*.02,e0+UP*.02,Color("2a2a2a"),1,1,dir)
 
-func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
+func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16,sandstone=false):
 	# A heap of broken concrete pushed aside, with bent rebar.
 	if st==null: st=props
 	var heap=local_rng.randf_range(1.2,2.4)*size
@@ -674,14 +674,14 @@ func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
 			var tilt=(UP+piece*local_rng.randf_range(-.9,.9)+side*local_rng.randf_range(-.5,.5)).normalized()
 			var across=tilt.cross(piece).normalized()
 			var at=p+dir*t*heap*.8+side*local_rng.randf_range(-.5,.5)*size+UP*(1.-absf(t))*.45*size
-			slab(at,(piece-tilt*piece.dot(tilt)).normalized()*w,tilt*.09,across*w*.6,Color("8f897d")*local_rng.randf_range(.8,1.08),st)
+			slab(at,(piece-tilt*piece.dot(tilt)).normalized()*w,tilt*.09,across*w*.6,(Color("a8957a") if sandstone else Color("8f897d"))*local_rng.randf_range(.8,1.08),st)
 	for k in int(chunks*sqrt(size)):
 		var r=local_rng.randf_range(.07,.36)
 		var off=dir*local_rng.randf_range(-heap,heap)+side*local_rng.randf_range(-.7,.7)*size
 		var lift=maxf(0,(1-off.length()/heap))*.6*size
 		var chunk_dir=dir.rotated(UP,local_rng.randf()*TAU)
 		var flat=local_rng.randf_range(.25,.7)
-		var tone=[Color("8a8478"),Color("a39d90"),Color("6f6a61"),Color("b3a58c")][local_rng.randi()%4]
+		var tone=([Color("b9a27e"),Color("a48d6a"),Color("cdb995"),Color("8f7b5e")] if sandstone else [Color("8a8478"),Color("a39d90"),Color("6f6a61"),Color("b3a58c")])[local_rng.randi()%4]
 		slab(p+off+UP*(r*flat+lift),chunk_dir*r,(UP+chunk_dir*local_rng.randf_range(-.4,.4)).normalized()*r*flat,chunk_dir.cross(UP)*r*local_rng.randf_range(.5,1.1),tone*local_rng.randf_range(.8,1.1),st)
 	for k in 4:
 		var base=p+dir*local_rng.randf_range(-heap*.6,heap*.6)+UP*.4*size
@@ -924,24 +924,50 @@ func street_lamp(base,inward,dir):
 func prepare(tree_meshes,low_detail):
 	trees=tree_meshes
 	distant=low_detail
-	if not wartime:
-		for site in Landmark.sites:
-			if site.tile!=tile_key: continue
-			if site.has("replace"): replaced.append(int(site.replace))
-			var model=Landmark.new()
-			model.build(site,distant,trees)
-			add_child(model)
-			if not distant:
-				var p=Landmark.approach(site,.3)
-				var door_pos=Vector3(p.x,0,p.y)
-				add_door(door_pos,model.basis.z,site.id,0)
-				if site.id=="market":
-					var other=model.position-model.basis.z*(site.depth*.5+.3)
-					add_door(other,-model.basis.z,site.id,1)
-					lamps_near.append([other-model.basis.z*1.65+UP*3.48,Color("ffdaa2")])
-				lamps_near.append([door_pos+model.basis.z*1.65+UP*3.48,Color("ffd6a2")])
+	var ruins=[]
+	for site in Landmark.sites:
+		if site.tile!=tile_key: continue
+		if site.has("replace"): replaced.append(int(site.replace))
+		var model=Landmark.new()
+		model.build(site,distant,trees,wartime)
+		add_child(model)
+		if wartime:
+			# Landmarks are shown as they stood after the bombardment, without
+			# doors, lamps or signs.
+			ruins.append(site)
+			continue
+		if not distant:
+			var p=Landmark.approach(site,.3)
+			var door_pos=Vector3(p.x,0,p.y)
+			add_door(door_pos,model.basis.z,site.id,0)
+			if site.id=="market":
+				var other=model.position-model.basis.z*(site.depth*.5+.3)
+				add_door(other,-model.basis.z,site.id,1)
+				lamps_near.append([other-model.basis.z*1.65+UP*3.48,Color("ffdaa2")])
+			lamps_near.append([door_pos+model.basis.z*1.65+UP*3.48,Color("ffd6a2")])
 	for st in [wall,roads,props,lamps,pools,ruin,contact,stone_st]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for site in ruins:
+		landmark_rubble(site)
+
+func landmark_rubble(site):
+	# Fallen sandstone spills from the broken walls and fills the halls.
+	if distant: return
+	var height=Landmark.RUIN_HEIGHT[site.id]
+	var rng_ruin=RandomNumberGenerator.new()
+	rng_ruin.seed=hash(site.id)+5
+	var yaw=deg_to_rad(site.yaw)
+	var along=Vector3(cos(yaw),0,-sin(yaw))
+	var outward=Vector3(sin(yaw),0,cos(yaw))
+	var center=Vector3(site.x,0,site.z)
+	var heaps=3 if height<=0. else int(clampf(site.width*site.depth/30.,6,22))
+	for k in heaps:
+		var inside=rng_ruin.randf()<.7
+		var reach=Vector2(site.width,site.depth)*(.42 if inside else .62)
+		var at=center+along*rng_ruin.randf_range(-reach.x,reach.x)+outward*rng_ruin.randf_range(-reach.y,reach.y)
+		if height<=0.: at=center+outward*(site.depth*.5+rng_ruin.randf_range(1.,3.))+along*rng_ruin.randf_range(-site.width*.4,site.width*.4)
+		var size=rng_ruin.randf_range(2.6,4.0) if height>0. else rng_ruin.randf_range(1.2,1.8)
+		rubble(at,along.rotated(UP,rng_ruin.randf_range(-.6,.6)),outward,rng_ruin,ruin,size,22,true)
 
 func build_slice(data,materials,scenery,deadline):
 	if building_index==0 and street_index==0 and tile_damage.is_empty() and wartime:

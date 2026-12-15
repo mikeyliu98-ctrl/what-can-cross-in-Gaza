@@ -22,8 +22,18 @@ func collider(p,w,h,d):
 	shape.shape.size=Vector3(w,h,d)
 	add_child(shape)
 
-func build(data,distant,trees):
+# Wartime state of each landmark as reported from late 2023 (UNESCO damage
+# assessments and press reports): the Omari Mosque, Hammam al-Samra and Qasr
+# al-Basha largely destroyed, the Qaisariya market and Sayed Hashim Mosque
+# damaged, and St Porphyrius standing beside its collapsed hall. The value
+# is the height in metres where the broken walls end (0 keeps the building
+# standing, scorched and dusted).
+const RUIN_HEIGHT={"omari":4.2,"bath":2.0,"palace":5.2,"market":3.0,"hashim":5.6,"church":0.0}
+var ruined=false
+
+func build(data,distant,trees,war=false):
 	site=data
+	ruined=war
 	low=distant
 	position=Vector3(data.x,0,data.z)
 	rotation.y=deg_to_rad(data.yaw)
@@ -57,7 +67,7 @@ func build(data,distant,trees):
 		"bath": bath(entry)
 		"market": market(entry)
 		"hashim": hashim(entry)
-	if not low:
+	if not low and not ruined:
 		for j in [-1,1]:
 			var arm=entry+X*j*minf(half-.35,3.38)+Y*(3.28 if data.id=="bath" else 4.12)
 			beam(arm,arm+Z*.83,.066,IRON,BRASS)
@@ -69,7 +79,13 @@ func build(data,distant,trees):
 		var plaque_y={"market":5.06,"bath":3.92,"hashim":5.48}.get(data.id,2.14)
 		plaque(data.arabic,entry+Vector3(plaque_x,plaque_y,.48),3.7)
 		forecourt(entry)
-	bake()
+	var view=bake()
+	if ruined:
+		var broken=view.material_override.duplicate()
+		broken.set_shader_parameter("ruin",RUIN_HEIGHT[data.id])
+		broken.set_shader_parameter("ruin_seed",float(hash(data.id)%97))
+		broken.set_shader_parameter("scorched",true)
+		view.material_override=broken
 
 func forecourt(entry):
 	var reach={"palace":14.,"omari":12.,"hashim":6.,"bath":3.4,"market":4.3,"church":8.}[site.id]
