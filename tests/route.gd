@@ -47,6 +47,7 @@ func move(k,until):
 func run():
 	graphical=DisplayServer.get_name()!="headless"
 	game=load("res://mission.tscn").instantiate()
+	game.journal_path="user://route-test-%d.cfg"%OS.get_process_id()
 	root.add_child(game)
 	game.links=func(url): opened.append(url); return OK
 	await snap("title")
@@ -68,12 +69,12 @@ func run():
 		await move(KEY_D,func(): return game.near_bed())
 		press(KEY_E)
 		if j==1:
-			await move(KEY_W,func(): return game.player.position.z<0.5)
+			await move(KEY_W,func(): return game.truck.to_local(game.player.position).z<0.5)
 	check(game.book.ids("truck").size()==3,"three positions filled")
 	press(KEY_T)
 	await snap("load")
 	press(KEY_F)
-	await move(KEY_W,func(): return game.truck.position.z<=-90)
+	await move(KEY_W,func(): return game.route.offset(1,game.truck.position).z<.05)
 	await snap("crossing")
 	press(KEY_F)
 	check(game.page=="border","parking at crossing")
@@ -84,7 +85,7 @@ func run():
 	game.action("transfer")
 	game.action("play")
 	press(KEY_F)
-	await move(KEY_W,func(): return game.truck.position.z<=-166)
+	await move(KEY_W,func(): return game.route.offset(2,game.truck.position).z<4.)
 	await move(KEY_SPACE,func(): return abs(game.speed)<0.1)
 	press(KEY_F)
 	await snap("arrival")
@@ -117,10 +118,12 @@ func run():
 	check(opened==["https://donate.wfp.org/1243/donation/regular?campaign=5392"],"campaign selected")
 	game.action("sources")
 	await snap("sources")
-	game.audio.stop()
-	game.engine.stop()
+	for audio in [game.engine,game.audio,game.speech,game.city.wind,game.city.foot]:
+		audio.stop()
 	game.queue_free()
-	OS.delay_msec(300)
-	await process_frame
+	# Let the dummy mixer and scene tree retire their last references.
+	for i in 6:
+		await process_frame
+		OS.delay_msec(15)
 	print("Failures: ",failures)
 	quit(failures)

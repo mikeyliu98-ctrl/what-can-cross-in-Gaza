@@ -49,20 +49,59 @@ var building_index=0
 static var infill_db
 var infill_level=-1
 var blade_signs=0
-var lanes=[]
+# Only streets whose padded bounds overlap a tile cell can face a wall.
+# The padding includes the original verge test, even across a cell seam.
+const DETAIL_CELL=40.
+var lane_cells={}
+var detail_cells={}
+var uploads=[]
+var finish_stage=0
+var ground_index=0
 # Photo-scanned CC0 props from Poly Haven (models/), drawn as one multimesh
 # per kind and tile. Wartime pieces sit in their own layer.
 static var scan_meshes={}
 var scans={}
 var scans_war={}
 
+func index_lanes(rows):
+	for row in rows:
+		var a=Vector2(row[1],row[2])
+		var b=Vector2(row[3],row[4])
+		var radius=row[0]*.5+5.5
+		var first=Vector2i(((a.min(b)-Vector2.ONE*radius)/DETAIL_CELL).floor())
+		var last=Vector2i(((a.max(b)+Vector2.ONE*radius)/DETAIL_CELL).floor())
+		var lane=[a,b,radius]
+		for x in range(first.x,last.x+1):
+			for y in range(first.y,last.y+1):
+				var key=Vector2i(x,y)
+				if not lane_cells.has(key): lane_cells[key]=[]
+				lane_cells[key].append(lane)
+
 func facing_street(p,outward):
-	# True when a mapped street runs within a few metres in front of the wall.
 	var front=Vector2(p.x+outward.x*2.0,p.z+outward.z*2.0)
-	for row in lanes:
-		var q=Geometry2D.get_closest_point_to_segment(front,Vector2(row[1],row[2]),Vector2(row[3],row[4]))
-		if q.distance_to(front)<row[0]*.5+5.5: return true
+	var key=Vector2i((front/DETAIL_CELL).floor())
+	for lane in lane_cells.get(key,[]):
+		var q=Geometry2D.get_closest_point_to_segment(front,lane[0],lane[1])
+		if q.distance_to(front)<lane[2]: return true
 	return false
+
+# Keep large walls and road surfaces together. Small fittings and debris
+# dominate vertex count, so give each cluster its own frustum and shadow
+# bounds. No geometry is clipped when a building straddles the boundary.
+func detail_at(at):
+	if distant: return
+	var key=Vector2i((at/DETAIL_CELL).floor())
+	if not detail_cells.has(key):
+		if not detail_cells.is_empty():
+			props=SurfaceTool.new()
+			ruin=SurfaceTool.new()
+			props.begin(Mesh.PRIMITIVE_TRIANGLES)
+			ruin.begin(Mesh.PRIMITIVE_TRIANGLES)
+		detail_cells[key]=[props,ruin]
+	else:
+		props=detail_cells[key][0]
+		ruin=detail_cells[key][1]
+
 var street_index=0
 
 func vertex(st,p,u,v):
@@ -119,7 +158,8 @@ func add_door(p,n,kind,seed_value,war_level=0,width=0.0):
 func building(row):
 	if building_index in replaced: return
 	# A facade has the same height and colour at both detail levels.
-	rng.seed=hash(row)
+	var row_hash=hash(row)
+	rng.seed=row_hash
 	var ring=PackedVector2Array()
 	for i in range(1,row.size(),2):
 		ring.append(Vector2(row[i],row[i+1]))
@@ -127,6 +167,7 @@ func building(row):
 	for pt in ring:
 		centroid+=pt
 	centroid/=ring.size()
+	detail_at(centroid)
 	var floors=int(row[0])
 	if floors==0:
 		floors=1+rng.randi_range(0,4)
@@ -139,7 +180,7 @@ func building(row):
 	var tops=[]
 	if wartime:
 		var war_rng=RandomNumberGenerator.new()
-		war_rng.seed=hash(row)+53
+		war_rng.seed=row_hash+53
 		# UNOSAT, 11 October 2025: 4 destroyed, 3 severe, 2 moderate, 1 possible.
 		level=int(tile_damage.get("b",{}).get(str(building_index),0)) if infill_level<0 else infill_level
 		tone.a=level/4.0
@@ -167,7 +208,7 @@ func building(row):
 		points.append(Vector3(v.x,-.08,v.y))
 	var center=Vector3(centroid.x,0,centroid.y)
 	var mosque=building_index in mosques.get(tile_key,[])
-	var style=hash(row)%7
+	var style=row_hash%7
 	for i in ring.size():
 		var a=points[i-1]
 		var b=points[i]
@@ -200,13 +241,13 @@ func building(row):
 			# those UNOSAT rates severely damaged or destroyed are shut.
 			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var kind="hall" if mosque else ("shop" if style in [0,2,6] else "home")
-			add_door(threshold,outward,kind,hash(row),maxi(1,level) if wartime else 0,length/bays*.494)
+			add_door(threshold,outward,kind,row_hash,maxi(1,level) if wartime else 0,length/bays*.494)
 		if not frontage and ruin_state==0 and level<2:
 			continue
 		if kitted:
 			# The kit models its own sills, frames, balconies, air
 			# conditioners and parapet; only signs and awnings stay below.
-			kit.facade(a,b,outward,floors,bays,entry,style,tone,level,"shop" if style in [0,2,6] else "home",hash(row)+i,wartime)
+			kit.facade(a,b,outward,floors,bays,entry,style,tone,level,"shop" if style in [0,2,6] else "home",row_hash+i,wartime)
 		elif entry>0:
 			var threshold=a.lerp(b,entry/bays)+UP*.08
 			var span=dir*length/bays*.247
@@ -232,7 +273,7 @@ func building(row):
 					var point=head-UP*.19
 					quad(props,point,end+UP*.19,end+UP*.216,point+UP*.026,brass,1,1,outward)
 				# Planters sit beside, never in front of, the opening.
-				if not mosque and (hash(row)+i)%3==0:
+				if not mosque and (row_hash+i)%3==0:
 					var pot=threshold-dir*(span.length()+.39)+outward*.36+UP*.03
 					ornaments.place(Souq.CLAY_POT,pot,outward)
 			if length>6. and style in [0,1,3,4,5]:
@@ -265,7 +306,7 @@ func building(row):
 				label.outline_size=0
 				label.double_sided=false
 				label.modulate=Color("f1e7c7")
-				label.text=["مخبز الحارة","مكتبة","خضار وفواكه","حلويات","خياطة","بقالة"][hash(row)%6]
+				label.text=["مخبز الحارة","مكتبة","خضار وفواكه","حلويات","خياطة","بقالة"][row_hash%6]
 				label.position=board+outward*.115
 				label.rotation.y=atan2(outward.x,outward.z)
 				label.visibility_range_end=75
@@ -306,7 +347,7 @@ func building(row):
 					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
 		if not kitted: wall_life(a,dir,outward,length,floors,i)
 		if historic and level<2 and entry>0 and not mosque and style in [0,2,6]:
-			souq_front(a,dir,outward,length,bays,entry,hash(row)+i)
+			souq_front(a,dir,outward,length,bays,entry,row_hash+i)
 		if wartime and level>=2: war_wall(a,b,dir,outward,length,floors)
 		if rng.randf()<.28 and not kitted:
 			var drain=a+dir*.43+height*.5+outward*.12
@@ -876,6 +917,7 @@ func street(row,index,scenery):
 	var road_level=int(tile_damage.get("r",{}).get(index,0)) if wartime else 0
 	quad(roads,a-crossway-along,a+crossway-along,b+crossway+along,b-crossway+along,Color(.5 if historic else (1.0 if paved else 0.0),damage,road_level/4.0))
 	if distant: return
+	detail_at(Vector2(a.x+b.x,a.z+b.z)*.5)
 	var length=a.distance_to(b)
 	if historic and length>8: cable_bundle(a,b,dir,side,width,length)
 	if historic and length>8: lane_life(a,b,dir,side,width,length)
@@ -1000,6 +1042,7 @@ func prepare(tree_meshes,low_detail):
 	# with the first vertex, so initialise UV2 even for an unflagged bay.
 	wall.set_uv2(Vector2(-1,1))
 	for site in ruins:
+		detail_at(Vector2(site.x,site.z))
 		landmark_rubble(site)
 
 func landmark_rubble(site):
@@ -1026,7 +1069,8 @@ func build_slice(data,materials,scenery,deadline):
 		if damage_db==null:
 			damage_db=JSON.parse_string(FileAccess.get_file_as_string("res://data/damage.json"))
 		tile_damage=damage_db.get(tile_key,{})
-	lanes=data[0]
+	if not distant and building_index==0 and street_index==0 and finish_stage==0 and lane_cells.is_empty():
+		index_lanes(data[0])
 	while building_index<data[1].size():
 		building(data[1][building_index])
 		building_index+=1
@@ -1049,16 +1093,61 @@ func build_slice(data,materials,scenery,deadline):
 		street_index+=1
 		if deadline and Time.get_ticks_usec()>=deadline: return false
 	if landmark_grounds==null: load_places()
-	for mark in landmark_grounds.get(tile_key,[]):
+	var grounds=landmark_grounds.get(tile_key,[])
+	while ground_index<grounds.size():
+		var mark=grounds[ground_index]
+		detail_at(Vector2(mark.x,mark.z))
 		landmark_ground(mark,data[0])
-	old_city_ground()
-	finish_mesh(materials)
+		ground_index+=1
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	# Upload a bounded group of surfaces at a time. The city still swaps
+	# the entire block atomically, including all its doors and colliders.
+	if finish_stage==0:
+		old_city_ground()
+		lane_cells.clear()
+		uploads=detail_cells.values()
+		detail_cells.clear()
+		finish_base(materials)
+		finish_stage=1
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	while not uploads.is_empty():
+		var chunk=uploads.pop_back()
+		finish_detail(chunk[0],materials[2],false)
+		finish_detail(chunk[1],null,true)
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	if finish_stage==1:
+		if kit!=null: kit.build(self)
+		ornaments.build(self)
+		finish_stage=2
+		if deadline and Time.get_ticks_usec()>=deadline: return false
+	if not finish_scans(deadline): return false
+	finish_collision()
 	return true
 
-func finish_mesh(materials):
+func finish_detail(surface,material,damaged):
+	var arrays=surface.commit_to_arrays()
+	surface.clear()
+	if arrays[Mesh.ARRAY_VERTEX]==null: return
+	if damaged:
+		if ruin_material==null:
+			ruin_material=ShaderMaterial.new()
+			ruin_material.shader=preload("res://rubble.gdshader")
+			ruin_material.set_shader_parameter("photo",preload("res://textures/rubble.jpg"))
+			ruin_material.set_shader_parameter("photo_nr",preload("res://textures/rubble_nr.jpg"))
+		material=ruin_material
+	var view=MeshInstance3D.new()
+	view.mesh=ArrayMesh.new()
+	view.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	view.mesh.surface_set_material(0,material)
+	if damaged:
+		view.visible=wartime
+		view.add_to_group("war_detail")
+	add_child(view)
+
+func finish_base(materials):
 	var mesh=ArrayMesh.new()
 	var idx=0
-	for st in [wall,roads,props]:
+	for st in ([wall,roads,props] if distant else [wall,roads]):
 		var arrays=st.commit_to_arrays()
 		if arrays[Mesh.ARRAY_VERTEX]!=null:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -1089,13 +1178,18 @@ func finish_mesh(materials):
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			mesh.surface_set_material(mesh.get_surface_count()-1,pair[1])
 		pair[0].clear()
-	var view=MeshInstance3D.new()
-	view.mesh=mesh
-	add_child(view)
-	if kit!=null: kit.build(self)
-	ornaments.build(self)
-	for layer in [scans,scans_war]:
-		for kind in layer:
+	if mesh.get_surface_count():
+		var view=MeshInstance3D.new()
+		view.mesh=mesh
+		add_child(view)
+	if distant: finish_detail(ruin,null,true)
+
+func finish_scans(deadline):
+	# A first visit may load several unique scanned models. Yield safely
+	# between kinds while retaining every transform in the pending block.
+	for damaged in [false,true]:
+		var layer=scans_war if damaged else scans
+		for kind in layer.keys():
 			for part in scan_mesh(kind):
 				var mm=MultiMesh.new()
 				mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -1108,28 +1202,15 @@ func finish_mesh(materials):
 				view_mm.visibility_range_end=75
 				view_mm.visibility_range_end_margin=8
 				view_mm.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				if layer==scans_war:
+				if damaged:
 					view_mm.visible=wartime
 					view_mm.add_to_group("war_detail")
 				add_child(view_mm)
-	scans.clear()
-	scans_war.clear()
-	var ruin_arrays=ruin.commit_to_arrays()
-	ruin.clear()
-	if ruin_arrays[Mesh.ARRAY_VERTEX]!=null:
-		var ruin_mesh=ArrayMesh.new()
-		ruin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ruin_arrays)
-		if ruin_material==null:
-			ruin_material=ShaderMaterial.new()
-			ruin_material.shader=preload("res://rubble.gdshader")
-			ruin_material.set_shader_parameter("photo",preload("res://textures/rubble.jpg"))
-			ruin_material.set_shader_parameter("photo_nr",preload("res://textures/rubble_nr.jpg"))
-		ruin_mesh.surface_set_material(0,ruin_material)
-		var ruin_view=MeshInstance3D.new()
-		ruin_view.mesh=ruin_mesh
-		ruin_view.visible=wartime
-		ruin_view.add_to_group("war_detail")
-		add_child(ruin_view)
+			layer.erase(kind)
+			if deadline and Time.get_ticks_usec()>=deadline: return false
+	return true
+
+func finish_collision():
 	if collision.size():
 		var shape=ConcavePolygonShape3D.new()
 		shape.backface_collision=true
@@ -1720,15 +1801,23 @@ func old_city_ground():
 	var parts=tile_key.split("_")
 	if parts.size()!=2: return
 	var origin=Vector2(int(parts[0]),int(parts[1]))*160.0
+	# Keep the original ten metre boundary samples and horizontal UVs.
+	# Paver shading uses world coordinates, so a contiguous strip can be
+	# drawn with one quad rather than sixteen coplanar patches.
 	var step=10.0
 	for i in 16:
-		for j in 16:
+		var start=-1
+		for j in 17:
 			var c=origin+Vector2(i+.5,j+.5)*step
-			if not old_city(c): continue
-			var p=Vector3(origin.x+i*step,.004,origin.y+j*step)
+			if j<16 and old_city(c):
+				if start<0: start=j
+				continue
+			if start<0: continue
+			var p=Vector3(origin.x+i*step,.004,origin.y+start*step)
 			var q=Vector3(step,0,0)
-			var r=Vector3(0,0,step)
-			quad(roads,p,p+q,p+q+r,p+r,Color(.5,.3,0),1,1,UP)
+			var r=Vector3(0,0,step*(j-start))
+			quad(roads,p,p+q,p+q+r,p+r,Color(.5,.3,0),1,j-start,UP)
+			start=-1
 
 func souq_front(a,dir,outward,length,bays,entry,local_seed):
 	# Ground floor bays become shops: a shutter box over each opening, some

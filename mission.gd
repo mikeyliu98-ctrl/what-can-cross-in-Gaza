@@ -6,9 +6,15 @@ const DONATE = "https://donate.wfp.org/1243/donation/regular?campaign=5392"
 const FALLBACK = "https://www.wfp.org/support-us/stories/palestine-food-parcel"
 var shift = 0
 var book = Ledger.new()
-var world = Yard.new()
+var world
+var city
+var route=preload("res://dispatch_route.gd").new()
+var sites_root
+var chosen_stop=2
+var journal_path="user://journal.cfg"
+var wreckage
 var ui = PanelUI.new()
-var cam = Camera3D.new()
+var cam
 var truck
 var player
 var preview_turn=0.0
@@ -20,6 +26,7 @@ var cart
 var straps
 var bodies = {}
 var carried = []
+var held_angles={}
 var plan = [0,0,0]
 var planning_note = ""
 var arrived = -1
@@ -83,31 +90,116 @@ func _ready():
 	cfg.load("user://settings.cfg")
 	for k in options:
 		options[k] = cfg.get_value("effects",k,options[k])
-	add_child(world)
-	add_child(cam)
-	add_child(fill)
-	fill.omni_range=3.0
-	fill.light_color=Color("ffede0")
-	fill.light_energy=.75
 	add_child(speech)
 	add_child(audio)
 	add_child(engine)
 	engine.stream = sound(56,0.5,true)
 	engine.volume_db = -25
-	world.build(book.sites)
-	truck = world.truck()
-	player = preload("res://walker.gd").new()
+	add_child(ui)
+	ui.game=self
+	if city:
+		adopt_city()
+		fill.free()
+		return
+	# A compact title backdrop. The playable shift is built on city.tscn.
+	world=Yard.new()
+	add_child(world)
+	world.preview()
+	truck=world.truck()
+	player=preload("res://walker.gd").new()
 	world.add_child(player)
 	player.position=Vector3(-3,0,2)
-	cart = world.cart(player)
-	straps = world.belts(truck)
-	for id in book.crates:
-		bodies[id] = world.crate(world,id,book.cargo[id[0]])
-		reset_crate(id)
-	cam.fov = 43
+	cam=Camera3D.new()
+	world.add_child(cam)
+	world.add_child(fill)
+	fill.omni_range=3.
+	fill.light_color=Color("ffede0")
+	fill.light_energy=.75
+	cargo()
 	camera_pose()
-	add_child(ui)
-	ui.game = self
+
+func adopt_city():
+	world=city.world
+	truck=city.truck
+	player=city.player
+	cam=city.camera
+
+func cargo():
+	cart=world.cart(player)
+	straps=world.belts(truck)
+	for id in book.crates:
+		var spawn=Transform3D(truck.basis,yard_spot(id))
+		bodies[id]=world.crate(world,id,book.cargo[id[0]],spawn)
+
+func start_dispatch():
+	if not city:
+		world.free()
+		bodies.clear()
+		city=load(CITY_SCENE).instantiate()
+		city.journal_path=journal_path
+		city.shift_game=self
+		add_child(city)
+		adopt_city()
+	book=Ledger.new(shift)
+	book.coordinator=player.identity.first_name()
+	truck.transform=route.frame(0.)
+	truck.visible=true
+	truck.collision_layer=1
+	player.position=truck.to_global(Vector3(-3,.045,2))
+	player.velocity=Vector3.ZERO
+	player.collision_layer=4
+	player.visible=true
+	yaw=truck.rotation.y
+	player.rotation.y=yaw
+	city.begin_shift(self)
+	sites_root=load("res://dispatch_sites.gd").new()
+	world.add_child(sites_root)
+	sites_root.build(city,route,book)
+	cargo()
+	cam.current=true
+	camera_pose()
+	tell("Load crates beside the truck    /    Tab   City map")
+
+func leave_dispatch(cancelled=false):
+	audio.stop()
+	engine.stop()
+	speech.cue("")
+	if not cancelled:
+		for item in bodies.values(): item.queue_free()
+		for item in [cart,straps,sites_root,effect,wreckage]:
+			if is_instance_valid(item): item.queue_free()
+		bodies.clear()
+		world.smoke.clear()
+		# The truck disappears when the shift ends. Its centre has
+		# already been checked for clearance during the drive.
+		if driving: player.position=truck.position+Vector3.UP*.06
+		city.heading=yaw
+	city.release_shift(cancelled)
+	if get_parent()==city:
+		queue_free()
+	else:
+		# The original title node remains the owner of the city. Hand all
+		# input and simulation to it when the player goes off duty.
+		ui.hide()
+		set_process_input(false)
+		set_physics_process(false)
+
+func target_stop():
+	if book.entry!="Cleared": return 0 if chosen_stop==0 else 1
+	if chosen_stop==5 and book.sites[2].access=="Pending": return 4
+	return chosen_stop
+
+func select_stop(index):
+	if index<0 or index>=route.DISTANCES.size(): return
+	chosen_stop=index
+	ui.queue_redraw()
+
+func next_request():
+	for i in [0,1,2]:
+		var site=book.sites[i]
+		if site.received<site.need and site.access in ["Open","Pending"] and book.ids("truck",site.kind):
+			chosen_stop=route.SITES[i]
+			return
 
 func sound(hz, seconds, loop=false):
 	var wave = AudioStreamWAV.new()
@@ -141,16 +233,17 @@ func tell(msg, caption="Radio tone"):
 
 func yard_spot(id):
 	var n = int(id.substr(1))-1
-	return Vector3((-1 if id[0]=="R" else 1)*(5.4+floor(n/3.0)*1.25),0.38,1.9-(n%3)*1.5)
+	var local=Vector3((-1 if id[0]=="R" else 1)*(5.4+floor(n/3.0)*1.25),0.38,1.9-(n%3)*1.5)
+	return route.frame(0.)*local if city else local
 
 func slot(id):
 	var n = book.crates[id].slot
-	return truck.position + Vector3(-0.56 if n%2==0 else 0.56,1.28,-1.03+floor(n/2.0)*1.06)
+	return truck.to_global(Vector3(-.56 if n%2==0 else .56,1.28,-1.03+floor(n/2.)*1.06))
 
 func place(id,p,frozen=false):
 	var b = bodies[id]
 	b.freeze = frozen
-	b.rotation = Vector3.ZERO
+	b.rotation = truck.rotation
 	b.position = p
 	b.linear_velocity = Vector3.ZERO
 	b.angular_velocity = Vector3.ZERO
@@ -160,30 +253,33 @@ func reset_crate(id):
 	var c = book.crates[id]
 	if c.state == "truck":
 		place(id,slot(id),strapped)
-	elif c.state == "yard":
+	elif c.state == "yard" and book.entry!="Cleared":
 		place(id,yard_spot(id))
+		if city: bodies[id].basis=route.frame(0.).basis
 	elif c.state == "held":
 		var n = book.crates.keys().find(id)
-		place(id,truck.position+Vector3(-3.5-floor(n/4.0),0.4,n%4-1.5))
+		place(id,truck.to_global(Vector3(-3.5-floor(n/4.0),.4,n%4-1.5)))
 
 func site_here():
+	if book.entry!="Cleared": return -1
 	for i in book.sites.size():
-		if abs(truck.position.z + book.sites[i].km) <= 8:
-			return i
+		if route.parked(route.SITES[i],truck.position): return i
 	return -1
 
 func zone(i):
-	return Vector3(7,0,-book.sites[i].km)
+	return route.zone(i)
 
 func in_zone(i):
-	return i>=0 and absf(player.position.x-7)<2.55 and absf(player.position.z-zone(i).z)<2.55
+	if i<0: return false
+	var p=route.offset(route.SITES[i],player.position)
+	return absf(p.x-7.)<2.55 and absf(p.z)<2.55
 
 func nearby():
 	var best = ""
 	var dist = 2.35
 	for id in bodies:
 		var state = book.crates[id].state
-		if id in carried or state not in ["yard","held","truck","zone"] or (state=="truck" and strapped):
+		if not bodies[id].visible or id in carried or state not in ["yard","held","truck","zone"] or (state=="truck" and strapped):
 			continue
 		var d = (player.position+Vector3.UP*0.9).distance_to(bodies[id].position)
 		if d < dist:
@@ -192,10 +288,11 @@ func nearby():
 	return best
 
 func near_bed():
-	var offset = player.position-truck.position
+	var offset = truck.to_local(player.position)
 	return abs(offset.x)<3.2 and offset.z > -2.6 and offset.z < 4.65
 
 func grab(id):
+	if not bodies[id].visible or id in carried: return
 	var mass = book.cargo[id[0]].mass
 	for other in carried:
 		mass += book.cargo[other[0]].mass
@@ -204,12 +301,14 @@ func grab(id):
 		return
 	book.crates[id].state = "held"
 	carried.append(id)
+	held_angles[id]=0.
 	bodies[id].freeze = true
 	bodies[id].collision_layer = 0
 	tell(id + "   /   " + book.cargo[id[0]].name,"Crate lifted")
 
 func release(id):
 	carried.erase(id)
+	held_angles.erase(id)
 	bodies[id].collision_layer = 2
 
 func interact(extra=false):
@@ -240,7 +339,9 @@ func interact(extra=false):
 		while index in used:
 			index+=1
 		s.slot=index
-		place(id,zone(i)+Vector3((index%3)-1,0.35,floor(index/3.0)-1),true)
+		var bay=route.frame(route.DISTANCES[route.SITES[i]])
+		place(id,zone(i)+bay.basis*Vector3((index%3)-1,.47,floor(index/3.)-1),true)
+		bodies[id].basis=bay.basis
 		tell("Awaiting receipt   /   H to confirm with "+book.sites[i].lead,"Crate set down")
 	elif near_bed():
 		if strapped or not book.load_crate(id):
@@ -264,12 +365,14 @@ func drop():
 		var p = bodies[other].position
 		if other != id and not other in carried and Vector2(p.x-target.x,p.z-target.z).length()<0.8:
 			target.y = max(target.y,p.y+0.71)
-	if abs(target.x-truck.position.x)<1.9 and abs(target.z-truck.position.z)<4.2:
-		target.x = truck.position.x+2.35
+	var local=truck.to_local(target)
+	if abs(local.x)<1.9 and abs(local.z)<4.2:
+		local.x=2.35 if local.x>=0. else -2.35
+		target=truck.to_global(local)
 	b.position = target
 	b.freeze = false
 	b.sleeping = false
-	if book.entry=="Pending":
+	if book.entry=="Pending" and route.parked(0,truck.position):
 		book.crates[id].state="yard"
 	tell("Set down "+id+"   /   Z recovers loose cargo","Crate set down")
 
@@ -283,6 +386,7 @@ func receipt():
 			hide_crate(id)
 			var s = book.sites[i]
 			tell(s.lead+"  /  Received "+id+". "+("The first pot is on." if i==1 else "I’ve signed the receipt."))
+			if s.received>=s.need or not book.ids("truck",s.kind): next_request()
 			if book.incident_due():
 				if book.variant.event=="evacuation":
 					book.disrupt(i)
@@ -311,16 +415,30 @@ func toggle_straps():
 
 func drive_toggle():
 	if driving:
-		if abs(speed)>0.6:
+		if abs(speed)>.6:
 			tell("Hold Space to brake before parking.")
 			return
-		speed=0
+		var exit_point=Vector3.INF
+		for delta in [Vector3(2.2,0,0),Vector3(-2.2,0,0),Vector3(0,0,4.35)]:
+			var p=truck.to_global(delta)
+			if city.allowed(city.point(p)) and city.clear_at(p,.38,.38,truck.rotation.y,true):
+				exit_point=p
+				break
+		if not exit_point.is_finite():
+			tell("Find more room to park.")
+			return
+		speed=0.
 		driving=false
+		city.mounted=false
 		player.visible=true
-		player.position=truck.position+Vector3(2.2,0,0)
-		if book.entry=="Pending" and -truck.position.z>=82:
+		player.collision_layer=4
+		player.position=exit_point+Vector3.UP*.04
+		player.rotation.y=truck.rotation.y
+		yaw=truck.rotation.y
+		pitch=-.29
+		if book.entry=="Pending" and route.parked(1,truck.position):
 			page="border"
-		elif -truck.position.z>=327 and book.sites[2].access=="Pending":
+		elif book.entry=="Cleared" and book.sites[2].access=="Pending" and route.parked(4,truck.position):
 			page="checkpoint"
 		elif site_here()>=0:
 			arrived=site_here()
@@ -332,13 +450,18 @@ func drive_toggle():
 	if book.entry=="Pending" and book.ids("truck").is_empty():
 		tell("Load at least one crate before departing.")
 		return
-	if not book.ids("zone").is_empty() or not book.ids("held").is_empty():
+	if book.ids("zone") or book.ids("held"):
 		tell("Confirm waiting receipts or reload loose food before leaving. Z recovers dropped crates.")
 		return
 	driving=true
+	city.mounted=true
+	city.drive_yaw=truck.rotation.y
+	yaw=truck.rotation.y
 	dolly=false
+	cart.hide()
 	player.visible=false
-	tell("W / S   Forward or reverse     A / D   Steer     Space   Brake     F   Park","Engine starts")
+	player.collision_layer=0
+	tell("Follow the amber marker. Press M to select another stop.","Engine starts")
 
 func axis(a,b):
 	return float(Input.is_physical_key_pressed(a))-float(Input.is_physical_key_pressed(b))
@@ -353,13 +476,26 @@ func drive(dt):
 	var old = speed
 	var accel = 14.0 if brake else (3.4 if not input else 4.5)
 	speed = move_toward(speed,0 if brake else input*9.5,dt*accel/drag)
-	var p = truck.position
-	var limit = 90 if book.entry=="Pending" else (421 if book.sites[2].access=="Open" else 335)
-	var start = 107 if book.entry=="Cleared" else 0
-	var dist = clampf(-p.z+speed*dt,start,limit)
-	if dist==start or dist==limit:
-		speed=0
-	truck.position=Vector3(clampf(p.x+axis(KEY_D,KEY_A)*abs(speed)*dt*0.52,-3.6,3.6),0,-dist)
+	var p=truck.position
+	var turn=axis(KEY_A,KEY_D)*minf(1.,absf(speed)/3.)*signf(speed)*dt*1.14
+	var proposed=truck.rotation.y+turn
+	if turn and city.clear_at(p,1.28,3.62,proposed,true):
+		truck.rotation.y=proposed
+	var step=-truck.basis.z*speed*dt
+	var stop_index=1 if book.entry=="Pending" else (4 if book.sites[2].access!="Open" else -1)
+	if stop_index>=0:
+		# Assist a stop only inside the painted bay on approach. Elsewhere
+		# the player can turn around and drive the entire street network.
+		var old_local=route.offset(stop_index,p)
+		var dest=route.offset(stop_index,p+step)
+		if absf(dest.x)<5. and old_local.z>=-.03 and dest.z<0. and dest.z<old_local.z:
+			step*=clampf(old_local.z/maxf(.0001,old_local.z-dest.z),0.,1.)
+			speed=0.
+	if not city.allowed(city.point(p+step)) or truck.move_and_collide(step):
+		speed=0.
+	city.drive_yaw=truck.rotation.y
+	yaw=lerp_angle(yaw,truck.rotation.y,minf(1.,dt*5.))
+	player.position=truck.position
 	var delta = truck.position.distance_to(p)
 	fuel = maxf(0,fuel-delta*0.047)
 	next_clock += delta*0.22
@@ -376,41 +512,50 @@ func drive(dt):
 		var b = bodies[id]
 		if strapped:
 			b.position=slot(id)
+			b.basis=truck.basis
 		else:
-			if abs(speed-old)>0.105:
-				b.apply_central_impulse(Vector3(0,0,(speed-old)*b.mass*0.45))
+			if abs(speed-old)>.105 and speed!=0.:
+				b.apply_central_impulse(truck.basis.z*(speed-old)*b.mass*.45)
 			if b.position.distance_to(truck.position)>4.4 or b.position.y<0.7:
-				book.crates[id].state="held" if book.entry=="Cleared" else "yard"
+				book.crates[id].state="held"
 				speed=0
 				drive_toggle()
 				tell("Loose cargo fell. Recover with Z and reload before moving.")
 				break
 
 func walk(dt):
-	if not overhead:
+	if overhead: yaw=truck.rotation.y
+	else:
 		yaw+=axis(KEY_LEFT,KEY_RIGHT)*dt*2
 		pitch=clampf(pitch+axis(KEY_UP,KEY_DOWN)*dt,-.95,.32)
-	var v = Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,0 if overhead else yaw)
+	var v = Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
 	if v.length()>0:
 		player.rotation.y=atan2(-v.x,-v.z)
-	player.animate(dt,v.length()*3.4,not carried.is_empty() or dolly)
-	player.velocity=v*(2.45 if dolly else (3.4 if carried.is_empty() else 1.8))
+	var pace=6.1 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.4
+	if dolly: pace=2.45
+	elif carried: pace=1.8
+	player.animate(dt,v.length()*pace,not carried.is_empty() or dolly)
+	player.velocity=v*pace
+	if v.length()>.1: city.step_sound(pace)
 	player.velocity.y=-2
+	var old=player.position
 	player.move_and_slide()
-	var p = player.position
-	p.x=clampf(p.x,-10,10)
-	p.z=clampf(p.z,truck.position.z-13,truck.position.z+13)
-	player.position=p
+	if not city.allowed(city.point(player.position)):
+		player.position=old
+		tell("Edge of the walking map    /    Tab   City map")
+	city.heading=yaw
+	city.look=pitch
 	cart.visible=dolly
 	for j in carried.size():
 		var offset = Vector3(0,0.65+j*0.72,-1.02) if dolly else Vector3(0,1.14,-0.83)
-		bodies[carried[j]].position=player.to_global(offset)
+		var id=carried[j]
+		bodies[id].transform=Transform3D(player.basis.rotated(Vector3.UP,held_angles[id]),player.to_global(offset))
 
 func begin_strike(i):
 	site_at_impact=i
 	strike=0
 	fade=0
-	origin=truck.position+Vector3(-6,0,-13)
+	origin=truck.to_global(Vector3(-6,0,-13))
 	effect=world.impact(origin)
 	page="impact"
 
@@ -432,15 +577,20 @@ func animate_strike(dt):
 		for id in book.ids("destroyed"):
 			hide_crate(id)
 		truck.visible=false
-		world.wreck(truck.position)
+		wreckage=world.wreck(truck.position)
+		wreckage.rotation.y=truck.rotation.y
 	if strike>4.4 and page=="impact":
 		page="black" if book.incident in ["player","colleague"] else "loss"
 	if strike>5.85 and page=="black":
 		page="dispatch"
 
+# The physical bed is open above its rails. Keep the shoulder camera
+# on the player's side when a tall load crosses the line of sight.
+const LOADED_BED=AABB(Vector3(-1.32,.7,-1.69),Vector3(2.64,1.58,4.62))
+
 func camera_pose():
 	cam.fov=43
-	fill.visible=page=="profile"
+	if is_instance_valid(fill): fill.visible=page=="profile"
 	if page=="profile":
 		fill.position=player.position+Vector3(-.65,1.9,1.35)
 		player.rotation.y=PI+.43+preview_turn
@@ -453,24 +603,34 @@ func camera_pose():
 		var j = Vector3.ZERO
 		if options["Camera shake"] and strike>0.88 and strike<1.6:
 			j=Vector3(sin(strike*79),cos(strike*97),0)*0.11
-		cam.position=truck.position+Vector3(10,5.5,12)+j
-		cam.look_at(truck.position+Vector3(-2,3.5,-5))
+		cam.position=truck.to_global(Vector3(7,5.5,11))+j
+		cam.look_at(truck.to_global(Vector3(-2,3.5,-5)))
 	elif driving:
-		cam.position=truck.position+Vector3(0,6.6,12.4)
-		cam.look_at(truck.position+Vector3(0,1,-6))
+		cam.fov=61
+		var pivot=truck.position+Vector3.UP*2.7
+		var eye=pivot+Basis(Vector3.UP,yaw)*Vector3(0,2.4,9.3)
+		var query=PhysicsRayQueryParameters3D.create(pivot,eye,1,[truck.get_rid()])
+		var hit=get_world_3d().direct_space_state.intersect_ray(query)
+		cam.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
+		cam.look_at(truck.to_global(Vector3(0,1.12,-6)))
 	elif not overhead:
 		cam.fov=62
 		var pivot=player.position+Vector3.UP*1.52
 		var aim=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 		var eye=pivot+aim.z*3.65+aim.x*.68+Vector3.UP*.43
+		eye.y=maxf(.53,eye.y)
+		if player.position.distance_squared_to(truck.position)<64. and book.ids("truck"):
+			var obstruction=LOADED_BED.intersects_segment(truck.to_local(pivot),truck.to_local(eye))
+			if obstruction!=null:
+				eye=truck.to_global(obstruction).move_toward(pivot,.14)
 		var ray=PhysicsRayQueryParameters3D.create(pivot,eye,1)
 		var hit=get_world_3d().direct_space_state.intersect_ray(ray)
 		cam.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.16)
 		cam.basis=aim
 	else:
-		var target = player.position*0.78+truck.position*0.22
-		cam.position=target+Vector3(0,10,9.3)
-		cam.look_at(target+Vector3(0,0,-0.85))
+		var target=player.position
+		cam.position=target+truck.basis*Vector3(0,10,9.3)
+		cam.look_at(target-truck.basis.z*.85)
 
 func voice_for_page():
 	match page:
@@ -489,6 +649,7 @@ func sync_speech():
 		speech.cue(id)
 
 func _physics_process(dt):
+	if city and city.mode not in ["shift","brief"]: return
 	if page=="city_load":
 		var fraction=[]
 		var state=ResourceLoader.load_threaded_get_status(loading_scene,fraction)
@@ -521,11 +682,11 @@ func _physics_process(dt):
 			engine.play()
 	else:
 		engine.stop()
-	var capture=page=="" and not driving and not overhead
+	var capture=page=="" and (driving or not overhead)
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	sync_speech()
-	world.tick(elapsed,book)
-	camera_pose()
+	if sites_root: sites_root.update(truck.position if driving else player.position,book,dt)
+	if page!="brief" and not (city and city.mode=="brief"): camera_pose()
 	ui.queue_redraw()
 
 func finish():
@@ -556,9 +717,15 @@ func action(key):
 			else: get_tree().change_scene_to_file(loading_scene)
 			return
 		"start":
-			book=Ledger.new(shift)
-			book.coordinator=player.identity.first_name()
-			page="board"
+			start_dispatch()
+		"cancel_shift":
+			leave_dispatch(true)
+			return
+		"roam":
+			leave_dispatch()
+			return
+		"target2","target3","target5":
+			select_stop(int(key.right(1)))
 		"shift":
 			shift=(shift+1)%book.data.variants.size()
 		"notes":
@@ -591,10 +758,15 @@ func action(key):
 						for id in book.ids("yard"):
 							reset_crate(id)
 					if page=="storage":
-						for id in book.ids("storage"):
+						for id in book.ids("storage")+book.ids("yard"):
 							hide_crate(id)
 				"inland":
 					book.inland()
+					if chosen_stop in [4,5]:
+						if book.sites[2].access=="Open": chosen_stop=5
+						else:
+							chosen_stop=4
+							next_request()
 					page="inland_result"
 				"check":
 					book.verify()
@@ -603,8 +775,12 @@ func action(key):
 			if book.entry!="Cleared":
 				return
 			book.transfer()
-			truck.position=Vector3(0,0,-107)
-			player.position=truck.position+Vector3(2.2,0,0)
+			truck.transform=route.frame(route.HANDOVER)
+			player.position=truck.to_global(Vector3(2.2,.04,0))
+			yaw=truck.rotation.y
+			city.stream(city.point(truck.position),true)
+			if chosen_stop not in route.SITES or not book.ids("truck",book.sites[route.SITES.find(chosen_stop)].kind):
+				next_request()
 			for id in book.ids("truck"):
 				bodies[id].visible=true
 				bodies[id].collision_layer=2
@@ -626,7 +802,7 @@ func action(key):
 		"finish":
 			finish()
 		"restart":
-			get_tree().reload_current_scene()
+			get_tree().change_scene_to_file("res://mission.tscn")
 		"exit":
 			get_tree().quit()
 		"donate":
@@ -647,14 +823,44 @@ func action(key):
 	ui.queue_redraw()
 
 func _input(e):
+	if city and city.mode not in ["shift","brief"]: return
+	if city and e is InputEventKey and e.pressed and not e.echo:
+		if page=="brief" and e.physical_keycode==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			action("cancel_shift")
+			return
+		if page in ["","board"]:
+			match e.physical_keycode:
+				KEY_TAB:
+					get_viewport().set_input_as_handled()
+					city.show_shift_atlas()
+					return
+				KEY_I:
+					city.graphics.stats=not city.graphics.stats
+					return
+				KEY_F3:
+					city.graphics.cycle(city)
+					tell("Graphics    /    "+city.graphics.NAMES[city.graphics.tier])
+					return
+				KEY_ENTER,KEY_KP_ENTER:
+					if page=="" and not driving and not carried and not dolly:
+						get_viewport().set_input_as_handled()
+						if city.speaking_to>=0: city.listen()
+						elif city.doorway: city.enter_room()
+						if city.mode!="shift":
+							ui.hide()
+							city.ui.show()
+						return
 	if e is InputEventMouseMotion and page=="" and not driving and not overhead:
 		yaw-=e.relative.x*.0032
 		pitch=clampf(pitch-e.relative.y*.0028,-.95,.32)
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		if city: get_viewport().set_input_as_handled()
 		ui.click(e.position)
 	if not e is InputEventKey or not e.pressed or e.echo:
 		return
 	var k=e.physical_keycode
+	if city: get_viewport().set_input_as_handled()
 	if page!="":
 		if page in ["board","note"] and k in [KEY_1,KEY_2,KEY_3]:
 			note_site=k-KEY_1
@@ -691,7 +897,7 @@ func _input(e):
 			drop()
 		KEY_R:
 			for id in carried:
-				bodies[id].rotate_y(PI/2)
+				held_angles[id]+=PI/2
 		KEY_H:
 			if not driving: receipt()
 		KEY_Z:

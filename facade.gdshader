@@ -110,7 +110,7 @@ void fragment() {
 			float warm=random(id+vec2(3.7,1.3));
 			float on=step(warm,mix(.06,.22,night)*dusk*1.8*(1.-war*.85)*(1.-war*COLOR.a));
 			vec3 lamp=warm<.1*dusk?vec3(.78,.89,1.):vec3(1.,.67,.35);
-			float curtain=.61+.37*smoothstep(.0,.78,sin(room.x*89.+age*13.));
+			float curtain=.79+.2*close*sin(room.x*89.+age*13.);
 			float upper=step(.628,cell.y);
 			if(door && upper<.5){
 				// Twin panelled doors with inset panels, grain, rails and latch.
@@ -139,10 +139,10 @@ void fragment() {
 				if(ground>.5 && !shop && !door && mod(local.x,.077)<.007) mullion=1.;
 				glass=1.-mullion;
 				// Parallax curtains and an opposite roofline in the pane.
-				float drape=step(.09+.082*age,abs(room.x));
+				float drape=smoothstep(.086+.082*age-aa,.099+.082*age+aa,abs(room.x));
 				float transom=step(.138,room.y);
 				float skyline=.025+.22*random(vec2(floor(bounce.x*9.),floor(bounce.z*9.)));
-				float horizon=smoothstep(skyline-.016,skyline+.016,bounce.y);
+				float horizon=smoothstep(skyline-.016-aa,skyline+.016+aa,bounce.y);
 				vec3 inside=mix(vec3(.068,.086,.093),vec3(.34,.31,.26)*curtain,drape*.67);
 				inside*=.86+.25*transom;
 				wall=mix(inside,vec3(.34,.48,.56),horizon*.54*(1.-night));
@@ -185,25 +185,30 @@ void fragment() {
 	NORMAL=normalize(NORMAL-close*(1.-glass)*clamp(sign(det)*gradient/max(.0000001,abs(det)),vec3(-.25),vec3(.25)));
 	// Wartime: blown-out panes, scorch marks above openings and grey dust.
 	float dmg=COLOR.a*war;
-	float blown=step(1.-.85*dmg,random(id+vec2(9.1,2.3)))*step(.01,dmg);
-	glass*=1.-blown;
-	if (frame<-.016 && blown>.5) wall=vec3(.03,.03,.03);
-	float scorch=step(.01,dmg)*step(1.-.4*dmg,random(floor(UV*vec2(.5,.34))+5.))*smoothstep(.6,.0,length((fract(UV*vec2(.5,.34))-vec2(.5,.35))*vec2(1.,1.6)))*(.7+.3*weather);
-	wall=mix(wall,vec3(.05,.045,.04),scorch*.8);
-	wall=mix(wall,vec3(.56,.55,.52)*(.8+.3*weather),war*.15+dmg*.25);
-	// Shell holes: jagged dark openings through the plaster and block.
-	vec2 hole_cell=floor(UV*vec2(.5,1.));
-	float holed=step(1.-.55*dmg,random(hole_cell+11.))*step(.01,dmg);
-	vec2 hc=vec2(random(hole_cell+2.),random(hole_cell+4.))*.6+.2;
-	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.2*(texture(damp,UV*1.7).r-.5)+.08*(scan.b-.85);
-	float hole_r=.08+.14*random(hole_cell+6.);
-	// Spalled render around the opening shows the grey hollow block beneath.
-	float spall=holed*smoothstep(hole_r+.16,hole_r+.04,hd+.1*(stucco.g-.5));
-	wall=mix(wall,vec3(.36,.35,.33)*(.75+.5*stucco.r),spall*.85);
-	wall=mix(wall,vec3(.028,.024,.02),holed*smoothstep(hole_r,hole_r-.008,hd));
-	// Shrapnel pockmarks spray across damaged walls.
-	float pock=smoothstep(.8,.86,texture(damp,UV*7.3+.37).r)*step(.01,dmg)*smoothstep(.2,.7,dmg+.3*weather);
-	wall=mix(wall,vec3(.26,.25,.23),pock*.8);
+	if (dmg>=.01) {
+		float blown=step(1.-.85*dmg,random(id+vec2(9.1,2.3)));
+		glow*=1.-blown;
+		glass*=1.-blown;
+		if (frame<-.016 && blown>.5) wall=vec3(.03,.03,.03);
+		float scorch=step(1.-.4*dmg,random(floor(UV*vec2(.5,.34))+5.))*(1.-smoothstep(.0,.6,length((fract(UV*vec2(.5,.34))-vec2(.5,.35))*vec2(1.,1.6))))*(.7+.3*weather);
+		wall=mix(wall,vec3(.05,.045,.04),scorch*.8);
+		wall=mix(wall,vec3(.56,.55,.52)*(.8+.3*weather),war*.15+dmg*.25);
+		// Shell holes: jagged dark openings through the plaster and block.
+		vec2 hole_cell=floor(UV*vec2(.5,1.));
+		float holed=step(1.-.55*dmg,random(hole_cell+11.));
+		vec2 hc=vec2(random(hole_cell+2.),random(hole_cell+4.))*.6+.2;
+		float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.2*(texture(damp,UV*1.7).r-.5)+.08*(scan.b-.85);
+		float hole_r=.08+.14*random(hole_cell+6.);
+		// Spalled render around the opening shows the grey hollow block beneath.
+		float spall=holed*(1.-smoothstep(hole_r+.04,hole_r+.16,hd+.1*(stucco.g-.5)));
+		wall=mix(wall,vec3(.36,.35,.33)*(.75+.5*stucco.r),spall*.85);
+		wall=mix(wall,vec3(.028,.024,.02),holed*(1.-smoothstep(hole_r-.008,hole_r,hd)));
+		// Shrapnel pockmarks spray across damaged walls.
+		float pock=smoothstep(.8,.86,texture(damp,UV*7.3+.37).r)*smoothstep(.2,.7,dmg+.3*weather);
+		wall=mix(wall,vec3(.26,.25,.23),pock*.8);
+	} else {
+		wall=mix(wall,vec3(.56,.55,.52)*(.8+.3*weather),war*.15);
+	}
 	ALBEDO=mix(wall,wall*.65,glass*(1.-night*.5));
 	ROUGHNESS=mix(.68+.3*scan.b,.105+.11*weather,glass);
 	SPECULAR=mix(.34,.84,glass);

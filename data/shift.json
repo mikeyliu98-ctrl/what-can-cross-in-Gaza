@@ -4,9 +4,9 @@
   "D":{"name":"Dry ingredients","label":"DRY","mass":24,"color":"c05a23","count":6}
  },
  "sites":[
-  {"name":"Cedar shelter","lead":"Rana","job":"Shelter organizer","km":170,"need":5,"kind":"R","access":"Open","time":"07:50","line":"We have little clean water and no fuel. Send food we can open here."},
-  {"name":"Olive kitchen","lead":"Sami","job":"Cook","km":245,"need":5,"kind":"D","access":"Open","time":"07:55","line":"I can cook until noon. Then we lose the water pump and the stoves."},
-  {"name":"North gardens","lead":"Hala","job":"Neighborhood lead","km":410,"need":4,"kind":"R","access":"Pending","time":"07:58","line":"Our last parcels went last night. Please hold four for us if you can."}
+  {"name":"Cedar shelter","lead":"Rana","job":"Shelter organizer","km":177,"need":5,"kind":"R","access":"Open","time":"07:50","line":"We have little clean water and no fuel. Send food we can open here."},
+  {"name":"Olive kitchen","lead":"Sami","job":"Cook","km":246,"need":5,"kind":"D","access":"Open","time":"07:55","line":"I can cook until noon. Then we lose the water pump and the stoves."},
+  {"name":"North gardens","lead":"Hala","job":"Neighborhood lead","km":400,"need":4,"kind":"R","access":"Pending","time":"07:58","line":"Our last parcels went last night. Please hold four for us if you can."}
  ],
  "variants":[
   {"event":"evacuation","after":3,"inland":"Open"},

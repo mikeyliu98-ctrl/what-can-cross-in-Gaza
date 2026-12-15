@@ -69,7 +69,7 @@ func run():
 	sim.metal_spatial=false
 	check(sim.choose_scaling(1970,true)[1]==Viewport.SCALING_3D_MODE_FSR,"Forward+ fallback")
 	sim.hospital=false
-	check(sim.choose_scaling(1970,true)[2]=="Native","The city retains its separate Cinematic profile")
+	check(sim.choose_scaling(1970,true)[1]==Viewport.SCALING_3D_MODE_FSR,"Both scenes share the adaptive Cinematic budget")
 	visit.queue_free()
 	for i in 8:
 		await process_frame

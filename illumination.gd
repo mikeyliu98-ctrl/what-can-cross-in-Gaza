@@ -7,6 +7,9 @@ var bulbs=[]
 var check_in=0.
 var previous=-1
 var anchor=Vector3.INF
+var previous_tier=-1
+var last_lamp_check=Vector3.INF
+var last_count=0
 
 static func capture(parent,p,extent,env,indoors=false):
 	var volume=ReflectionProbe.new()
@@ -16,8 +19,8 @@ static func capture(parent,p,extent,env,indoors=false):
 	volume.box_projection=true
 	volume.interior=indoors
 	volume.intensity=.89 if indoors else .81
-	# Keep the environment's diffuse fill while capturing local specular
-	# detail. Enclosed volumes can otherwise lose all indirect light.
+	# Explicit diffuse fill keeps shadowed facades and interiors legible.
+	# AMBIENT_ENVIRONMENT loses this fill on Compatibility.
 	volume.ambient_mode=ReflectionProbe.AMBIENT_COLOR
 	volume.ambient_color=env.ambient_light_color
 	volume.ambient_color_energy=env.ambient_light_energy
@@ -29,26 +32,57 @@ static func capture(parent,p,extent,env,indoors=false):
 
 func update(city,p,dt):
 	var state=city.daylight+(4 if city.world.wartime else 0)
+	var tier=city.graphics.tier
+	var changed=state!=previous or tier!=previous_tier
+	var flat=Vector3(p.x,0,p.z)
+	var moved=flat.distance_squared_to(anchor)>30.*30.
 	check_in-=dt
-	if check_in>0 and state==previous and p.distance_squared_to(anchor)<900.: return
-	check_in=.25
-	if state!=previous or p.distance_squared_to(anchor)>900.:
-		anchor=Vector3(p.x,0,p.z)
-		previous=state
-		if probe: probe.queue_free()
-		probe=capture(self,anchor+Vector3.UP*4.,Vector3(88,39,88),city.world.sky_environment)
-	var sources=[]
+	if not changed and not moved and check_in>0.: return
+
+	# A parked truck can wait longer between lamp searches. Recheck even
+	# while standing still so newly detailed blocks can contribute lights.
+	var stationary=flat.distance_squared_to(last_lamp_check)<1. and last_count==city.live.size()
+	check_in=.65 if stationary else .18
 	if city.daylight>=2 and not city.world.wartime:
-		for tile in city.live.values():
-			for lamp in tile.lamps_near:
-				var d=p.distance_squared_to(lamp[0])
-				if d<1024: sources.append([d,lamp[0],lamp[1]])
-		sources.sort_custom(func(a,b): return a[0]<b[0])
-	# Only the three nearest working lamps cast light on people and masonry.
-	# Distant lamps still use the batched glow and road pool.
-	for i in 3:
+		update_lamps(city,p,tier)
+	elif changed:
+		for lamp in bulbs: lamp.hide()
+	last_count=city.live.size()
+	last_lamp_check=flat
+
+	# Repositioning an UPDATE_ONCE probe requests a fresh cubemap. Reuse
+	# the same six faces across the whole trip until light or quality changes.
+	if not changed and not moved: return
+	anchor=flat
+	if changed:
+		previous=state
+		previous_tier=tier
+		if probe: probe.queue_free()
+		var env=city.world.sky_environment
+		var span=[72.,84.,96.][tier]
+		probe=capture(self,anchor+Vector3.UP*4.,Vector3(span,39,span),env)
+		probe.max_distance=[45.,59.,72.][tier]
+	else:
+		probe.position=anchor+Vector3.UP*4.
+
+func update_lamps(city,p,tier):
+	# A bounded nearest list avoids sorting every working light in the
+	# loaded city. The first 18 m are full intensity, then fade to 29 m.
+	var budget=2 if tier==0 else 3
+	var sources=[]
+	for tile in city.live.values():
+		if tile.distant: continue
+		for lamp in tile.lamps_near:
+			var d=p.distance_squared_to(lamp[0])
+			if d>=900.: continue
+			var index=0
+			while index<sources.size() and sources[index][0]<=d: index+=1
+			if index>=budget: continue
+			sources.insert(index,[d,lamp[0],lamp[1]])
+			if sources.size()>budget: sources.pop_back()
+	for i in maxi(bulbs.size(),sources.size()):
 		if i>=sources.size():
-			if i<bulbs.size(): bulbs[i].hide()
+			bulbs[i].hide()
 			continue
 		if i>=bulbs.size():
 			var lamp=OmniLight3D.new()
@@ -60,11 +94,14 @@ func update(city,p,dt):
 			add_child(lamp)
 			bulbs.append(lamp)
 		var bulb=bulbs[i]
+		var at=sources[i][1]-Vector3.UP*.26
+		var energy=2.15 if city.daylight==3 else .68
+		if bulb.visible and bulb.position==at and is_equal_approx(bulb.light_energy,energy) and bulb.light_color==sources[i][2]: continue
 		bulb.show()
-		bulb.position=sources[i][1]-Vector3.UP*.26
+		bulb.position=at
 		bulb.light_color=sources[i][2]
-		bulb.light_energy=2.15 if city.daylight==3 else .68
-		bulb.omni_range=10.4 if bulb.position.y>5 else 7.6
+		bulb.light_energy=energy
+		bulb.omni_range=10.4 if at.y>5 else 7.6
 
 func contact(parent,w,d,y):
 	var shade=MeshInstance3D.new()

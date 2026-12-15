@@ -21,17 +21,19 @@ var temporal_max=1.
 var metal_spatial=false
 var metal_temporal=false
 var hospital=false
+var frame_ms=0.
+var previous_usec=0
 
 func horizon():
-	return [192.,252.,335.][tier]
+	return [192.,252.,286.][tier]
 
 func detail_distance():
-	return [62.,82.,114.][tier]
+	return [62.,82.,96.][tier]
 
 func setup(city,hospital_visit=false):
 	hospital=hospital_visit
 	var viewport=city.get_viewport()
-	previous=[viewport.msaa_3d,viewport.screen_space_aa,viewport.scaling_3d_mode,viewport.scaling_3d_scale,viewport.fsr_sharpness,viewport.use_taa]
+	previous=[viewport.msaa_3d,viewport.screen_space_aa,viewport.scaling_3d_mode,viewport.scaling_3d_scale,viewport.fsr_sharpness,viewport.use_taa,viewport.mesh_lod_threshold]
 	# Detect the actual device. Older systems, Intel Macs and software
 	# renderers continue to use the standard renderer fallback.
 	if RenderingServer.get_current_rendering_driver_name()=="metal":
@@ -62,35 +64,41 @@ func restore(viewport):
 	viewport.screen_space_aa=previous[1]
 	viewport.fsr_sharpness=previous[4]
 	viewport.use_taa=previous[5]
+	viewport.mesh_lod_threshold=previous[6]
 	viewport.disable_3d=false
 
 func apply(city):
 	var viewport=city.get_viewport()
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
-	# The hospital already has three baked sun positions, local probes and
-	# a planar mirror. The streamed city still needs its dynamic GI path.
-	var dynamic_city=tier==2 and not hospital
+	# Both scenes reconstruct the 3D image separately from the native HUD.
 	# Compatibility lacks temporal and post-process edge smoothing.
-	var msaa=dynamic_city or (tier==2 and not forward)
+	var msaa=tier==2 and not forward
 	var sun=city.world.sky_sun
 	var env=city.world.sky_environment
 	viewport.fsr_sharpness=.49
 	viewport.use_taa=false
 	if not msaa: viewport.msaa_3d=Viewport.MSAA_DISABLED
-	sun.directional_shadow_max_distance=[48.,72.,118.][tier]
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if dynamic_city else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1=.082 if dynamic_city else .24
+	if not hospital: viewport.mesh_lod_threshold=[2.4,1.65,1.][tier]
+	# Concentrate the first cascade on the pavement and the second on the
+	# rest of the block. The hospital sets its own shorter distances.
+	sun.directional_shadow_max_distance=[48.,72.,88.][tier]
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1=.24
 	sun.directional_shadow_blend_splits=tier!=0
 	sun.shadow_blur=[1.,1.24,1.6][tier]
-	env.sdfgi_enabled=forward and dynamic_city
-	env.volumetric_fog_enabled=forward and dynamic_city
+	# Moving through streamed geometry invalidates the voxel lighting.
+	# Use the coastal sky, local reflection volumes and shaded surfaces
+	# outside. The hospital has its own baked field and planar mirror.
+	env.sdfgi_enabled=false
+	env.volumetric_fog_enabled=false
 	env.ssao_enabled=forward and tier>0
-	env.ssr_enabled=forward and dynamic_city
+	env.ssr_enabled=false
 	env.glow_enabled=tier>0
 	city.world.set_daylight(city.daylight)
 	city.camera.far=horizon()
 	city.stream_anchor=Vector2.INF
-	factor=[.78,.9,.8 if hospital else 1.][tier]
+	factor=[.78,.9,.8][tier]
+	pause_timer()
 	delay=1.5
 	recovery=0.
 	reset_window()
@@ -104,14 +112,14 @@ func reset_window():
 	seconds=0.
 
 func requested_scale(height):
-	var ceiling=[810.,1080.,1440. if hospital else 2160.][tier]
-	var base=minf(1.25 if hospital and tier==2 else 1.,ceiling/maxi(1,height))
+	var ceiling=[810.,1080.,1440.][tier]
+	var base=minf(1.25 if tier==2 else 1.,ceiling/maxi(1,height))
 	return clampf(base*factor,.3,1.)
 
 func choose_scaling(height,forward):
 	var amount=requested_scale(height)
 	var mode=Viewport.SCALING_3D_MODE_BILINEAR
-	if forward and (tier!=2 or hospital):
+	if forward:
 		if tier>0 and metal_temporal and temporal_min>0. and temporal_max>=temporal_min:
 			# Allow for float conversion and integer pixel truncation. If a
 			# request only just misses the minimum (e.g. 972 / 1970), nudge
@@ -125,13 +133,18 @@ func choose_scaling(height,forward):
 			return [amount,Viewport.SCALING_3D_MODE_FSR,"FSR"]
 	return [amount,mode,"Native" if amount==1. else "Bilinear"]
 
+func active_height(viewport):
+	# A tall window can contain black bars above and below the picture.
+	var size=viewport.get_visible_rect().size*viewport.get_stretch_transform().get_scale()
+	return maxi(1,roundi(size.y))
+
 func rescale(viewport):
-	pixel_height=maxi(1,viewport.size.y)
+	pixel_height=active_height(viewport)
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
 	var plan=choose_scaling(pixel_height,forward)
 	scale_3d=plan[0]
 	scaler=plan[2]
-	var fxaa=forward and (tier!=2 or hospital) and plan[1]!=TEMPORAL
+	var fxaa=forward and plan[1]!=TEMPORAL
 	viewport.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	set_scaling(viewport,plan[1],scale_3d)
 
@@ -143,15 +156,29 @@ func cycle(city):
 	city.caution("Graphics   /   "+NAMES[tier]+"       ·       I   Performance")
 	city.ui.queue_redraw()
 
+func pause_timer():
+	previous_usec=0
+	frame_ms=0.
+
+func tick(viewport):
+	# Simulation steps can be clamped on a slow GPU. Only count real
+	# intervals between rendered frames, excluding time on the map.
+	var now=Time.get_ticks_usec()
+	if previous_usec:
+		var dt=(now-previous_usec)/1000000.
+		frame_ms=lerpf(frame_ms,dt*1000.,1.-exp(-dt*3.)) if frame_ms>0. else dt*1000.
+		sample(viewport,dt)
+	previous_usec=now
+
 func sample(viewport,dt):
-	if viewport.size.y!=pixel_height:
+	if active_height(viewport)!=pixel_height:
 		reset_window()
 		delay=1.5
 		rescale(viewport)
 	if delay>0.:
 		delay-=dt
 		return
-	if (tier==2 and not hospital) or dt<=0.: return
+	if dt<=0.: return
 	# The performance walk logs every stall. For adaptation only, limit
 	# the influence of a single stall and require repeated slow frames.
 	dt=minf(dt,.10)

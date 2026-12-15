@@ -67,6 +67,13 @@ var seen={}
 var destination=0
 var pin=Vector2.ZERO
 var mode="map"
+# Dispatch borrows this scene's avatar, truck, camera, street stream and atlas.
+# The same scene can be opened from the title or joined from a walking visit.
+var shift_game
+var noticeboard
+var brief_from_street=false
+var shift_daylight=0
+var shift_era=false
 var heading=0.0
 var look=-.14
 var velocity=0.0
@@ -136,6 +143,9 @@ func _ready():
 		pins.append(Vector2(item[1],item[2]))
 	add_child(world)
 	world.lighting(true)
+	noticeboard=preload("res://dispatch_sites.gd").new()
+	world.add_child(noticeboard)
+	noticeboard.street_notice(self,preload("res://dispatch_route.gd").new())
 	graphics.setup(self)
 	world.add_child(lighting)
 	var saved_light=progress.get_value("exploration","lighting",0)
@@ -204,6 +214,10 @@ func _ready():
 	add_child(ui)
 	ui.add_child(places)
 	select(0)
+	if shift_game:
+		# A shift starts at its yard. Never load the journal's distant
+		# neighbourhood just to discard it on the next frame.
+		return
 	var saved_place=progress.get_value("exploration","position",Vector2.INF)
 	var saved_heading=progress.get_value("exploration","heading",0.0)
 	if saved_place is Vector2 and saved_place.is_finite() and allowed(saved_place):
@@ -231,7 +245,116 @@ func _ready():
 	mode="map"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+func dispatch_yard():
+	return preload("res://dispatch_route.gd").START
+
+func by_noticeboard():
+	return mode=="" and not mounted and player.position.distance_squared_to(noticeboard.position)<64.
+
+func start_shift():
+	if shift_game or (mode!="map" and not by_noticeboard()): return
+	brief_from_street=mode==""
+	save_place()
+	var game=load("res://mission.tscn").instantiate()
+	game.city=self
+	game.page="brief"
+	shift_game=game
+	mode="brief"
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	places.process_mode=Node.PROCESS_MODE_DISABLED
+	places.hide()
+	world.set_process_unhandled_input(false)
+	ui.hide()
+	add_child(game)
+
+func begin_shift(game):
+	shift_game=game
+	shift_daylight=daylight
+	noticeboard.hide()
+	shift_era=world.wartime
+	mounted=false
+	velocity=0.
+	daylight=0
+	show_hud=true
+	first_person=false
+	places.process_mode=Node.PROCESS_MODE_DISABLED
+	places.hide()
+	world.set_process_unhandled_input(false)
+	marker.hide()
+	doorway=[]
+	speaking_to=-1
+	social_cell=Vector2i.MAX
+	heading=truck.rotation.y
+	look=-.24
+	# The roster and damage period are temporary. Keep the saved atlas,
+	# its era and journal independent until the user chooses to explore.
+	if not world.wartime: world.set_wartime(true)
+	world.set_daylight(daylight)
+	stream(point(player.position),true)
+	update_nearest(point(player.position))
+	resume_shift(true)
+
+func show_shift_atlas():
+	if not shift_game: return
+	mode="map"
+	shift_game.ui.hide()
+	shift_game.engine.stop()
+	ui.show()
+	ui.focus_shift()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	ui.queue_redraw()
+
+func resume_shift(board=false):
+	if not shift_game: return
+	mode="shift"
+	ui.hide()
+	shift_game.ui.show()
+	shift_game.page="board" if board else ""
+	shift_game.ui.queue_redraw()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if board or shift_game.overhead else Input.MOUSE_MODE_CAPTURED
+
+func release_shift(cancelled=false):
+	shift_game=null
+	ui.show()
+	places.process_mode=Node.PROCESS_MODE_INHERIT
+	places.show()
+	world.set_process_unhandled_input(true)
+	noticeboard.show()
+	if cancelled:
+		if brief_from_street:
+			close_map()
+			return
+		mode="map"
+		ui.queue_redraw()
+		return
+	ui.exit_shift()
+	mode=""
+	mounted=false
+	velocity=0.
+	truck.hide()
+	truck.position=Vector3(0,-100,0)
+	player.show()
+	player.collision_layer=4
+	player.velocity=Vector3.ZERO
+	daylight=shift_daylight
+	if world.wartime!=shift_era: world.set_wartime(shift_era)
+	world.set_daylight(daylight)
+	stream(point(player.position),true)
+	update_nearest(point(player.position))
+	social_cell=Vector2i.MAX
+	lighting.previous=-1
+	intro=false
+	save_place()
+	close_map()
+	caution("Off duty    /    M   City atlas")
+
 func save_place():
+	if shift_game:
+		# Preserve the shared graphics preference without autosaving a
+		# temporary mission position or changing the exploration period.
+		if progress.has_section_key("exploration","graphics"):
+			progress.save(journal_path)
+		return
 	if ui.city==null or not player or not truck: return
 	var here=point(truck.position if mounted else player.position)
 	if not allowed(here): return
@@ -578,11 +701,19 @@ func close_map():
 		people[speaker].talking=false
 		player.talking=false
 		speech.cue("")
+	if shift_game:
+		shift_game.yaw=heading
+		shift_game.pitch=look
+		resume_shift()
+		return
 	mode=""
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	ui.queue_redraw()
 
 func atlas():
+	if shift_game:
+		show_shift_atlas()
+		return
 	save_place()
 	mode="map"
 	ui.reset_drag()
@@ -765,7 +896,7 @@ func nearby_door():
 					best=score
 
 func enter_room():
-	if mounted or mode!="": return
+	if mounted or mode not in ["","shift"]: return
 	nearby_door()
 	if doorway.is_empty():
 		caution("Walk up to a door to enter.")
@@ -843,6 +974,20 @@ func leave_room(crossing=false):
 	close_map()
 
 func _input(e):
+	if shift_game and mode in ["shift","brief"]: return
+	if shift_game and mode in ["inside","talk"]: get_viewport().set_input_as_handled()
+	if shift_game and mode=="map":
+		ui.map_input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER,KEY_KP_ENTER] and by_noticeboard():
+		get_viewport().set_input_as_handled()
+		start_shift()
+		return
+	if mode=="map" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_D:
+		get_viewport().set_input_as_handled()
+		start_shift()
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.physical_keycode==KEY_G and mode in ["","map"]:
 			graphics.cycle(self)
@@ -1025,6 +1170,17 @@ func _physics_process(dt):
 		engine.volume_db=-28+speed*.45
 	elif engine.playing:
 		engine.stop()
+	if mode=="brief": return
+	if mode=="shift":
+		if shift_game.page in ["","board"]:
+			stream(point(previous),false,true)
+			lighting.update(self,previous,dt)
+			if social_cell!=cell: place_people()
+			if shift_game.page=="":
+				walk_residents(dt)
+				update_nearest(point(previous))
+				locate_interactions(point(previous))
+		return
 	if mode in ["map","note"]:
 		lighting.update(self,previous,dt)
 		return
@@ -1075,26 +1231,13 @@ func _physics_process(dt):
 			player.velocity=v*pace-UP*3
 			player.move_and_slide()
 			player.animate(dt,player.velocity.length())
-			if v.length()>.1 and time-last_step>(.31 if pace>4 else .45):
-				last_step=time
-				foot.pitch_scale=randf_range(.8,1.2)
-				foot.play()
+			if v.length()>.1: step_sound(pace)
 		if not allowed(point(avatar.position)):
 			avatar.position=previous
 			velocity=0
 			caution("Edge of the walking map   /   M  Choose another street")
 	var here=point(avatar.position)
-	speaking_to=-1
-	var closest=2.7
-	if not mounted:
-		for n in people.size():
-			var distance=people[n].position.distance_to(player.position)
-			if not people[n].visible or distance>=closest: continue
-			var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.5,people[n].position+UP*1.5,1)
-			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-				speaking_to=n
-				closest=distance
-	if mode=="": nearby_door()
+	locate_interactions(here)
 	marker.visible=show_hud and here.distance_to(pin)>6 and here.distance_to(pin)<110
 	update_nearest(here)
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
@@ -1117,6 +1260,25 @@ func _physics_process(dt):
 		camera.position.y+=sin(player.phase*2)*.019*minf(1,player.velocity.length()/3)
 	camera.basis=basis_view
 	if show_hud or mode=="talk" or graphics.stats: ui.queue_redraw()
+
+func step_sound(pace):
+	if time-last_step>(.31 if pace>4 else .45):
+		last_step=time
+		foot.pitch_scale=randf_range(.8,1.2)
+		foot.play()
+
+func locate_interactions(here):
+	speaking_to=-1
+	var closest=2.7
+	if not mounted:
+		for n in people.size():
+			var distance=people[n].position.distance_to(player.position)
+			if not people[n].visible or distance>=closest: continue
+			var ray=PhysicsRayQueryParameters3D.create(player.position+UP*1.5,people[n].position+UP*1.5,1)
+			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				speaking_to=n
+				closest=distance
+	if mode in ["","shift"]: nearby_door()
 
 func place_people():
 	social_cell=cell
@@ -1183,7 +1345,7 @@ func walk_residents(dt):
 		var distance=body.position.distance_to(avatar.position)
 		var stop=distance<(5.8 if mounted else 2.35)
 		# Residents notice someone coming close and follow them with a look.
-		body.attention=avatar.global_position+UP*1.5 if distance<7. and (mode=="" or (mode=="talk" and n==speaker)) else null
+		body.attention=avatar.global_position+UP*1.5 if distance<7. and (mode in ["","shift"] or (mode=="talk" and n==speaker)) else null
 		body.walk_speed=0.0
 		var yaw=body.base_yaw
 		if stop:
@@ -1225,10 +1387,12 @@ func _exit_tree():
 
 func _process(dt):
 	if ui.city==null: return
-	if mode=="map":
+	if mode in ["map","brief"]:
 		if not get_viewport().disable_3d: get_viewport().disable_3d=true
 	elif get_viewport().disable_3d:
 		get_viewport().disable_3d=false
-	if mode in ["","inside","talk"]:
-		graphics.sample(get_viewport(),dt)
+	if mode in ["","inside","talk"] or (mode=="shift" and shift_game.page==""):
+		graphics.tick(get_viewport())
 		if graphics.stats and room: ui.queue_redraw()
+	else:
+		graphics.pause_timer()

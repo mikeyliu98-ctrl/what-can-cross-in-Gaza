@@ -55,6 +55,7 @@ func ids(state, kind = ""):
 
 func load_crate(id):
 	var c = crates[id]
+	if c.state=="yard" and entry!="Pending": return false
 	if disabled or c.state not in ["yard","held","zone"]:
 		return false
 	var slots = []
@@ -76,7 +77,7 @@ func present():
 		entry = "Denied"
 		for id in ids("truck"):
 			crates[id].state = "yard"
-		record.append("Cargo entry denied. All food remains staged outside Gaza.")
+		record.append("Cargo entry denied. All food remains at the staging yard.")
 		return false
 	entry = "Cleared"
 	for id in ids("truck"):

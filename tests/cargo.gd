@@ -25,6 +25,7 @@ func frames(n):
 
 func run():
 	game=load("res://mission.tscn").instantiate()
+	game.journal_path="user://cargo-test-%d.cfg"%OS.get_process_id()
 	root.add_child(game)
 	game.action("start")
 	game.action("play")
@@ -51,11 +52,11 @@ func run():
 	await frames(90)
 	key(KEY_W,false)
 	var light=game.speed
-	var before=game.bodies.D1.position.z-game.truck.position.z
+	var before=game.truck.to_local(game.bodies.D1.position).z
 	key(KEY_SPACE,true)
 	await frames(36)
 	key(KEY_SPACE,false)
-	var after=game.bodies.D1.position.z-game.truck.position.z
+	var after=game.truck.to_local(game.bodies.D1.position).z
 	print("Loose crate longitudinal offset: ",before," -> ",after)
 	check(after<before-0.1 and game.book.ids("truck").size()==1,"loose load shifts under braking")
 	game.drive_toggle()
@@ -77,9 +78,12 @@ func run():
 		if game.bodies[id].position.distance_to(game.slot(id))>0.02:
 			good=false
 	check(good,"straps hold all positions")
+	for audio in [game.engine,game.audio,game.speech,game.city.wind,game.city.foot]:
+		audio.stop()
 	game.queue_free()
-	await process_frame
-	OS.delay_msec(300)
-	await process_frame
+	# Let the dummy mixer and scene tree retire their last references.
+	for i in 6:
+		await process_frame
+		OS.delay_msec(15)
 	print("Failures: ",failures)
 	quit(failures)

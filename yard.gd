@@ -4,8 +4,6 @@ const DISPLAY = preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf")
 var mats = {}
 var rng = RandomNumberGenerator.new()
 var tires = []
-var gate_arms = []
-var pots = []
 var smoke = []
 var palm_mesh
 var sky_sun
@@ -75,9 +73,11 @@ func sign_text(parent, txt, pos, pixels, tint=white, yaw=0.0):
 	parent.add_child(l)
 	return l
 
-func crate(parent, id, type):
+func crate(parent, id, type, spawn):
 	var b = RigidBody3D.new()
-	parent.add_child(b)
+	# Jolt may integrate between the input event and the first game tick.
+	# Register the body in its bay, never at the origin of the city.
+	b.transform=spawn
 	b.name = id
 	b.mass = type.mass
 	b.physics_material_override = PhysicsMaterial.new()
@@ -96,6 +96,12 @@ func crate(parent, id, type):
 		sign_text(g,type.label,Vector3(0,0,0.43),0.17)
 	box(b,0,0.34,0,0.48,0.02,0.48,type.color)
 	sign_text(b,id,Vector3(0,0.36,0),0.28).rotation.x = -PI/2
+	# The printed details are subpixel well before the box disappears.
+	for visual in b.find_children("*","GeometryInstance3D",true,false):
+		visual.visibility_range_end=19. if visual is Label3D else 62.
+		visual.visibility_range_end_margin=2.
+		if visual is Label3D: visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(b)
 	return b
 
 func truck():
@@ -386,48 +392,17 @@ func terrain(obj,texture,tiling):
 	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	obj.material_override=mat
 
-func build(sites):
+# The title only displays a small depot diorama. All playable streets
+# and collisions come from the streamed city.
+func preview():
 	rng.seed=1234
 	lighting()
 	var base=StaticBody3D.new()
 	add_child(base)
-	terrain(box(base,0,-0.23,-201,240,0.42,630,sand,true),preload("res://textures/sandy_gravel.jpg"),5)
-	terrain(box(base,0,-0.01,-207,12,0.02,432,"c5c6bb"),preload("res://textures/worn_asphalt.jpg"),6)
-	for i in 109:
-		box(self,0,0.012,8-4*i,0.14,0.02,2,white)
-	for s in [-1,1]:
-		box(self,5.63*s,0.012,-207,0.13,0.02,430,white)
-		for i in 37:
-			var z=14-i*13
-			var x=s*rng.randf_range(24,44)
-			building(x,z,rng.randi_range(1,4))
-			if i%2==0:
-				palm(s*15,z,rng.randf_range(0.65,1.3))
-		for i in 120:
-			var x=s*rng.randf_range(7,22)
-			var z=rng.randf_range(-448,14)
-			box(self,x,0.04,z,0.45,0.11,0.27,"bd9d78").rotation.y=x
-	for i in 13:
-		building(i*9-55,32+rng.randf_range(-3,4),rng.randi_range(2,5))
-		building(i*9-55,-464,rng.randi_range(1,5))
-	for i in 3:
-		station(sites[i],i)
-	gate(90,"01    /    CARGO ENTRY")
-	gate(335,"02    /    INLAND")
+	terrain(box(base,0,-.23,0,120,.42,120,sand,true),preload("res://textures/sandy_gravel.jpg"),5)
 	yard()
-	for i in [107,319]:
-		board(-6.8,-i,"HOLDING   /   YARD",teal)
-		for s in [-1,1]:
-			box(self,8*s,0.008,-i,4,0.02,10,"b49a7b")
-
-func board(x,z,label,color):
-	var g=group(self,Vector3(x,0,z))
-	box(g,0,2.7,0,5.7,1.15,0.16,color)
-	for s in [-1,1]:
-		box(g,s*2.35,1.1,0,0.12,2.2,0.14,dark)
-	sign_text(g,label,Vector3(0,2.7,0.09),0.56)
-	sign_text(g,label,Vector3(0,2.7,-0.09),0.56,white,PI)
-	return g
+	for i in 8:
+		building(i*9-23,30+rng.randf_range(-3,4),rng.randi_range(1,5))
 
 func marking(x,z,w,d,tone):
 	for s in [-1,1]:
@@ -523,56 +498,6 @@ func cone(x,z):
 	cylinder(self,x,0.46,z,0.23,0.8,"e86d2d",8,0.18)
 	cylinder(self,x,0.52,z,0.14,0.14,white,8,0.73)
 
-func gate(d,nameplate):
-	var z=-d-5
-	box(self,0,5.55,z,14,1.47,0.5,teal)
-	sign_text(self,nameplate,Vector3(0,5.55,z+0.27),0.86)
-	for s in [-1,1]:
-		box(self,6.1*s,2.5,z,0.55,5,0.55,white)
-		box(self,13*s,1.72,z,13,3.44,1,"b0a58e")
-		for i in 8:
-			cone(5*s,z+1+2*i)
-	var arm=group(self,Vector3(-5.4,1.3,z))
-	gate_arms.append(arm)
-	box(arm,5.4,0,0,10.8,0.21,0.22,white)
-	for i in 11:
-		box(arm,i+0.4,0,0,0.49,0.23,0.23,"b6482b")
-	marking(0,-d,9.5,9,gold)
-
-func station(s,i):
-	var z=-s.km
-	var c=[teal,"bb5227","3f6777"][i]
-	board(8,z-3.3,s.name.to_upper(),c)
-	box(self,7,0.014,z,5,0.02,5,c)
-	marking(7,z,5,5,white)
-	marking(0,z,9,10,gold)
-	sign_text(self,"RECEIVE",Vector3(7,0.056,z+1.6),0.77).rotation.x=-PI/2
-	person(Vector3(9.4,0,z-1.6),[2,3,4][i],[0,1,0][i],[1,2,2][i]).rotation.y=PI/2
-	for j in 3:
-		var g=group(self,Vector3(14,0,z+8*j-8))
-		for side in [-1,1]:
-			box(g,side*1.6,3.4,0,3.9,0.15,7,white).rotation.z=-side*0.44
-			box(g,0,1.35,side*3.25,6.2,2.7,0.13,"eacd98")
-			box(g,side*3.08,1.3,0,0.08,2.6,6.5,white)
-		box(g,-3.15,1.1,0,0.1,2.2,2.3,c)
-	if i==1:
-		for j in 2:
-			var pot=group(self,Vector3(9.7,0,z+1.4*j))
-			cylinder(pot,0,0.45,0,0.54,0.9,dark)
-			cylinder(pot,0,1.12,0,0.64,0.6,"a9b5b0")
-			cylinder(pot,0,1.43,0,0.53,0.03,"a26841")
-			var steam=group(pot)
-			pots.append(steam)
-			for k in 4:
-				cylinder(steam,sin(k*4)*0.27,1.73+k*0.25,0,0.18,0.33,white,7)
-
-func tick(t,book):
-	gate_arms[0].visible=book.entry!="Cleared"
-	gate_arms[1].visible=book.sites[2].access!="Open"
-	for pot in pots:
-		pot.visible=book.meals and book.minutes<720 and book.sites[1].access=="Open"
-		pot.position.y=sin(t*3)*0.12
-
 func impact(pos):
 	var g=group(self,pos)
 	var shadow=group(g)
@@ -615,3 +540,4 @@ func wreck(p):
 	box(g,0,1.91,-2.31,2.5,1.3,1.84,"574b3f").rotation.z=-0.18
 	for j in 10:
 		box(g,sin(j)*3,0.2,cos(j)*4,0.73,0.3,0.57,"423b36").rotation.y=j
+	return g

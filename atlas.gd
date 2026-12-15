@@ -13,12 +13,20 @@ const panel=Color(.044,.064,.053,.84)
 const bounds=Rect2(34,75,898,729)
 const SCALE=.0847
 const ORIGIN=Vector2(6200,4400)
-const LIGHT=Rect2(362,15,218,49)
+const LIGHT=Rect2(297,15,172,49)
+const START_SHIFT=Rect2(733,15,199,49)
+const FIT_ROUTE=START_SHIFT
+const SHIFT_ROW_HEIGHT=76
+const STOPS=preload("res://dispatch_route.gd").STOPS
+const SHIFT_ROWS=Rect2(962,146,440,SHIFT_ROW_HEIGHT*6)
+var saved_view=[]
+var shift_selection=-1
 const TAB_MODE=Rect2(1199,31,203,51)
-const LAYER=Rect2(602,15,330,49)
+const LAYER=Rect2(481,15,240,49)
 var landmarks=false
 var footprints={}
-var previous_detail=false
+var detail_tiles=Rect2i()
+var detail_landmarks=false
 const TRAVEL=Rect2(962,659,440,57)
 const RESUME=Rect2(962,730,208,57)
 const MENU=Rect2(962,801,208,57)
@@ -39,6 +47,7 @@ var press_origin=Vector2.ZERO
 var pressed=false
 var dragging=false
 var hover=-1
+var hover_top=false
 var keepsakes=preload("res://keepsakes.gd").new()
 
 func project(v):
@@ -70,8 +79,16 @@ func limit_pan():
 	pan=pan.clamp(bounds.size*(1-zoom),Vector2.ZERO)
 	streets.position=pan
 	streets.scale=Vector2.ONE*zoom
-	if zoom>=8. or previous_detail: streets.queue_redraw()
-	previous_detail=zoom>=8.
+	# Retain the street mesh during drags within the same tile range.
+	var tiles=Rect2i()
+	if zoom>=8.:
+		var first=Vector2i((unproject(bounds.position)/city.CELL).floor())-Vector2i.ONE
+		var end=Vector2i((unproject(bounds.end)/city.CELL).floor())+Vector2i(2,2)
+		tiles=Rect2i(first,end-first)
+	if tiles!=detail_tiles or landmarks!=detail_landmarks:
+		detail_tiles=tiles
+		detail_landmarks=landmarks
+		streets.queue_redraw()
 	symbols.queue_redraw()
 	queue_redraw()
 
@@ -109,7 +126,89 @@ func toggle_sites():
 		reset_view()
 	queue_redraw()
 
+# During a shift the road network stays live but the only destinations
+# are the six stops. Keep the player's journal zoom and tab for later.
+func focus_shift():
+	if city.mode!="map" or not city.shift_game: return
+	if shift_selection<0: shift_selection=city.shift_game.target_stop()
+	if saved_view.is_empty(): saved_view=[pan,zoom,landmarks]
+	reset_drag()
+	landmarks=false
+	var game=city.shift_game
+	var area=Rect2(city.point(game.truck.global_position),Vector2.ZERO)
+	if not game.driving: area=area.expand(city.point(game.player.global_position))
+	for p in game.route.path: area=area.expand(p)
+	var margin=Vector2(230,150)
+	var fit=(bounds.size-margin)/area.size.max(Vector2.ONE)/SCALE
+	zoom=clampf(minf(fit.x,fit.y),1.,20.)
+	pan=bounds.size*.5-(area.get_center()+ORIGIN)*SCALE*zoom
+	limit_pan()
+
+func exit_shift():
+	if saved_view.is_empty(): return
+	pan=saved_view[0]
+	zoom=saved_view[1]
+	landmarks=saved_view[2]
+	saved_view.clear()
+	shift_selection=-1
+	reset_drag()
+	limit_pan()
+
+func set_shift_target(index):
+	var game=city.shift_game
+	shift_selection=index
+	game.select_stop(index)
+	reveal(game.route.stop(index))
+	symbols.queue_redraw()
+	queue_redraw()
+
+func shift_input(e):
+	var k=e.physical_keycode
+	if k>=KEY_1 and k<=KEY_6:
+		set_shift_target(k-KEY_1)
+		return
+	match k:
+		KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_TAB: city.resume_shift()
+		KEY_M: city.resume_shift(true)
+		KEY_G,KEY_F3: city.graphics.cycle(city)
+		KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT:
+			var step=1 if k in [KEY_DOWN,KEY_RIGHT] else -1
+			set_shift_target(posmod(shift_selection+step,STOPS.size()))
+		KEY_EQUAL,KEY_PLUS,KEY_KP_ADD: zoom_at(bounds.get_center(),1.5)
+		KEY_MINUS,KEY_KP_SUBTRACT: zoom_at(bounds.get_center(),1./1.5)
+		KEY_0: focus_shift()
+
+func shift_click(p):
+	if TRAVEL.has_point(p): city.resume_shift()
+	elif RESUME.has_point(p): city.resume_shift(true)
+	elif OLD_TOWN.has_point(p): city.graphics.cycle(city)
+	elif FIT_ROUTE.has_point(p): focus_shift()
+	elif bounds.has_point(p):
+		var game=city.shift_game
+		var pick=-1
+		var distance=20.
+		for i in STOPS.size():
+			var marker=shift_marker(game,i)
+			var d=project(game.route.stop(i)).distance_to(p)
+			if not marker.label.size.is_zero_approx():
+				if marker.label.has_point(p-bounds.position):
+					pick=i
+					break
+				d=minf(d,marker.center.distance_to(p-bounds.position))
+			if d<distance:
+				pick=i
+				distance=d
+		if pick>=0: set_shift_target(pick)
+	else:
+		var row=row_at(p)
+		if row>=0: set_shift_target(row)
+	queue_redraw()
+
 func row_at(p):
+	if city.mode!="map": return -1
+	if city.shift_game:
+		if SHIFT_ROWS.has_point(p): return int((p.y-SHIFT_ROWS.position.y)/SHIFT_ROW_HEIGHT)
+		return -1
 	if landmarks:
 		if Rect2(962,148,440,74*city.sites.size()).has_point(p):
 			return int((p.y-148)/74)
@@ -119,6 +218,10 @@ func row_at(p):
 	return -1
 
 func map_input(e):
+	if city.mode!="map": return false
+	if city.shift_game and e is InputEventKey:
+		if e.pressed and not e.echo: shift_input(e)
+		return true
 	if e is InputEventMagnifyGesture and bounds.has_point(e.position):
 		zoom_at(e.position,e.factor)
 		return true
@@ -134,7 +237,9 @@ func map_input(e):
 				pan+=e.relative
 				limit_pan()
 		var row=row_at(e.position)
-		if row!=hover or e.position.x>950: queue_redraw()
+		var top=e.position.y<bounds.position.y
+		if row!=hover or e.position.x>950 or top or hover_top: queue_redraw()
+		hover_top=top
 		hover=row
 		return true
 	if not e is InputEventMouseButton: return false
@@ -152,10 +257,19 @@ func map_input(e):
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP: zoom_at(e.position,1.3)
 			MOUSE_BUTTON_WHEEL_DOWN: zoom_at(e.position,1.0/1.3)
-			MOUSE_BUTTON_RIGHT: reset_view()
+			MOUSE_BUTTON_RIGHT:
+				if city.shift_game: focus_shift()
+				else: reset_view()
 	return true
 
 func click(p):
+	if city.mode!="map": return
+	if city.shift_game:
+		shift_click(p)
+		return
+	if START_SHIFT.has_point(p):
+		city.start_shift()
+		return
 	var row=row_at(p)
 	if row>=0:
 		if landmarks: city.select_site(row)
@@ -183,6 +297,9 @@ func click(p):
 				else: city.select(i)
 				queue_redraw()
 				return
+		if zoom>=4. and Rect2(project(city.dispatch_yard())-Vector2(13,13),Vector2(133,26)).has_point(p):
+			city.start_shift()
+			return
 		city.set_pin(unproject(p))
 		reveal(city.pin)
 	queue_redraw()
@@ -204,11 +321,9 @@ func button(rect,s,primary=false,enabled=true):
 # Load only visible building outlines at neighbourhood zoom. Keep points
 # in base map coordinates so panning doesn't rebuild their line segments.
 func draw_footprints():
-	var first=Vector2i((unproject(bounds.position)/city.CELL).floor())-Vector2i.ONE
-	var last=Vector2i((unproject(bounds.end)/city.CELL).floor())+Vector2i.ONE
 	var visible_tiles={}
-	for x in range(first.x,last.x+1):
-		for z in range(first.y,last.y+1):
+	for x in range(detail_tiles.position.x,detail_tiles.end.x):
+		for z in range(detail_tiles.position.y,detail_tiles.end.y):
 			var key="%d_%d"%[x,z]
 			if not city.db.file_exists(key): continue
 			if not footprints.has(key):
@@ -238,7 +353,7 @@ func draw_streets():
 	if zoom>=8.: draw_footprints()
 	var widths=[.31,.53,.81] if zoom>=8. else [1.,1.,1.7]
 	for i in 3:
-		streets.draw_multiline(network[i],[Color("555749"),Color("727364"),Color("b1a589")][i],widths[i],true)
+		streets.draw_multiline(network[i],[Color("555749"),Color("727364"),Color("b1a589")][i],widths[i],zoom<8.)
 
 func player_arrow(layer,p,angle,scale_factor):
 	var arrow=PackedVector2Array()
@@ -249,7 +364,7 @@ func player_arrow(layer,p,angle,scale_factor):
 	layer.draw_polyline(arrow,dark,1.4,true)
 
 func draw_symbols():
-	var here=city.point(city.truck.position if city.mounted else city.player.position)
+	if city.mode!="map": return
 	if zoom==1:
 		symbols.draw_string(bold,Vector2(38,185),"MEDITERRANEAN",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("93ada8"))
 		symbols.draw_string(bold,Vector2(110,215),"SEA",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("93ada8"))
@@ -257,6 +372,22 @@ func draw_symbols():
 	symbols.draw_string(bold,Vector2(33,42),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,19,amber)
 	symbols.draw_line(Vector2(40,52),Vector2(40,82),amber,2)
 	symbols.draw_polyline(PackedVector2Array([Vector2(32,64),Vector2(40,51),Vector2(48,64)]),amber,2)
+	if city.shift_game: draw_shift_symbols()
+	else: draw_roam_symbols()
+	var meters=50 if zoom>8. else 1000 if zoom<1.8 else (500 if zoom<3.6 else 250)
+	var length_px=meters*SCALE*zoom
+	symbols.draw_rect(Rect2(14,674,length_px+30,42),panel)
+	symbols.draw_string(bold,Vector2(29,695),"%d m"%meters,HORIZONTAL_ALIGNMENT_LEFT,-1,16,pale)
+	symbols.draw_line(Vector2(29,705),Vector2(29+length_px,705),pale,2)
+
+func draw_roam_symbols():
+	var here=city.point(city.truck.position if city.mounted else city.player.position)
+	if zoom>=4.:
+		var yard=project(city.dispatch_yard())-bounds.position
+		symbols.draw_rect(Rect2(yard-Vector2(13,13),Vector2(26,26)),cyan)
+		symbols.draw_string(bold,yard+Vector2(-10,6),"D",HORIZONTAL_ALIGNMENT_CENTER,20,17,dark)
+		symbols.draw_rect(Rect2(yard+Vector2(17,-13),Vector2(103,26)),panel)
+		symbols.draw_string(bold,yard+Vector2(25,6),"Story shift",HORIZONTAL_ALIGNMENT_LEFT,-1,17,cyan)
 	for i in (city.sites.size() if landmarks else city.pins.size()):
 		var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
 		var p=project(target)-bounds.position
@@ -270,18 +401,105 @@ func draw_symbols():
 		symbols.draw_rect(Rect2(parked-Vector2(9,9),Vector2(18,18)),pale)
 		symbols.draw_string(bold,parked+Vector2(-5,5),"T",HORIZONTAL_ALIGNMENT_CENTER,10,14,dark)
 	player_arrow(symbols,project(here)-bounds.position,city.heading,1.15)
-	var meters=50 if zoom>8. else 1000 if zoom<1.8 else (500 if zoom<3.6 else 250)
-	var length_px=meters*SCALE*zoom
-	symbols.draw_rect(Rect2(14,674,length_px+30,42),panel)
-	symbols.draw_string(bold,Vector2(29,695),"%d m"%meters,HORIZONTAL_ALIGNMENT_LEFT,-1,16,pale)
-	symbols.draw_line(Vector2(29,705),Vector2(29+length_px,705),pale,2)
+
+# Alternating labels follow the angle of the story street. Move a number
+# clear of the player arrow at a stop and use the same positions for input.
+func shift_marker(game,i):
+	var p=project(game.route.stop(i))-bounds.position
+	if zoom<8. and i!=game.target_stop():
+		return {"center":p,"label":Rect2()}
+	var side=-1 if i%2==0 else 1
+	var offset=Vector2.ONE*side
+	var width=bold.get_string_size(STOPS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
+	var truck=project(city.point(game.truck.global_position))-bounds.position
+	var avatar=truck if game.driving else project(city.point(game.player.global_position))-bounds.position
+	if p.distance_to(avatar)<24. or p.distance_to(truck)<24.:
+		p+=offset*24.
+	var label=p+Vector2((width*.5+14)*side,25*side)
+	return {"center":p,"label":Rect2(label-Vector2(width*.5,15),Vector2(width,30))}
+
+func draw_shift_symbols():
+	var game=city.shift_game
+	var line=PackedVector2Array()
+	for p in game.route.path: line.append(project(p)-bounds.position)
+	symbols.draw_polyline(line,dark,10,true)
+	symbols.draw_polyline(line,amber,5,true)
+	var target=game.target_stop()
+	var truck=project(city.point(game.truck.global_position))-bounds.position
+	var avatar=truck if game.driving else project(city.point(game.player.global_position))-bounds.position
+	var angle=game.truck.global_rotation.y if game.driving else game.player.global_rotation.y
+	# Draw the required stop last so it stays legible at city scale.
+	for j in STOPS.size():
+		var i=(target+1+j)%STOPS.size()
+		var marker=shift_marker(game,i)
+		var p=marker.center
+		var rect=marker.label
+		if rect.size.is_zero_approx():
+			symbols.draw_circle(p,4,pale,true,-1,true)
+			continue
+		var tone=amber if i==target else (cyan if i==shift_selection else pale)
+		if p!=project(game.route.stop(i))-bounds.position:
+			symbols.draw_line(project(game.route.stop(i))-bounds.position,p,tone,2,true)
+		symbols.draw_rect(rect,amber if i==target else panel)
+		symbols.draw_string(bold,rect.position+Vector2(0,21),STOPS[i],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,17,dark if i==target else tone)
+		symbols.draw_circle(p,14,dark,true,-1,true)
+		symbols.draw_arc(p,14,0,TAU,32,tone,2,true)
+		symbols.draw_string(bold,p+Vector2(-10,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,17,tone)
+	if not game.driving and truck.distance_to(avatar)>20.:
+		symbols.draw_rect(Rect2(truck-Vector2(10,10),Vector2(20,20)),pale)
+		symbols.draw_string(bold,truck+Vector2(-8,6),"T",HORIZONTAL_ALIGNMENT_CENTER,16,16,dark)
+	player_arrow(symbols,avatar,angle,1.25)
+
+func shift_status(game,i):
+	var book=game.book
+	if i==0: return "%d crates in reserve"%book.ids("yard").size()
+	if i==1: return "Entry    /    "+book.entry
+	if i==4: return "Access    /    "+book.sites[2].access
+	var site=book.sites[game.route.SITES.find(i)]
+	return "%s    ·    %d of %d received"%[site.access,site.received,site.need]
+
+func draw_shift_map():
+	var game=city.shift_game
+	var target=game.target_stop()
+	var here=city.point(game.truck.global_position if game.driving else game.player.global_position)
+	text("GAZA CITY  /  DISPATCH",34,50,30,pale,title)
+	text("Fictional shift     ·     "+game.book.clock(),355,48,20,muted)
+	button(FIT_ROUTE,"Fit route    /    0")
+	draw_rect(bounds,Color("20261f"))
+	symbols.queue_redraw()
+	draw_circle(Vector2(44,834),6,cyan)
+	text("You     ·     T   Parked truck     ·     Click a stop to mark it     ·     Scroll to zoom     ·     Drag to pan",59,841,19)
+	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional stops and route. No live access information.",35,878,17,muted)
+	text("SHIFT  %02d    /    ROUTE"%(game.shift+1),961,73,43,pale,title)
+	text("Choose a stop     ·     1–6 or arrows",964,113,21,muted)
+	for i in STOPS.size():
+		var y=SHIFT_ROWS.position.y+i*SHIFT_ROW_HEIGHT
+		if i in [target,shift_selection,hover]:
+			box(962,y,440,SHIFT_ROW_HEIGHT-4,Color("363e32") if i==target else Color("29312c"))
+		if i==shift_selection: box(962,y,4,SHIFT_ROW_HEIGHT-4,cyan)
+		var tone=amber if i==target else pale
+		text("%02d"%(i+1),978,y+33,20,tone,bold)
+		text(STOPS[i],1020,y+33,23,tone,bold)
+		text(shift_status(game,i),1020,y+59,18,muted)
+		draw_string(regular,Vector2(1290,y+33),distance_label(here.distance_to(game.route.stop(i))),HORIZONTAL_ALIGNMENT_RIGHT,93,19,tone)
+	text("Distances are shown in a straight line.",964,632,19,muted)
+	button(TRAVEL,("Resume driving" if game.driving else "Resume walking")+"    /    Enter",true)
+	button(RESUME,"Dispatch    /    M")
+	button(OLD_TOWN,city.graphics.NAMES[city.graphics.tier]+"    /    G")
+	text("Next stop    /    "+STOPS[target],964,833,21,amber,bold)
+	text("Travel by truck or on foot during your shift.",964,871,19,muted)
 
 func distance_label(meters):
 	return "%.1f km"%(meters/1000) if meters>=1000 else "%d m"%roundi(meters)
 
 func draw_map(here):
 	box(0,0,1440,900,dark)
-	text("GAZA CITY    /    EXPLORATION",34,50,30,pale,title)
+	if city.shift_game:
+		draw_shift_map()
+		return
+	text("GAZA CITY  /  EXPLORE",34,50,30,pale,title)
+	button(START_SHIFT,"Story shift    /    D")
+	box(START_SHIFT.position.x,START_SHIFT.position.y,4,START_SHIFT.size.y,cyan)
 	button(LIGHT,city.LIGHTS[city.daylight]+"    /    L")
 	button(LAYER,"Wartime damage   /   Y" if city.world.wartime else "January 2023    /    Y")
 	draw_rect(bounds,Color("20261f"))
@@ -504,6 +722,7 @@ func draw_conversation():
 func _draw():
 	if city==null: return
 	chart.visible=city.mode=="map"
+	if city.mode=="brief": return
 	var target=city.truck if city.mounted else city.player
 	var here=city.point(target.position)
 	if city.mode=="map":
@@ -520,9 +739,11 @@ func _draw():
 		var active=0
 		for tile in city.live.values():
 			if not tile.distant: active+=1
-		box(38,134,321,69,panel)
-		text("%d FPS    /    %s    /    3D %d%%"%[Engine.get_frames_per_second(),g.NAMES[g.tier],roundi(g.scale_3d*100.)],54,162,20,amber,bold)
-		text("%d near    ·    %d far    ·    %d queued"%[active,city.live.size()-active,city.queue.size()],54,188,17,pale)
+		box(38,127,327,86,panel)
+		text("%d FPS    /    %s    /    3D %d%%"%[Engine.get_frames_per_second(),g.NAMES[g.tier],roundi(g.scale_3d*100.)],54,153,20,amber,bold)
+		text("%d near    ·    %d far    ·    %d queued"%[active,city.live.size()-active,city.queue.size()],54,201,17,pale)
+		text("%s    ·    %.1f ms"%[g.scaler,g.frame_ms],54,177,17,pale)
+	if city.mode=="shift": return
 	if city.mode=="inside" and city.room.speaking>=0:
 		draw_room_talk()
 		return
@@ -582,7 +803,8 @@ func _draw():
 				draw_string(bold,badge+Vector2(-13,6),"B",HORIZONTAL_ALIGNMENT_CENTER,26,17,pale)
 		var entry=("B   Knock and enter   /   " if city.doorway[2]=="home" else "B   Open   /   ")+city.door_label(city.doorway[2])
 		hint=entry+("        ·        E   Listen" if city.speaking_to>=0 else "")
+	if city.by_noticeboard(): hint="Enter   Read the dispatch board    /    Story shift"
 	if city.alert_time>0: hint=city.message
-	if hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
+	if city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
 		box(306,803,828,56,panel)
 		draw_string(bold,Vector2(306,839),hint,HORIZONTAL_ALIGNMENT_CENTER,828,21,pale)
