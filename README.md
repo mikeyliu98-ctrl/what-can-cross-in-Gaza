@@ -1,6 +1,6 @@
 # What Can Cross?
 
-**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · For Intel and Apple Silicon. Choose the **Download the game for Mac** link at the top of the release.
+**[Get the Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · For Intel and Apple Silicon. Choose the **Download the game for Mac** link for your Mac at the top of the release.
 
 ![Approaching the Great Omari Mosque at sunset in the historical game world](docs/omari-entrance.png)
 
@@ -70,7 +70,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.4.2-macOS.zip` in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.5.0-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.5.0-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
