@@ -2,6 +2,8 @@ extends RefCounted
 
 # Precompute the busiest historic blocks during packaging. Store the generated
 # static nodes only. The visitor, actors, physics state and saves stay live.
+# Increment when previously baked geometry would alter visitor access.
+const GEOMETRY_VERSION=2
 const ROOT="res://baked_city/"
 const Block=preload("res://block.gd")
 const Landmark=preload("res://landmark.gd")
@@ -23,6 +25,7 @@ static func prepare_owner(parent,tile):
 
 static func bake(tile,war):
 	prepare_owner(tile,tile)
+	tile.set_meta("geometry_version",GEOMETRY_VERSION)
 	tile.set_meta("entrances",tile.doors)
 	tile.set_meta("lights",tile.lamps_near)
 	var scene=PackedScene.new()
@@ -37,6 +40,9 @@ static func read(key,war,prepared=null):
 	var scene=prepared if prepared else load(file) as PackedScene
 	if scene==null: return null
 	var tile=scene.instantiate()
+	if tile.get_meta("geometry_version",0)!=GEOMETRY_VERSION:
+		tile.free()
+		return null
 	tile.tile_key=key
 	tile.doors=tile.get_meta("entrances")
 	tile.lamps_near=tile.get_meta("lights")

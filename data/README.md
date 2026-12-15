@@ -34,3 +34,19 @@ See [Old City architecture](ARCHITECTURE.md) for the landmark sources, the neigh
 ## Old City infill
 
 `infill.json` adds 751 low houses (1 to 3 floors) inside the Old City where OpenStreetMap had no footprints in 2023 but the surrounding fabric is dense. `tools/infill.py` builds it. A house is placed only where at least seven mapped buildings stand within 35 m, at least 2.2 m from every mapped street edge and 0.8 m from every footprint, and away from the landmark sites and open grounds. These houses are a reconstruction, not mapped buildings. In wartime mode each one takes the most common UNOSAT damage level of the mapped buildings within 30 m.
+
+## Walking routes and journal stops
+
+`footways.zip` and the stop coordinates in `trails.json` derive from the historical map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The ten three-part stories and keepsakes are fictional. They are original text for the game, with no attributed quotations or new voice recordings.
+
+Run `python3 tools/footways.py` from the project root using Python 3.11+ and Shapely 2.1+ after changing the geometry or stops. The generator splits street crossings and removes segments within 0.66 game metres of building outlines, infill and the six Old City sites. The result has 45,854 vertices and 47,550 undirected edges. Its largest connected section has 43,906 vertices and contains every story stop. The archive stores little-endian pairs of float32 east/south coordinates in `points`, pairs of 32-bit vertex indices in `links` and a JSON array of stop indices in `walks`.
+
+The atlas and minimap share the resulting route. The compass points toward the next turn or directly to the destination if a connection is missing. Street widths, private access, rubble, placed props and live movement are outside the routing model. The same historical graph is used in both game periods. It provides no information about present-day conditions or real travel. Re-run `tests/memory_walks.gd` after geometry or parking changes to check both versions of every walk in the game.
+
+## Fields, orchards and open spaces
+
+`greenery.json` is a derived database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), shared under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It uses the same January 2023 Geofabrik extract as `city.zip`. Closed ways tagged as fields, orchards, nurseries, parks, gardens, meadows, woodland, nature reserves or pitches supply the outlines. Clearance around the coastline, streets, buildings, named places and game fixtures leaves about 7.21 km² of planted ground in 1,707 pieces. The game can also stream 81 additional blocks that contain vegetation without streets or buildings.
+
+The species, 21,041 tree positions, 52,714 low plant clusters, crop rows and extra scrub on unclassified land are procedural scenery. Pitches stay open. Wartime thinning and colour changes are artistic choices and imply no assessment of vegetation damage. The [orchard credits](../models/orchard/CREDITS.md) cover the plant materials.
+
+After rebuilding the map, street, place and infill data, run `python3 tools/greenery.py /path/to/israel-and-palestine-230101.osm.pbf` from the project root using Python 3.11+, osmium, NumPy and Shapely 2.1+ with GEOS 3.10+. Each 160 m block contains triangulated ground patches, tree locations and low plant locations. The game shares meshes among nearby blocks, simplifies distant trees and omits far ground cover.

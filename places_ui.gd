@@ -66,6 +66,7 @@ func closed_in_layer(mark):
 
 func choose(i):
 	var c=city()
+	c.guide.pause()
 	c.site_index=-1
 	var at=entrance(i)
 	if not c.allowed(at):
@@ -74,12 +75,14 @@ func choose(i):
 		c.pin=at
 		c.destination=-1
 		c.marker.position=c.pos(at)
+	atlas().follow_place(i)
 	atlas().reveal(c.pin)
 	atlas().queue_redraw()
 	queue_redraw()
 
 func _input(e):
 	var c=city()
+	if c and c.mode=="map" and atlas().searching and e is InputEventKey: return
 	if c and c.mode in ["map",""] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_U:
 		var place=selected if c.mode=="map" else near
 		if place>=0 and marks[place].name=="Al-Ahli Arab Hospital" and (c.mode=="" or not atlas().landmarks):
@@ -94,6 +97,7 @@ func _input(e):
 		var p=get_global_transform_with_canvas().affine_inverse()*e.position
 		var hit=marker_at(p)
 		if hit>=0:
+			atlas().searching=false
 			choose(hit)
 			get_viewport().set_input_as_handled()
 

@@ -21,7 +21,16 @@ const STOPS=preload("res://dispatch_route.gd").STOPS
 const SHIFT_ROWS=Rect2(962,146,440,SHIFT_ROW_HEIGHT*6)
 var saved_view=[]
 var shift_selection=-1
-const TAB_MODE=Rect2(1199,31,203,51)
+const BROWSE=Rect2(1148,31,115,48)
+const TAB_MODE=Rect2(1273,31,129,48)
+const PAGE_SIZE=9
+const PLACE_ROWS=Rect2(962,132,440,51*PAGE_SIZE)
+var directory=false
+var directory_page=0
+const SEARCH=Rect2(962,88,286,37)
+var order=[]
+var query=""
+var searching=false
 const LAYER=Rect2(481,15,240,49)
 var landmarks=false
 var footprints={}
@@ -34,6 +43,7 @@ const GRAPHICS=Rect2(1184,801,218,57)
 const OLD_TOWN=Rect2(1184,730,218,57)
 const NEXT=Rect2(962,131,213,43)
 const READ=Rect2(1189,131,213,43)
+const WALK=Rect2(962,601,440,44)
 var city
 var network=[PackedVector2Array(),PackedVector2Array(),PackedVector2Array()]
 var land=PackedVector2Array()
@@ -113,7 +123,63 @@ func reset_drag():
 	dragging=false
 	hover=-1
 
+func toggle_directory():
+	if landmarks:
+		landmarks=false
+		reset_view()
+	directory=not directory
+	reset_drag()
+	searching=false
+	if directory:
+		filter_places("")
+		if city.places.selected>=0: follow_place(city.places.selected)
+	queue_redraw()
+
+func filter_places(value):
+	query=value
+	directory_page=0
+	order.clear()
+	for i in city.places.marks.size():
+		var m=city.places.marks[i]
+		if query.is_empty() or m.name.findn(query)>=0 or m.ar.contains(query) or m.kind.findn(query)>=0: order.append(i)
+	order.sort_custom(func(a,b): return city.places.marks[a].name<city.places.marks[b].name)
+	hover=-1
+	queue_redraw()
+
+func search_input(e):
+	if not directory or not searching: return false
+	if e is InputEventMouseButton and e.pressed:
+		searching=false
+		queue_redraw()
+	if not e is InputEventKey: return false
+	if e.pressed:
+		match e.physical_keycode:
+			KEY_ESCAPE:
+				searching=false
+				filter_places("")
+			KEY_ENTER,KEY_KP_ENTER,KEY_DOWN:
+				searching=false
+				if order: city.places.choose(order[directory_page*PAGE_SIZE])
+			KEY_BACKSPACE: filter_places(query.left(-1))
+			_:
+				if e.unicode>=32 and query.length()<32: filter_places(query+String.chr(e.unicode))
+		queue_redraw()
+	return true
+
+func follow_place(index):
+	if not directory: return
+	if index not in order: filter_places("")
+	directory_page=order.find(index)/PAGE_SIZE
+
+func turn_page(direction):
+	if order.is_empty(): return
+	directory_page=posmod(directory_page+direction,ceili(float(order.size())/PAGE_SIZE))
+	hover=-1
+	queue_redraw()
+
 func toggle_sites():
+	searching=false
+	directory=false
 	landmarks=not landmarks
 	reset_drag()
 	if landmarks:
@@ -209,12 +275,17 @@ func row_at(p):
 	if city.shift_game:
 		if SHIFT_ROWS.has_point(p): return int((p.y-SHIFT_ROWS.position.y)/SHIFT_ROW_HEIGHT)
 		return -1
+	if directory:
+		if PLACE_ROWS.has_point(p):
+			var i=directory_page*PAGE_SIZE+int((p.y-PLACE_ROWS.position.y)/51.)
+			if i<order.size(): return i
+		return -1
 	if landmarks:
 		if Rect2(962,148,440,74*city.sites.size()).has_point(p):
 			return int((p.y-148)/74)
 		return -1
-	if Rect2(962,187,440,44*city.pins.size()).has_point(p):
-		return int((p.y-187)/44)
+	if Rect2(962,183,440,41*city.pins.size()).has_point(p):
+		return int((p.y-183)/41)
 	return -1
 
 func map_input(e):
@@ -222,6 +293,28 @@ func map_input(e):
 	if city.shift_game and e is InputEventKey:
 		if e.pressed and not e.echo: shift_input(e)
 		return true
+	if e is InputEventKey and e.pressed and not e.echo:
+		var key=e.physical_keycode
+		if key==KEY_P:
+			toggle_directory()
+			return true
+		if directory:
+			if key==KEY_SLASH:
+				searching=true
+				filter_places("")
+				return true
+			if key in [KEY_LEFT,KEY_PAGEUP,KEY_RIGHT,KEY_PAGEDOWN]:
+				turn_page(1 if key in [KEY_RIGHT,KEY_PAGEDOWN] else -1)
+				return true
+			if key in [KEY_DOWN,KEY_UP]:
+				if order.is_empty(): return true
+				var i=order.find(city.places.selected)
+				if i<0 or i/PAGE_SIZE!=directory_page:
+					i=directory_page*PAGE_SIZE if key==KEY_DOWN else mini((directory_page+1)*PAGE_SIZE,order.size())-1
+				else: i=posmod(i+(1 if key==KEY_DOWN else -1),order.size())
+				city.places.choose(order[i])
+				return true
+			if key in [KEY_N,KEY_J,KEY_R]: toggle_directory()
 	if e is InputEventMagnifyGesture and bounds.has_point(e.position):
 		zoom_at(e.position,e.factor)
 		return true
@@ -272,10 +365,16 @@ func click(p):
 		return
 	var row=row_at(p)
 	if row>=0:
-		if landmarks: city.select_site(row)
+		if directory: city.places.choose(order[row])
+		elif landmarks: city.select_site(row)
 		else: city.select(row)
 		reveal(city.pin)
+	elif BROWSE.has_point(p): toggle_directory()
 	elif TAB_MODE.has_point(p): toggle_sites()
+	elif directory and SEARCH.has_point(p):
+		searching=true
+		filter_places("")
+	elif directory and WALK.has_point(p): turn_page(-1 if p.x<WALK.get_center().x else 1)
 	elif LAYER.has_point(p): city.world.toggle_layer()
 	elif LIGHT.has_point(p): city.cycle_light()
 	elif TRAVEL.has_point(p): city.travel()
@@ -285,10 +384,11 @@ func click(p):
 	elif OLD_TOWN.has_point(p):
 		city.select_site(4)
 		city.travel()
-	elif not landmarks and NEXT.has_point(p):
+	elif not landmarks and not directory and NEXT.has_point(p):
 		city.next_unread()
 		reveal(city.pin)
-	elif not landmarks and READ.has_point(p): city.open_note(city.destination,true)
+	elif not landmarks and not directory and READ.has_point(p): city.open_note(city.destination,true)
+	elif not landmarks and not directory and WALK.has_point(p): city.district_walk()
 	elif bounds.has_point(p):
 		for i in (city.sites.size() if landmarks else city.pins.size()):
 			var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
@@ -382,6 +482,18 @@ func draw_symbols():
 
 func draw_roam_symbols():
 	var here=city.point(city.truck.position if city.mounted else city.player.position)
+	var guide=city.guide
+	if guide.ready(false):
+		guide.update(here,city.pin)
+		if guide.path.size()>guide.index:
+			var line=PackedVector2Array([project(here)-bounds.position])
+			for j in range(guide.index,guide.path.size()): line.append(project(guide.path[j])-bounds.position)
+			symbols.draw_polyline(line,dark,5.6,true)
+			symbols.draw_polyline(line,cyan,2.7,true)
+		if guide.active>=0:
+			var point=project(guide.focus(city.pin))-bounds.position
+			symbols.draw_circle(point,10.,amber,true,-1,true)
+			symbols.draw_circle(point,5.,dark,true,-1,true)
 	if zoom>=4.:
 		var yard=project(city.dispatch_yard())-bounds.position
 		symbols.draw_rect(Rect2(yard-Vector2(13,13),Vector2(26,26)),cyan)
@@ -507,8 +619,11 @@ func draw_map(here):
 	draw_circle(Vector2(44,834),6,cyan)
 	text("You     ·     Click a street to mark it     ·     Scroll or + / − to zoom     ·     Drag to pan     ·     0 to reset",59,841,19)
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional scenes and writing. No live access information.",35,878,17,muted)
-	button(TAB_MODE,"Journal     /    Tab" if landmarks else "Landmarks  ·  Tab")
-	if landmarks:
+	button(BROWSE,"Journal  P" if directory else "Places   P")
+	button(TAB_MODE,"Journal  Tab" if landmarks else "Old City  Tab")
+	if directory:
+		draw_directory(here)
+	elif landmarks:
 		text("OLD CITY",961,76,51,pale,title)
 		text("HISTORICAL INTERPRETATIONS",964,113,19,amber,bold)
 		for i in city.sites.size():
@@ -519,23 +634,67 @@ func draw_map(here):
 			text(city.sites[i].detail,975,y+55,17,muted)
 		text("Y   Return to January 2023 to visit" if city.world.wartime else "B   Enter or leave at the doorway",965,629,20,cyan,bold)
 	else:
-		text("FIELD JOURNAL",961,73,41,pale,title)
-		text("%02d   /   %02d    MEMORIES FOUND"%[city.seen.size(),city.pins.size()],964,111,19,amber,bold)
+		text("FIELD JOURNAL",961,68,33,pale,title)
+		text("%d / %d  ENTRIES    ·    %d / %d  KEEPSAKES"%[city.seen.size(),city.pins.size(),city.guide.completed(),city.pins.size()],964,111,18,amber,bold)
 		button(NEXT,"Next unread    N" if city.seen.size()<city.pins.size() else "All entries read",false,city.seen.size()<city.pins.size())
 		button(READ,"Read again    J",false,city.destination in city.seen)
 		for i in city.pins.size():
-			var y=187+i*44
-			if i==city.destination or i==hover: box(962,y,440,43,Color("363e32") if i==city.destination else Color("29312c"))
+			var y=183+i*41
+			if i==city.destination or i==hover: box(962,y,440,40,Color("363e32") if i==city.destination else Color("29312c"))
 			text("%02d"%(i+1),979,y+29,20,amber,bold)
 			text(city.walks[i][0],1022,y+29,21,pale,bold)
-			if i in city.seen: text("Read",1342,y+29,17,cyan)
-	var target="Visit landmark" if city.site_index>=0 else "Travel to pin" if city.destination<0 else "Travel"
+			if i in city.seen: text("Read",1268,y+28,16,cyan)
+			var n=city.guide.counts.get(i,0)
+			for j in 3:
+				var dot=Vector2(1332+21*j,y+21)
+				if j<n: draw_circle(dot,5,amber,true,-1,true)
+				else: draw_arc(dot,4.7,0,TAU,18,muted,1.3,true)
+		var i=city.destination
+		var action="Choose a district to walk"
+		if i>=0:
+			var n=city.guide.counts.get(i,0)
+			var verb="Pause" if city.guide.active==i else ("Replay" if n==3 else ("Continue" if n else "Walk"))
+			action=verb+"    ·    "+city.guide.stories[i].title+"    /    R"
+		button(WALK,action,false,i>=0)
+		if i>=0: box(WALK.position.x,WALK.position.y,4,WALK.size.y,cyan)
+	var target="Visit landmark" if city.site_index>=0 or city.places.selected>=0 else "Travel to pin" if city.destination<0 else "Travel"
+	if city.guide.active>=0: target="Return to start"
 	var distance=here.distance_to(city.pin)
 	button(TRAVEL,("Start here" if distance<1 else target+"    ·    "+distance_label(distance))+"    /    Enter",true)
 	button(RESUME,"Resume    /    M" if city.restored or not city.intro else "Walk here    /    M")
 	button(OLD_TOWN,"Old City    /    O")
 	button(MENU,"Main menu    /    Q")
 	button(GRAPHICS,city.graphics.NAMES[city.graphics.tier]+"    /    G")
+
+func draw_directory(here):
+	text("CITY PLACES",961,68,37,pale,title)
+	draw_rect(SEARCH,Color("313830"))
+	if searching: box(SEARCH.position.x,SEARCH.position.y,4,SEARCH.size.y,cyan)
+	var value=query if searching or query else "Search by name or type    /"
+	var font=regular
+	for c in value:
+		if c.unicode_at(0)>=0x600 and c.unicode_at(0)<=0x6ff:
+			font=city.speech.arabic_font
+			break
+	text(value+("|" if searching else ""),974,113,18,pale if query or searching else muted,font,265)
+	var pages=ceili(float(order.size())/PAGE_SIZE)
+	text("PAGE %d OF %d"%[directory_page+1,pages] if pages else "0 PLACES",1290,113,18,amber,bold)
+	if not pages: text("No places found. Press / to search again.",974,187,20,muted)
+	var selected=city.places.selected
+	var start=directory_page*PAGE_SIZE
+	for i in range(start,mini(start+PAGE_SIZE,order.size())):
+		var j=order[i]
+		var mark=city.places.marks[j]
+		var y=132+(i-start)*51
+		if j==selected or i==hover: box(962,y,440,50,Color("363e32") if j==selected else Color("29312c"))
+		if j==selected: box(962,y,4,50,cyan)
+		text(mark.name,976,y+23,21,pale,bold,332)
+		var access="Exterior only" if city.places.closed_in_layer(mark) else ("Walk inside" if mark.has("tile") else "Open grounds")
+		if mark.kind=="port": access="Waterfront"
+		text(mark.kind.capitalize()+"    ·    "+access,976,y+43,16,muted)
+		draw_string(bold,Vector2(1300,y+30),distance_label(here.distance_to(city.places.entrance(j))),HORIZONTAL_ALIGNMENT_RIGHT,87,18,amber)
+	button(Rect2(962,601,213,44),"←   Previous")
+	button(Rect2(1189,601,213,44),"Next   →")
 
 func draw_note():
 	var entry=city.walks[city.note_index]
@@ -560,7 +719,8 @@ func draw_note():
 	box(247,286,554,2,Color("baae8f"))
 	text(entry[3].to_upper(),244,367,55,dark,title)
 	draw_multiline_string(regular,Vector2(247,423),entry[4],HORIZONTAL_ALIGNMENT_LEFT,554,27,6,dark)
-	text("Fictional memory     /     E or click to close",247,659,20,faded,bold)
+	text("R   "+("Pause walk" if city.guide.active>=0 else "Walk this story")+"    /    E or click to close",247,655,20,faded,bold)
+	text("Fictional memory",247,686,17,faded)
 	text("ENTRY    %02d   /   %02d"%[city.note_index+1,city.pins.size()],944,266,20,red,bold)
 	keepsakes.draw(self,city.note_index,Vector2(1060,448))
 	for i in city.pins.size():
@@ -568,6 +728,32 @@ func draw_note():
 		if i in city.seen: draw_circle(p,5,red)
 		else: draw_arc(p,5,0,TAU,18,faded,1.5,true)
 		if i==city.note_index: draw_arc(p,9,0,TAU,24,red,1.6,true)
+
+func draw_memory():
+	var guide=city.guide
+	var story=guide.stories[guide.active]
+	var part=story.steps[guide.page]
+	var last_page=guide.page==2
+	var paper=Color("f2ead5")
+	var ink=Color("233c39")
+	var rust=Color("975134")
+	box(0,0,1440,900,Color(.02,.07,.07,.56))
+	box(240,260,980,425,Color(.02,.05,.04,.32))
+	box(230,250,980,425,paper)
+	box(230,250,8,425,Color("cd8044"))
+	box(879,250,331,425,Color("e4dbc1"))
+	for j in 11:
+		var y=276+36*j
+		draw_circle(Vector2(868,y),3.7,ink)
+		draw_circle(Vector2(890,y),3.7,ink)
+		draw_line(Vector2(868,y),Vector2(890,y-1),Color("a0957a"),2,true)
+	text(city.walks[guide.active][0].to_upper()+"     /     "+story.title.to_upper(),279,315,20,rust,bold)
+	text(part.label,277,394,55,ink,title)
+	draw_multiline_string(regular,Vector2(279,457),part.text,HORIZONTAL_ALIGNMENT_LEFT,532,26,5,ink)
+	text("E   "+("Finish walk" if last_page else "Continue walking")+"    ·    "+str(guide.page+1)+" of 3",279,625,22,ink,bold)
+	text("KEEPSAKE FOUND" if last_page else "FIELD JOURNAL",936,315,19,rust,bold)
+	keepsakes.draw(self,guide.active,Vector2(1045,466))
+	draw_string(bold,Vector2(912,624),story.keepsake if last_page else "Memory "+str(guide.page+1),HORIZONTAL_ALIGNMENT_CENTER,265,23,ink)
 
 func draw_radar(here):
 	var center=Vector2(154,746)
@@ -599,7 +785,20 @@ func draw_radar(here):
 		if offset.length()<radius-8:
 			draw_rect(Rect2(center+offset-Vector2(7,7),Vector2(14,14)),pale)
 			text("T",center.x+offset.x-4,center.y+offset.y+4,12,dark,bold)
-	var delta=(city.pin-here)*factor
+	# Clip the next part of the shared street path at the radar edge.
+	var guide=city.guide
+	var start=Vector2.ZERO
+	for i in range(guide.index,guide.path.size()):
+		var end=(guide.path[i]-here)*factor
+		var outside=end.length()>radius-6.
+		if outside:
+			var d=start.direction_to(end)
+			var across=start-d*start.dot(d)
+			end=across+d*sqrt(maxf(0.,(radius-6.)*(radius-6.)-across.length_squared()))
+		draw_line(center+start,center+end,cyan,3.8,true)
+		if outside: break
+		start=end
+	var delta=(guide.focus(city.pin)-here)*factor
 	if delta.length()>8:
 		var dot=center+delta.limit_length(radius-8)
 		draw_circle(dot,7,dark)
@@ -607,11 +806,15 @@ func draw_radar(here):
 	player_arrow(self,center,city.heading,1.04)
 
 func draw_heading(here):
-	var bearing=city.pin-here
+	var guide=city.guide
+	var bearing=guide.bearing(here,city.pin)
 	var dest=city.walks[city.destination][0] if city.destination>=0 else "Waypoint"
 	if city.site_index>=0: dest=city.sites[city.site_index].name
-	var distance=bearing.length()
-	var arrived=distance<=(14 if city.destination>=0 else 6)
+	if city.places.selected>=0: dest=city.places.marks[city.places.selected].name
+	if guide.active>=0:
+		dest="%d / 3    ·    "%(guide.step+1)+guide.stories[guide.active].steps[guide.step].label
+	var distance=here.distance_to(guide.focus(city.pin))
+	var arrived=distance<=(5 if guide.active>=0 else (14 if city.destination>=0 else 6))
 	var display=dest+"    ·    "+("Arrived" if arrived else distance_label(distance))
 	var width=bold.get_string_size(display,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+46
 	box(720-width*.5,35,width,40,panel)
@@ -728,6 +931,9 @@ func _draw():
 	if city.mode=="map":
 		draw_map(here)
 		return
+	if city.mode=="memory":
+		draw_memory()
+		return
 	if city.mode=="note":
 		draw_note()
 		return
@@ -761,6 +967,10 @@ func _draw():
 		if task in [1,2]:
 			box(38,220,460,48,panel)
 			text("Look by Marwan’s tea glass on the counter" if task==1 else "Return the necklace link to Marwan",54,251,20,amber,bold)
+		var order_step=city.room.memory.get("order",0)
+		if order_step in [1,2]:
+			box(38,220,460,48,panel)
+			text("Ask the keeper about Rawan’s order" if order_step==1 else "Tell Rawan her parcel is ready",54,251,20,amber,bold)
 		if city.room.can_search:
 			box(520,700,400,58,panel)
 			text("E    /    Lift the tea glass",540,736,22,amber,bold)
@@ -803,8 +1013,14 @@ func _draw():
 				draw_string(bold,badge+Vector2(-13,6),"B",HORIZONTAL_ALIGNMENT_CENTER,26,17,pale)
 		var entry=("B   Knock and enter   /   " if city.doorway[2]=="home" else "B   Open   /   ")+city.door_label(city.doorway[2])
 		hint=entry+("        ·        E   Listen" if city.speaking_to>=0 else "")
+	var on_walk=city.guide.active>=0
+	if on_walk and not city.mounted:
+		if city.guide.at_stop(here): hint="E   Read this memory      ·      R   Pause walk"
+		elif city.doorway.is_empty() and city.speaking_to<0: hint=("Follow the blue line on your map" if not city.guide.path.is_empty() else "Follow the compass") + "      ·      R   Pause walk"
+	elif not city.mounted and here.distance_to(city.pins[city.nearest])<=14. and city.speaking_to<0:
+		hint="E   Read journal      ·      R   Walk this story      ·      M   Atlas"
 	if city.by_noticeboard(): hint="Enter   Read the dispatch board    /    Story shift"
 	if city.alert_time>0: hint=city.message
-	if city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
+	if on_walk or city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
 		box(306,803,828,56,panel)
 		draw_string(bold,Vector2(306,839),hint,HORIZONTAL_ALIGNMENT_CENTER,828,21,pale)

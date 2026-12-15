@@ -1,5 +1,6 @@
 extends SceneTree
 # Run with Godot 4.6 --headless --fixed-fps 60 --script tests/places.gd.
+# Pass -- --baked to check locally generated scenes after tools/bake_city.gd.
 # These gold markers are separate from the six historical B-key visits.
 var failures=0
 var city
@@ -18,6 +19,7 @@ func check(ok,label):
 func open_city(journal):
 	city=load("res://city.tscn").instantiate()
 	city.journal_path=journal
+	city.use_bakes="--baked" in OS.get_cmdline_user_args()
 	root.add_child(city)
 	city.set_physics_process(false)
 	places=city.places
@@ -29,12 +31,32 @@ func walk_through(mark):
 	var target=Vector2(mark.threshold[0],mark.threshold[1])
 	var delta=target-city.point(start)
 	var step=city.pos(delta.normalized())*.09
-	var steps=ceili((delta.length()+1.)/.09)
+	var inside=8. if mark.kind in ["hospital","university","cultural","civic","church"] else 4.
+	var steps=ceili((delta.length()+inside)/.09)
 	# Exercise the real player capsule both ways, including the jambs.
 	for i in steps:
 		if city.player.move_and_collide(step): return false
 	if not Geometry2D.is_point_in_polygon(city.point(city.player.position),ring): return false
 	for i in steps:
+		if city.player.move_and_collide(-step): return false
+	return city.player.position.distance_to(start)<.03
+
+func walk_ground(mark):
+	# A valid map pin can still point to a missing asset, as at the port
+	# when the unstreamed offshore tile held all of the harbour geometry.
+	var found=false
+	for block in city.live.values():
+		if block.distant: continue
+		for node in block.get_children():
+			if node is Label3D and node.text==mark.name.to_upper():
+				found=true
+	if not found: return false
+	var start=city.player.position
+	var step=city.pos((Vector2(mark.x,mark.z)-city.point(start)).normalized())*.1
+	var count=58 if mark.kind=="stadium" else 21
+	for j in count:
+		if city.player.move_and_collide(step) or not city.allowed(city.point(city.player.position)): return false
+	for j in count:
 		if city.player.move_and_collide(-step): return false
 	return city.player.position.distance_to(start)<.03
 
@@ -91,6 +113,7 @@ func visit_all():
 			check(loaded and walk_through(mark)!=closed,mark.name+(" closed" if closed else " walk in and out"))
 			visited+=1
 		else:
+			check(walk_ground(mark),mark.name+" loaded and walkable in both directions")
 			open+=1
 		city.atlas()
 	check(visited==19 and open==6,"All 19 buildings and 6 open sites checked")

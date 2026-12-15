@@ -894,6 +894,331 @@
      "See you around."
     ]
    }
+  },
+  "baker": {
+   "name": ["يوسف", "Yusuf"],
+   "peace": {
+    "doing": "at the bread counter",
+    "open": ["الله يرضى عليكم، بس دقيقتين. الدفعة التانية جوّا.", "Give me two minutes. The second batch is still in the oven."],
+    "choices": [
+     {
+      "say": ["إيش ريحة الحَبّ هاي؟", "What are those little seeds I can smell?"],
+      "reply": [
+       ["قزحة. كل ما أحطّ منها، ابني بيفكّر إنّي عامل كعك.", "Nigella. Every time I use it, my son thinks I’ve made ka’ak."]
+      ]
+     },
+     {
+      "say": ["كل هالخبز لحدا؟", "Has someone ordered all this bread?"],
+      "reply": [
+       ["هاي الصواني للجيران. كل بيت بعلّم صينيّته من طرفها.", "Those trays are the neighbours’. Each family marks the edge of their tray."]
+      ]
+     },
+     {
+      "say": ["من إمتى وإنت هون؟", "How long have you worked here?"],
+      "reply": [
+       ["من وأنا واقف عَ صندوق عشان أطول الرخامة هاي.", "Since I needed a crate to reach this counter."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   },
+   "war": {
+    "doing": "clearing the floor",
+    "open": ["الفرن بارد من الصبح. بنستنى حدّ يجيب طحين.", "The oven’s been cold all morning. We’re waiting for someone to bring flour."],
+    "choices": [
+     {
+      "say": ["بتقدروا تخبزوا اليوم؟", "Will you bake today?"],
+      "reply": [
+       ["جمعنا شوية حطب، بس لسه ما منعرف.", "We gathered a little wood. We still don’t know."]
+      ]
+     },
+     {
+      "say": ["وهالصواني؟", "What are those trays for?"],
+      "reply": [
+       ["تركها أصحابها هون. بخلي كل وحدة بمحلّها.", "Their owners left them with me. I keep each one in its place."]
+      ]
+     },
+     {
+      "say": ["كيف الناس بتعرف إنّكم فتحتوا؟", "How do people know when you’re open?"],
+      "reply": [
+       ["أول رغيف بتشمّه الحارة كلها.", "The whole street can smell the first loaf."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   }
+  },
+  "bookseller": {
+   "name": ["سناء", "Sanaa"],
+   "peace": {
+    "doing": "sorting the notebooks",
+    "open": ["لو بدكم ورق رسم، خليت كم دفتر تحت الطاولة.", "If you need drawing paper, I’ve kept a few pads under the counter."],
+    "choices": [
+     {
+      "say": ["إيش أكتر إشي بينباع؟", "What sells fastest?"],
+      "reply": [
+       ["أقلام الرصاص. مدرّسة الرسم بتشتريهم بالدزينة.", "Pencils. The art teacher buys them by the dozen."]
+      ]
+     },
+     {
+      "say": ["إيش بتقرئي؟", "What are you reading?"],
+      "reply": [
+       ["قصص قصيرة. بين زبون وزبون بلحق أكمّل قصّة.", "Short stories. I can finish one between customers."]
+      ]
+     },
+     {
+      "say": ["لمين هالدفاتر؟", "Who are these notebooks for?"],
+      "reply": [
+       ["للمدرسة. لسه بدّي أكتب أسامي الصفوف عليها.", "The school. I still have to put the class names on them."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   },
+   "war": {
+    "doing": "clearing the floor",
+    "open": ["انتبِهوا عالأرض. كل ما أكنس بلاقي زجاج بين الكتب.", "Mind the floor. Every time I sweep I find more glass between the books."],
+    "choices": [
+     {
+      "say": ["ضلّ عندكم ورق؟", "Is there any paper left?"],
+      "reply": [
+       ["بلمّ آخر ورقتين من كل دفتر وبخيطهم سوا.", "I take the last couple of pages from each notebook and sew them together."]
+      ]
+     },
+     {
+      "say": ["لِمين الدفاتر؟", "Who gets the notebooks?"],
+      "reply": [
+       ["في معلّمة بتجمع ولاد الجيران ساعة كل يوم.", "A teacher gives the neighbours’ children an hour of lessons a day."]
+      ]
+     },
+     {
+      "say": ["شو هاد الخط؟", "Whose writing is this?"],
+      "reply": [
+       ["خطّ بنتي. بدها تضل تتدرّب عالمتّصل.", "My daughter’s. She wants to keep practising how the letters join."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   }
+  },
+  "greengrocer": {
+   "name": ["محمود", "Mahmoud"],
+   "peace": {
+    "doing": "at the scales",
+    "open": ["ديروا بالكم عَ النعنع. هلّق رشّيته ميّة.", "Careful with the mint. I’ve just sprinkled water on it."],
+    "choices": [
+     {
+      "say": ["من وين البرتقال؟", "Where are these oranges from?"],
+      "reply": [
+       ["من بيّارة عمّي. اللي قشرته رفيعة أحلى وحدة.", "My uncle’s grove. The ones with thin skins are the sweetest."]
+      ]
+     },
+     {
+      "say": ["مين بكتب الأسعار؟", "Who writes the prices?"],
+      "reply": [
+       ["بنتي. خطّي ما بفهمه غيري.", "My daughter. Nobody else can read my writing."]
+      ]
+     },
+     {
+      "say": ["ليش حاطط البندورة لحالها؟", "Why put those tomatoes aside?"],
+      "reply": [
+       ["استوت زيادة. إمّي بدها تطبخها اليوم.", "They’re a bit ripe. Mum’s cooking them today."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   },
+   "war": {
+    "doing": "clearing the floor",
+    "open": ["آخر صندوق راح الصبح، ضلّ بس هالكم حبّة.", "The last full crate went this morning. Just these few pieces left."],
+    "choices": [
+     {
+      "say": ["لسه بتيجي خضرة؟", "Do you still get vegetables?"],
+      "reply": [
+       ["يوم آه وأيام لأ. اللي بيجيني بقسّمه.", "Some days. I divide up whatever comes in."]
+      ]
+     },
+     {
+      "say": ["ليش محتفظ بالصناديق؟", "Why keep the crates?"],
+      "reply": [
+       ["الجيران بستعملوها عشان يرفعوا الفرش عن الميّة.", "Neighbours use them to lift their bedding out of the water."]
+      ]
+     },
+     {
+      "say": ["وهالنعنع؟", "And this mint?"],
+      "reply": [
+       ["كان في عود بكاسة ميّة. طلعله جذر.", "A cutting in a glass of water. It grew roots."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   }
+  },
+  "confectioner": {
+   "name": ["أم لينا", "Umm Lina"],
+   "peace": {
+    "doing": "wrapping the pastries",
+    "open": ["تفضّلوا. بس لا تسكّروا العلبة والحلو سخن.", "Come in. Just leave the lid off while the sweets are warm."],
+    "choices": [
+     {
+      "say": ["إيش الحلو المدَوّر؟", "What are the round ones?"],
+      "reply": [
+       ["معمول عجوة. اللي بالقالب الطويل محشي جوز.", "Date ma’amoul. The ones from the long mould have walnuts."]
+      ]
+     },
+     {
+      "say": ["بتعملوا كنافة غزّاويّة؟", "Do you make Gazan knafeh?"],
+      "reply": [
+       ["طبعاً، بالجوز والقرفة. أختي بتحبّ طرف الصينيّة.", "Of course, with walnuts and cinnamon. My sister loves the edge pieces."]
+      ]
+     },
+     {
+      "say": ["مين علّمك؟", "Who taught you?"],
+      "reply": [
+       ["خالتي. كانت تخلّيني أعدّ الحبّات وأنا بصفّها.", "My aunt. She’d make me count each piece as I lined them up."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   },
+   "war": {
+    "doing": "clearing the floor",
+    "open": ["من زمان ما فتحنا علبة حلو. خلّيت الصواني هون.", "It’s been a long time since we opened a box of sweets. I kept the trays."],
+    "choices": [
+     {
+      "say": ["شو بتعملوا بالصواني؟", "What do you use the trays for?"],
+      "reply": [
+       ["الجيران بستعيروها للخبز. برجعولي إيّاها آخر النهار.", "Neighbours borrow them to bake bread. They bring them back at dusk."]
+      ]
+     },
+     {
+      "say": ["وين القوالب؟", "Where are the moulds?"],
+      "reply": [
+       ["لفّيتهم بفوطة. هدول من أيّام سِتّي.", "I wrapped them in a cloth. They were my grandmother’s."]
+      ]
+     },
+     {
+      "say": ["إيش بتشتاقي تعملي؟", "What do you miss making?"],
+      "reply": [
+       ["المعمول. كنت أعرف العيد من ريحة المحلب.", "Ma’amoul. The scent of mahleb always told me Eid was near."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   }
+  },
+  "tailor": {
+   "name": ["ريم", "Reem"],
+   "peace": {
+    "doing": "at the sewing machine",
+    "open": ["أهلاً! معلش، الخيط مش راضي يفوت بالإبرة.", "Hi! Give me a second. I can’t get this thread through the needle."],
+    "choices": [
+     {
+      "say": ["مين شغَل هالتطريز؟", "Who did this embroidery?"],
+      "reply": [
+       ["أمّي. أنا بعمل الحاشية وهي بتكمّل التطريز.", "My mother. I do the hem and she finishes the embroidery."]
+      ]
+     },
+     {
+      "say": ["ليش مقصّين؟", "Why two pairs of scissors?"],
+      "reply": [
+       ["واحد للورق وواحد للقماش. ويا ويل اللي بخلط بينهم!", "One for paper and one for fabric. Woe betide anyone who mixes them up!"]
+      ]
+     },
+     {
+      "say": ["بقدر أجيب جاكيت؟", "Can I bring in a jacket?"],
+      "reply": [
+       ["أكيد، وإذا معكم الزرّ القديم جيبوه كمان.", "Sure. Bring the old button too if you’ve got it."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   },
+   "war": {
+    "doing": "clearing the floor",
+    "open": ["طفيت الماكينة. من الصبح وأنا بخيط عَ إيدي.", "I switched the machine off. I’ve been sewing by hand since morning."],
+    "choices": [
+     {
+      "say": ["شو بتخيطي؟", "What are you sewing?"],
+      "reply": [
+       ["جاكيت صغير. بدي أطوّل الكمّين شوي.", "A little jacket. I’m letting the sleeves down a bit."]
+      ]
+     },
+     {
+      "say": ["ضلّ عندك خيط؟", "Do you still have thread?"],
+      "reply": [
+       ["لو خلص لون، بكمل بلون تاني. المهمّ يمسك.", "If one colour runs out, I use another. It just has to hold."]
+      ]
+     },
+     {
+      "say": ["ليش هالقماش عَ جنب؟", "Why put that cloth aside?"],
+      "reply": [
+       ["وعدت جارتنا أرقّع لها الفرشة.", "I promised our neighbour I’d mend her mattress."]
+      ]
+     }
+    ],
+    "bye": ["الله معكم.", "Take care."]
+   }
   }
+ },
+ "shops": [
+  {
+   "role": "baker",
+   "request": ["طلبت كعك سمسم. ممكن تسألوا عنه عند البياع؟", "I ordered sesame rings. Could you ask at the counter?"],
+   "item": ["كعك السمسم.", "The sesame rings."],
+   "other": ["الخبز العربي.", "The flatbread."],
+   "thanks": ["يسلموا! أخوي بحبّ الكعك وهو سخن.", "Thanks! My brother likes them while they’re warm."],
+   "title": "Neighbourhood bakery"
+  },
+  {
+   "role": "bookseller",
+   "request": ["بدّي دفتر رسم بلا سطور. ممكن تسألوا عنه عالطاولة؟", "I need an unlined sketchbook. Could you ask at the counter?"],
+   "item": ["دفتر الرسم بلا سطور.", "The unlined sketchbook."],
+   "other": ["الدفتر المسطّر.", "The lined notebook."],
+   "thanks": ["شكراً! أول رسمة فيه رح تكون للشبّاك هاد.", "Thanks! This window will be my first sketch."],
+   "title": "Bookshop"
+  },
+  {
+   "role": "greengrocer",
+   "request": ["وصّيت على برتقال للعصير. ممكن تسألوا عند الميزان؟", "I ordered oranges for juice. Could you ask by the scales?"],
+   "item": ["برتقال العصير.", "The juicing oranges."],
+   "other": ["التفّاح الأخضر.", "The green apples."],
+   "thanks": ["يسلموا! رح أعصرهم قبل ما نطلع.", "Thanks! I’ll squeeze them before we go."],
+   "title": "Fruit and vegetables"
+  },
+  {
+   "role": "confectioner",
+   "request": ["طلبت معمول عجوة. ممكن تتأكّدوا إنّه جاهز عالطاولة؟", "I ordered date ma’amoul. Could you check at the counter?"],
+   "item": ["معمول العجوة.", "The date ma’amoul."],
+   "other": ["معمول الجوز.", "The walnut ma’amoul."],
+   "thanks": ["شكراً! سِتّي بتحبّ العجوة أكتر من الجوز.", "Thank you! Grandma likes dates better than walnuts."],
+   "title": "Sweet shop"
+  },
+  {
+   "role": "tailor",
+   "request": ["إلي شال أزرق عند الخيّاطة. ممكن تسألوا إذا خلص؟", "I left a blue shawl with the tailor. Could you ask if it’s ready?"],
+   "item": ["الشال الأزرق.", "The blue shawl."],
+   "other": ["الشال الأحمر.", "The red shawl."],
+   "thanks": ["شكراً! هاد شال أمّي، خفت يضيع.", "Thanks! It’s my mother’s shawl. I was worried I’d lost it."],
+   "title": "Tailor’s workshop"
+  },
+  {
+   "role": "grocer",
+   "request": ["وصّيت عَ شوكولاتة لأخوي. ممكن تسألوا عنها عالطاولة؟", "I ordered chocolate for my brother. Could you ask at the counter?"],
+   "item": ["الشوكولاتة.", "The chocolate."],
+   "other": ["علبة الشاي.", "The tin of tea."],
+   "thanks": ["يسلموا! أخوي نجح بالتوجيهي، بدي أفاجئه.", "Thank you! My brother passed his exams. I want to surprise him."],
+   "title": "Corner grocery"
+  }
+ ],
+ "order": {
+  "ask": ["ممكن تساعدوني بطلبة صغيرة وأنا بدوّر هون؟", "Could you help me with an order while I look around?"],
+  "offer": ["أكيد. شو الطلب؟", "Of course. What did you order?"],
+  "find": ["لقيتوا طلبي؟", "Did you find my order?"],
+  "ready": ["آه، جاهز عالطاولة.", "Yes, it’s ready at the counter."],
+  "which": ["في طلبين عندي. روان شو طلبت بالزبط؟", "I have two orders here. Which one did Rawan ask for?"],
+  "correct": ["هيّ طلبيّتها. احكوا لروان إنها جاهزة.", "Here’s her parcel. Let Rawan know it’s ready."],
+  "other": ["على هادي اسم تاني. اسألوا روان كمان مرّة.", "That one has someone else’s name on it. Check with Rawan again."],
+  "remind": ["خلّيت طلب روان عالطاولة. احكوا لها إنّه جاهز.", "Rawan’s order is on the counter. Let her know it’s ready."]
  }
 }

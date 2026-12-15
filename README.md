@@ -10,9 +10,19 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
+## Walk the city in 1.9.0 beta 2
+
+Choose **Explore Gaza City**. In the field journal, select a district and press **R** to start a short walk. Follow the blue line on the minimap or the compass at the top of the screen. Get out of the truck and press **E** at each stop to read a memory. The third page adds an illustrated keepsake to the journal. **R** pauses a walk. To continue, open the atlas with **M**, select the district and press **R** again. Completed walks can be replayed. Each story is original fiction.
+
+Press **P** on the atlas to browse 25 places. Click the search box or press **/** to filter by English or Arabic name, or by type such as `stadium`. Press **Enter** to select the first result and **Enter** again to travel. Alternatively, press **M** after selecting a place and approach it yourself. In January 2023, try the Port of Gaza, a university hall and a shop in Rimal. If the wartime layer closes a building, the directory marks it **Exterior only**.
+
+Press **B** at a shop door. Bakeries, bookshops, greengrocers, sweet shops, tailors and corner groceries have different counters and goods. In the January setting, talk to Rawan, ask the keeper about her order, then tell her when it is ready. Taking a wrong guess leaves the order open. A return visit to the same shop restores progress. New conversations have English and Arabic subtitles. The new journal pages are English text. Existing recorded lines retain their voices.
+
+All ten districts use the same streaming system. The city adds more distinct street fronts, open grounds, farming areas and parks. The 25 named places and six Old City sites are interpretations of historical locations. Floor plans, shops, plantings, residents and the details of individual streets are invented. The [city review](docs/city-review.md) records the play checks and rendering tradeoffs.
+
 ## Play a story shift in Gaza City
 
-In **1.9.0 beta 1**, choose **One truck, three requests** to start at the staging yard, or press **D** on the free-roam atlas. You can also walk to the bilingual dispatch board at the yard and press **Enter**. Try **shift 07** for an uninterrupted trip to all three partners.
+Choose **One truck, three requests** to start at the staging yard, or press **D** on the free-roam atlas. You can also walk to the bilingual dispatch board at the yard and press **Enter**. Try **shift 07** for an uninterrupted trip to all three partners.
 
 The player, truck, camera, street geometry and people live in the same city throughout the shift. Follow the short marked route or take side streets. The city still streams as you go. The clock and fuel budget apply to detours. On foot with empty hands and the dolly put away, press **Enter** near a resident or door. Leave the conversation or interior with **Esc**.
 
@@ -107,7 +117,7 @@ The implementation uses Godot’s [background loading](https://docs.godotengine.
 
 Select **Choose character** to cycle between Mariam (woman), Yousef (man) and Nour (nonbinary). Choose a field cap, headscarf or uncovered hair independently and select a skin tone. **Save and return** stores the selection on the device. Story, free roam and the hospital visit use it. The fictional field crew wears blue WFP vests. Civilian clothing includes contemporary everyday outfits, head coverings and dresses with embroidery inspired by Palestinian tatreez. Clothes do not establish characters’ beliefs.
 
-**Explore Gaza City** opens an atlas. Choose a journal stop with the mouse or arrow keys, or click a street to set a waypoint. Press Enter to travel there. Press M to keep your current position and walk toward the amber marker. Distances are straight-line estimates. The north-up minimap shows nearby streets, your heading and your parked truck.
+**Explore Gaza City** opens an atlas. Choose a journal stop with the mouse or arrow keys, or click a street to set a waypoint. Press Enter to travel there. Press M to keep your current position and walk toward the amber marker. Distances are straight-line estimates. The north-up minimap shows nearby streets, your heading and your parked truck. The map traces a route along connected game streets when available. It cannot predict every obstacle. The compass points directly to the goal when there is no connection.
 
 | Free-roam controls | Action |
 | --- | --- |
@@ -115,6 +125,9 @@ Select **Choose character** to cycle between Mariam (woman), Yousef (man) and No
 | M or Esc outside | Open or close the atlas |
 | D on the atlas, Enter at the yard | Open the story briefing |
 | Tab on the atlas | Switch between the journal and the six landmarks |
+| R in the journal or at a district stop | Start, pause, continue or replay a three-stop walk |
+| P on the atlas | Browse places. Up and down select, left and right turn pages |
+| / while browsing places | Search. Press Esc to clear or Enter to select a result |
 | K on the atlas | Cycle through 25 more real places across the city, or click a gold marker |
 | B on foot | Visit the room at a marked door or leave the room |
 | V on foot | Switch between shoulder view and first person |
@@ -146,7 +159,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.9.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.9.0-beta.2-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.9.0-beta.2-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip
 
@@ -211,6 +224,11 @@ godot --headless --fixed-fps 60 --script tests/dispatch.gd
 godot --headless --fixed-fps 60 --script tests/dispatch_atlas.gd
 godot --headless --fixed-fps 60 --script tests/city_graphics.gd
 godot --headless --fixed-fps 60 --script tests/explore.gd
+godot --headless --fixed-fps 60 --script tests/city_coverage.gd
+godot --headless --fixed-fps 60 --script tests/memory_walks.gd
+godot --headless --fixed-fps 60 --script tests/walk_compass.gd
+godot --headless --fixed-fps 60 --script tests/neighbourhood_rooms.gd
+godot --headless --fixed-fps 60 --script tests/shop_orders.gd
 godot --headless --fixed-fps 60 --script tests/architecture.gd
 godot --headless --fixed-fps 60 --script tests/kit.gd
 godot --headless --fixed-fps 60 --script tests/people.gd
@@ -227,6 +245,15 @@ godot --audio-driver Dummy --fixed-fps 10 --script tests/route.gd
 ```
 
 The hospital check walks the building, verifies conversations, completes the postcard and checks that a stored city save survives. With a graphical display it also verifies the photo capture and fountain reflection. The exploration check uses a temporary journal and covers streaming, local saves, navigation, conversations, all ten discoveries and truck controls. The architecture check walks to the six doors, verifies interiors, collisions, both market exits, lighting and saves, and checks switching between historical and wartime layers. The last command needs a graphical display. Set `WCC_CAPTURES` to an existing absolute output directory to write PNGs there. The scripted playthrough uses simulated keyboard movement and interaction plus direct menu actions. It checks an actual receipt, the interruption and the lost load. A test double records the selected donation URL in place of opening a browser. The other scripts cover branch outcomes, access and inventory rules, reduced effects, physical handling, stacking, recovery and braking.
+
+For an exhaustive geometry check, run each of these separately. Each builds all 2,497 tiles at one detail level, including the 81 tiles with just planted land. These checks can take several minutes.
+
+```sh
+godot --headless --script tests/city_geometry.gd
+godot --headless --script tests/city_geometry.gd -- low
+godot --headless --script tests/city_geometry.gd -- war
+godot --headless --script tests/city_geometry.gd -- war low
+```
 
 ## Reproducible shifts
 

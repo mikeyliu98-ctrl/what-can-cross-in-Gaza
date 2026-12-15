@@ -64,6 +64,7 @@ var roads=[]
 var walks=JSON.parse_string(FileAccess.get_file_as_string("res://data/walks.json"))
 var pins=[]
 var seen={}
+var guide=preload("res://footways.gd").new()
 var destination=0
 var pin=Vector2.ZERO
 var mode="map"
@@ -121,6 +122,7 @@ func _ready():
 		get_tree().change_scene_to_file.call_deferred("res://mission.tscn")
 		return
 	progress.load(journal_path)
+	guide.setup(progress)
 	var stored=progress.get_value("exploration","conversations",{})
 	if stored is Dictionary: memories=stored
 	auto_reply=progress.get_value("exploration","auto_reply",true)!=false
@@ -225,6 +227,7 @@ func _ready():
 		pin=saved_place
 	travel()
 	if restored:
+		recover_old_pin()
 		if saved_heading is float and is_finite(saved_heading):
 			heading=saved_heading
 			player.rotation.y=heading
@@ -240,8 +243,10 @@ func _ready():
 				if pin.is_equal_approx(Landmark.approach(sites[i],sites[i].approach)):
 					select_site(i)
 					break
+			if site_index<0 and places.selected<0: set_pin(custom)
 		else:
 			select(nearest)
+		guide.restore(progress,destination)
 	mode="map"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
@@ -358,6 +363,7 @@ func save_place():
 	if ui.city==null or not player or not truck: return
 	var here=point(truck.position if mounted else player.position)
 	if not allowed(here): return
+	guide.save(progress)
 	progress.set_value("exploration","position",here)
 	progress.set_value("exploration","heading",heading)
 	progress.set_value("exploration","destination",destination)
@@ -447,6 +453,7 @@ func ocean():
 	world.add_child(foam)
 
 func read_tile(key):
+	if not db.file_exists(key): return [[],[]]
 	return JSON.parse_string(db.read_file(key).get_string_from_utf8())
 
 func discard_pending():
@@ -492,7 +499,7 @@ func stream(p,immediate=false,background=false):
 				var retained=live.has(k)
 				if d>graphics.horizon()+(16. if retained else 0.): continue
 				var key="%d_%d"%[k.x,k.y]
-				if not db.file_exists(key): continue
+				if not db.file_exists(key) and not Block.Greenery.has_tile(key): continue
 				distances[k]=d
 				# Hysteresis keeps a near block when pacing along its boundary.
 				var range_m=graphics.detail_distance()+(18. if mounted else 0.)
@@ -567,12 +574,14 @@ func stream(p,immediate=false,background=false):
 		if not immediate: return
 
 func select_site(index):
+	guide.pause()
 	site_index=index
 	destination=-1
 	pin=Landmark.approach(sites[index],sites[index].approach)
 	marker.position=pos(pin)
 
 func select(index):
+	if guide.active!=index: guide.pause()
 	site_index=-1
 	destination=index
 	pin=pins[index]
@@ -586,19 +595,34 @@ func next_unread():
 			return
 
 func set_pin(at):
+	var snapped=guide.street_point(at)
+	if not snapped.is_finite() or not allowed(snapped): return
+	guide.pause()
 	site_index=-1
-	var best=INF
-	for route in roads:
-		if route[0]<3: continue
-		var pts=route[1]
-		for j in range(1,pts.size()):
-			var q=Geometry2D.get_closest_point_to_segment(at,pts[j-1],pts[j])
-			var dist=q.distance_squared_to(at)
-			if dist<best and allowed(q):
-				best=dist
-				pin=q
+	pin=snapped
 	destination=-1
 	marker.position=pos(pin)
+
+# Older releases let a saved pin sit inside an ordinary solid shell.
+# Preserve legitimate visits to open, walk-in sites and the old landmarks.
+func recover_old_pin():
+	var here=point(player.position)
+	for k in live:
+		if tile_distance(k,here)>65.: continue
+		var key=live[k].tile_key
+		var rows=read_tile(key)[1]
+		for i in rows.size():
+			if not Geometry2D.is_point_in_polygon(here,coords(rows[i],1)): continue
+			for site in sites:
+				if site.tile==key and site.get("replace",-1)==i: return
+			for mark in places.marks:
+				if mark.get("tile","")==key and mark.building==i and not places.closed_in_layer(mark): return
+			var safe=guide.street_point(here)
+			if safe.is_finite() and allowed(safe):
+				stand_outside(safe)
+				stream(safe,true)
+				update_nearest(safe)
+			return
 
 func allowed(p):
 	return Geometry2D.is_point_in_polygon(p,boundary) and not Geometry2D.is_point_in_polygon(p,water)
@@ -645,13 +669,47 @@ func travel():
 		heading=places.arrival_heading()
 	player.rotation.y=heading
 	clear_landmark_spawn()
+	if destination<0 and site_index<0 and places.selected<0 and not clear_at(player.position,.32,.32,0):
+		# A parked vehicle or a pile of rubble can occupy a historical road.
+		# Keep the pin and arrive alongside it on the closest clear stretch.
+		for offset in [2.,4.,7.]:
+			var found=false
+			for axis_dir in [Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP]:
+				var nearby=guide.street_point(pin+axis_dir*offset)
+				if nearby.is_finite() and nearby.distance_to(pin)<9. and allowed(nearby) and clear_at(pos(nearby,.08),.33,.33,0):
+					stand_outside(nearby)
+					found=true
+					break
+			if found: break
 	close_map()
 
 # Old saves and the damage layer may place the visitor in an area occupied
 # by a historical wall. Preserve the journal and goal, and use the porch.
+func stand_outside(at):
+	player.position=pos(at,.08)
+	player.velocity=Vector3.ZERO
+	if mounted:
+		mounted=false
+		truck.visible=false
+		truck.position=Vector3(0,-100,0)
+		player.collision_layer=4
+		player.visible=true
+		velocity=0.
+
 func clear_landmark_spawn():
-	if world.wartime: return
 	var visitor=truck if mounted else player
+	if world.wartime:
+		# An open walk-in hall can be a sealed shell in the other era.
+		# A wall query alone misses the free space inside its polygon.
+		for i in places.marks.size():
+			var mark=places.marks[i]
+			if not places.closed_in_layer(mark): continue
+			if not tile_is_near(mark.tile,point(visitor.position)): continue
+			var ring=coords(read_tile(mark.tile)[1][int(mark.building)],1)
+			if Geometry2D.is_point_in_polygon(point(visitor.position),ring):
+				stand_outside(places.entrance(i))
+				return
+		return
 	var margin=Vector2(1.37,3.54) if mounted else Vector2(.31,.31)
 	for tile in live.values():
 		if tile.distant: continue
@@ -664,16 +722,60 @@ func clear_landmark_spawn():
 				var half_size=point(shape.shape.size)*.5+margin
 				if distance.x>=half_size.x or distance.y>=half_size.y: continue
 				var site=model.site
-				player.position=pos(Landmark.approach(site,site.approach),.08)
-				player.velocity=Vector3.ZERO
-				if mounted:
-					mounted=false
-					truck.visible=false
-					truck.position=Vector3(0,-100,0)
-					player.collision_layer=4
-					player.visible=true
-					velocity=0.
+				stand_outside(Landmark.approach(site,site.approach))
 				return
+
+func tile_is_near(key,here):
+	var tile=Vector2i(int(key.get_slice("_",0)),int(key.get_slice("_",1)))
+	return tile_distance(tile,here)<96.
+
+func district_walk():
+	if shift_game or mode not in ["map","note",""]: return
+	if guide.active>=0:
+		guide.pause()
+		marker.position=pos(pin)
+		if mode=="note": close_note()
+		save_place()
+		caution("Walk paused    /    R on the atlas to continue")
+		ui.queue_redraw()
+		return
+	var district=destination if mode=="map" else (note_index if mode=="note" else nearest)
+	var from_atlas=mode=="map" or (mode=="note" and note_from_map)
+	if district<0 or (not from_atlas and (mounted or point(player.position).distance_to(pins[district])>14.)): return
+	select(district)
+	# Resume where the player paused when they are already on this walk.
+	var here=point(player.position)
+	var progress_count=guide.counts.get(district,0)
+	var nearby=not mounted and progress_count in [1,2] and here.distance_to(pin)<240.
+	if from_atlas and not nearby: travel()
+	else: close_map()
+	guide.begin(district)
+	if guide.active<0: return
+	seen[district]=true
+	progress.set_value("journal","read",seen)
+	guide.update(point(player.position),pin)
+	var next=guide.bearing(point(player.position),pin)
+	heading=atan2(-next.x,-next.y)
+	player.rotation.y=heading
+	marker.position=pos(guide.focus(pin))
+	show_hud=true
+	intro=false
+	alert_time=0.
+	save_place()
+	ui.queue_redraw()
+
+func read_memory():
+	guide.collect()
+	mode="memory"
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	save_place()
+	ui.queue_redraw()
+
+func close_memory():
+	guide.close_page()
+	marker.position=pos(guide.focus(pin))
+	close_map()
+	save_place()
 
 func open_note(index,from_map=false):
 	if index<0 or index>=pins.size(): return
@@ -975,6 +1077,9 @@ func leave_room(crossing=false):
 
 func _input(e):
 	if shift_game and mode in ["shift","brief"]: return
+	if mode=="map" and not shift_game and ui.search_input(e):
+		get_viewport().set_input_as_handled()
+		return
 	if shift_game and mode in ["inside","talk"]: get_viewport().set_input_as_handled()
 	if shift_game and mode=="map":
 		ui.map_input(e)
@@ -1087,6 +1192,10 @@ func _input(e):
 				KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: advance_talk()
 		return
 	if mode=="map" and ui.map_input(e): return
+	if mode=="memory":
+		if (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT) or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_E]):
+			close_memory()
+		return
 	if mode=="note" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		close_note()
 		return
@@ -1095,6 +1204,9 @@ func _input(e):
 		look=clampf(look-e.relative.y*.0028,-.81,1.18)
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	var k=e.physical_keycode
+	if k==KEY_R and mode in ["map","note",""]:
+		district_walk()
+		return
 	if k==KEY_L and mode in ["","map"]:
 		cycle_light()
 		return
@@ -1138,7 +1250,9 @@ func _input(e):
 			KEY_B: enter_room()
 			KEY_H: show_hud=not show_hud
 			KEY_E:
-				if not mounted and speaking_to>=0:
+				if not mounted and guide.at_stop(point(player.position)):
+					read_memory()
+				elif not mounted and speaking_to>=0:
 					listen()
 				elif not mounted and point(player.position).distance_to(pins[nearest])<=14:
 					open_note(nearest)
@@ -1181,7 +1295,12 @@ func _physics_process(dt):
 				update_nearest(point(previous))
 				locate_interactions(point(previous))
 		return
-	if mode in ["map","note"]:
+	if mode in ["map","note","memory"]:
+		if mode=="map" and not shift_game and guide.ready(false):
+			var goal=guide.focus(pin)
+			if guide.target!=goal or guide.anchor.distance_squared_to(point(previous))>8100.:
+				guide.update(point(previous),pin)
+				ui.symbols.queue_redraw()
 		lighting.update(self,previous,dt)
 		return
 	stream(point(previous),false,true)
@@ -1238,7 +1357,10 @@ func _physics_process(dt):
 			caution("Edge of the walking map   /   M  Choose another street")
 	var here=point(avatar.position)
 	locate_interactions(here)
-	marker.visible=show_hud and here.distance_to(pin)>6 and here.distance_to(pin)<110
+	guide.update(here,pin)
+	var goal=guide.focus(pin)
+	marker.position=pos(goal,marker.position.y)
+	marker.visible=show_hud and here.distance_to(goal)>(2. if guide.active>=0 else 6.) and here.distance_to(goal)<110
 	update_nearest(here)
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
@@ -1280,6 +1402,14 @@ func locate_interactions(here):
 				closest=distance
 	if mode in ["","shift"]: nearby_door()
 
+# On curves and junctions the pavement of one street can extend across
+# another. Check the whole conversation or stroll against nearby lanes.
+func clear_pavement(a,b,streets):
+	for pair in streets:
+		var closest=Geometry2D.get_closest_points_between_segments(a,b,pair[0],pair[1])
+		if closest[0].distance_squared_to(closest[1])<1.8*1.8: return false
+	return true
+
 func place_people():
 	social_cell=cell
 	strolls.clear()
@@ -1289,12 +1419,15 @@ func place_people():
 		person.walk_speed=0
 	var center=point(truck.position if mounted else player.position)
 	var street_list=[]
+	var streets=[]
 	for k in live.keys():
 		if k.distance_squared_to(cell)>2: continue
 		var rows=nearby_roads[k]
 		for row in rows:
 			var a=Vector2(row[1],row[2])
 			var b=Vector2(row[3],row[4])
+			if a!=b and center.distance_squared_to(Geometry2D.get_closest_point_to_segment(center,a,b))<138.*138.:
+				streets.append([a,b])
 			var midpoint=a.lerp(b,.5)
 			var d=center.distance_to(midpoint)
 			if row[0]>=5 and a.distance_to(b)>10 and d<122 and d>6:
@@ -1312,6 +1445,7 @@ func place_people():
 			var yaw=atan2(path.x,path.y)
 			if not allowed(point(start)) or not allowed(point(end)): continue
 			if not clear_at(pos(base),.39,3.55,yaw,true): continue
+			if not clear_pavement(point(start),point(end),streets): continue
 			place_resident(n,start,yaw+PI)
 			strolls[n]=[start,end]
 			n+=1
@@ -1320,6 +1454,7 @@ func place_people():
 			var right=pos(base+path*.76)
 			if not allowed(point(left)) or not allowed(point(right)): continue
 			if not clear_at(left,.34,.34,0,true) or not clear_at(right,.34,.34,0,true): continue
+			if not clear_pavement(point(left),point(right),streets): continue
 			var yaw=atan2(path.x,path.y)
 			place_resident(n,left,yaw+PI)
 			place_resident(n+1,right,yaw)
@@ -1377,6 +1512,7 @@ func walk_residents(dt):
 		body.rotation.y=lerp_angle(body.rotation.y,yaw,minf(1,dt*(3.4 if body.gait>.4 else 4.6)))
 
 func _exit_tree():
+	guide.ready()
 	take_loaded_block()
 	Block.scan_meshes.clear()
 	graphics.restore(get_viewport())

@@ -100,6 +100,10 @@ func build(key,label,seed_value,lighting,sky,war_level=0):
 	if damage>=2 and kind in ["home","shop","hall"]:
 		# A strike nearby brought part of the slab down.
 		hole=Vector3(rng.randf_range(-width,width)*.2,0,rng.randf_range(-depth*.3,-.5))
+		# Keep rubble out of the flat's two doorways and the only path
+		# between the shop entrance and the keeper.
+		if kind=="home": hole=Vector3(hole.x*.31,0,-.52+hole.z*.078)
+		if kind=="shop": hole=Vector3(-1.78+hole.x*.09,0,-.28+hole.z*.21)
 		var hw=1.8
 		var hd=1.6
 		var w0=width+.6
@@ -578,47 +582,309 @@ func courtyard():
 		add_child(tree)
 		obstacle(p,1.48,1.48)
 
+# Shares the exterior board's hash in block.gd. Each trade has a different
+# counter, shop fittings and a keeper. Only the current room is built.
+const SHOP_COLOURS=[Color("94412b"),AZURE,Color("526548"),TEAL,Color("593046"),Color("345150")]
+const BOOKS=[RED,AZURE,TEAL,Color("bb8537"),Color("67644b"),IVORY]
+var trade=0
+var parcel
+var current_talk
+
 func shop():
-	var produce=[Color("b55835"),Color("c68a40"),Color("677344"),Color("b49e58")]
-	var store_type=rng.seed%6
-	for i in [-1,1]:
-		var side=X*3.41*i
+	if lines_data.is_empty(): load_lines()
+	trade=posmod(rng.seed,6)
+	var label=preload("res://city_fronts.gd").SHOP_LABELS[trade]
+	title=lines_data.shops[trade].title
+	var trim=SHOP_COLOURS[trade]
+	plaque(label,Vector3(0,2.86,-4.33),3.12)
+	trade_wall(trim)
+	for side in [-1,1]:
+		var base=X*side*3.47
+		# Low displays leave the windows and their light wells clear.
 		for j in range(-2,3):
-			var stand=side+Z*j*1.52
-			box(stand+Y*1.21,.92,2.42,1.47,WOOD,TIMBER)
-			for k in 4:
-				var shelf=stand-X*i*.48+Y*(.42+.56*k)
-				box(shelf,.76,.092,1.46,TRIM)
-				for m in 6:
-					# Wartime shelves stand nearly empty.
-					if damage>0 and rng.randf()<.82: continue
-					var item=shelf+Z*(m-2.5)*.216+Y*.054
-					var color=produce[rng.randi()%4].lightened(rng.randf_range(0,.35))
-					if store_type in [0,2,3] and k<3:
-						if store_type==0:
-							drum(item,.126,.069,Color("d19b54"),0,12,.106)
-							drum(item+Y*.07,.106,.045,Color("e3b467"),0,12,.054)
-						else:
-							dome(item,.107,.177,produce[(j+k+6)%4],0,7)
-					elif store_type==4:
-						for fold in 4:
-							box(item+Y*(.046+.083*fold),.38,.074,.21,produce[(fold+m)%4],CARPET)
-					elif store_type==5 and k<2:
-						drum(item,.093,.23,color,0,8)
-						drum(item+Y*.089,.095,.098,IVORY,0,8)
-					else:
-						var h=rng.randf_range(.27,.44)
-						box(item+Y*h*.5,.34,h,.18,color)
-						if store_type==1: box(item+Y*(h+.003),.31,.012,.159,IVORY)
-						box(item+Y*h*.67,.35,.078,.19,IVORY)
-		obstacle(side-X*i*.3,1.57,7.8)
-		lamp(Y*height+Z*i*2.,.38)
+			var stand=base+Z*j*1.52
+			var levels=2 if abs(j)==1 or trade==2 else (5 if trade==1 else 4)
+			var spacing=.46 if trade==1 else .54
+			var tall=.23+levels*spacing
+			box(stand+Y*.13,.94,.26,1.485,trim,TIMBER)
+			box(stand+X*side*.424+Y*tall*.5,.062,tall,1.49,WOOD,TIMBER)
+			for s in [-1,1]:
+				box(stand+Z*.736*s+Y*tall*.5,.94,tall,.044,WOOD,TIMBER)
+			for k in levels+1:
+				var p=stand+Y*(.21+k*spacing)
+				box(p,.955,.047,1.49,WOOD.lightened(.13),TIMBER)
+				box(p-X*side*.48,.023,.05,1.46,trim)
+				if k==levels: continue
+				if damage>0 and (trade in [0,3] or rng.randf()<.76): continue
+				var shelf=p+Y*.025-X*side*.19
+				stock(shelf,side,k,j)
+			if not damage and abs(j)==1:
+				var top=stand+Y*(tall+.006)
+				if j==1: planter(top,.44,side==1)
+				else: vessel(top,.106,.29,AZURE)
+		obstacle(base,.98,7.6)
+		lamp(Y*height+Z*side*2.,.38)
+		box(Vector3(side*3.79,3.21,0),.35,.17,8.94,trim,TIMBER)
+		for j in [-1,0,1]:
+			box(Vector3(side*3.73,3.01,j*3.92),.45,.23,.15,WOOD,TIMBER)
+	# Paneled service counter and an inset marble top. Keep the centre
+	# clear so the keeper and anyone on the other side can see one another.
 	var counter=-Z*2.37
-	box(counter+Y*.57,4.2,1.14,1.06,TEAL,TIMBER)
-	box(counter+Y*1.13,4.33,.12,1.2,IVORY,MARBLE)
-	box(counter+Y*1.36+X, .68,.37,.53,IRON,BRASS)
+	box(counter+Y*.48,4.2,.96,1.06,trim,TIMBER)
+	box(counter+Y*.98,4.33,.092,1.2,IVORY,MARBLE)
+	for j in 5:
+		var front=counter+Vector3((j-2)*.814,.5,.544)
+		box(front,.752,.737,.038,WOOD,TIMBER)
+		box(front+Z*.021,.685,.657,.042,trim)
+		box(front+Z*.05,.326,.32,.017,TRIM,INLAY)
 	obstacle(counter,4.33,1.22)
-	plaque("أهلاً وسهلاً",-Z*4.33+Y*2.18,3.02)
+	var top=counter+Y*1.029
+	var display=top-X*1.34
+	match trade:
+		0:
+			# A masonry oven, flat wooden paddle and trays of sesame bread.
+			var oven=Vector3(-1.91,0,-3.93)
+			box(oven+Y*.64,1.75,1.28,1.09,Color("ad6d43"),BLOCK)
+			dome(oven+Y*1.28,.866,.78,Color("b67c56"),BLOCK,14)
+			drum(oven+Y*1.97,.183,height-1.94,IRON,BRASS,10)
+			box(oven+Vector3(0,1.14,.635),1.46,.11,.68,TRIM,MARBLE)
+			var mouth=oven+Vector3(0,1.23,.89)
+			arch(mouth,.56,.52,.127,.23,STONE,X,DARK,false,BLOCK,0.)
+			box(mouth-Y*.038,1.12,.08,.063,DARK)
+			if not damage:
+				for i in 8:
+					drum(mouth+Vector3((i-3.5)*.117,-.027,.007),.078,.081+.062*sin(i*1.41),Color("ff782e"),LIGHT,7,.009)
+			obstacle(oven,1.78,1.75)
+			box(Vector3(-2.872,1.65,-3.48),.19,.41,.054,WOOD,TIMBER)
+			beam(Vector3(-2.872,.01,-3.48),Vector3(-2.872,1.56,-3.48),.058,WOOD,TIMBER)
+			bread_tray(display)
+		1:
+			# A notebook left open at the till with a pencil across the fold.
+			open_book(display)
+			pen_cup(display+X*.51)
+		2:
+			# Beam scale with a shallow metal pan and a brass weight set.
+			box(display+Y*.055,.64,.11,.52,TEAL,BRASS)
+			drum(display+Y*.11,.117,.26,IRON,BRASS,12,.091)
+			drum(display+Y*.37,.12,.08,IVORY,BRASS,16,.339)
+			mint_glass(top+Vector3(1.793,0,-.223))
+			if not damage:
+				for k in 5:
+					var v=Vector3(.18,0,0).rotated(Y,TAU*k/5.)
+					dome(display+v+Y*.45,.09,.143,Color("e5992d"),0,7)
+			for k in 3:
+				var weight=display+X*(.43+.146*k)
+				drum(weight,.076,.081+k*.04,GOLD,BRASS,8,.058)
+				drum(weight+Y*(.081+k*.04),.038,.052,IRON,BRASS,8)
+		3:
+			# Large shallow copper pan of knafeh and a second nested pan.
+			drum(display,.42,.074,Color("bb7248"),BRASS,28,.47)
+			if not damage:
+				drum(display+Y*.074,.449,.037,Color("cc8838"),0,28)
+				for j in 41:
+					var at=display+Z.rotated(Y,j*2.4)*sqrt(j)*.056+Y*.112
+					box(at,.036,.012,.017,Color("797a3b"))
+			else: drum(display+Y*.075,.311,.049,Color("bb7248"),BRASS,20,.36)
+		4:
+			# Enamel sewing machine with flywheel, needle bar and thread.
+			box(display+Y*.044,.714,.088,.43,IRON,BRASS)
+			box(display+Vector3(-.259,.252,0),.159,.376,.27,TEAL,BRASS)
+			box(display+Vector3(-.017,.438,0),.621,.144,.247,TEAL,BRASS)
+			box(display+Vector3(.247,.337,0),.127,.251,.189,TEAL,BRASS)
+			beam(display+Vector3(.247,.24,0),display+Vector3(.247,.112,0),.015,IRON,BRASS)
+			box(display+Vector3(.341,.101,.01),.31,.016,.287,RED,CARPET)
+			for k in 3: spool(display+Vector3(.65+k*.145,0,-.045),BOOKS[k])
+			spool(display+Vector3(-.13,.51,0),RED)
+			sewing_scissors(display+Vector3(.688,0,.198))
+			for k in 12:
+				var a=Y.rotated(X,k*PI/6.)*.115
+				var wheel=display+Vector3(-.374,.402,0)
+				beam(wheel+a,wheel+a.rotated(X,PI/6.),.022,GOLD,BRASS)
+				if k%3==0: beam(wheel,wheel+a,.014,IRON,BRASS)
+		5:
+			box(display+Y*.174,.58,.348,.439,IRON,BRASS)
+			box(display+Vector3(.0,.234,.226),.412,.124,.019,GLASS,PANE)
+			for i in 3:
+				box(display+Vector3(0,.15*i,-.023),.667,.021,.5,TEAL,BRASS)
+			pen_cup(display+X*.54)
+			if not damage:
+				open_book(top+Vector3(.657,.022,-.272))
+				mint_glass(top+Vector3(1.793,0,-.223))
+	if not damage:
+		# Face-out displays form a second aisle opposite the customer.
+		var island=Vector3(1.47,0,1.25)
+		box(island+Y*.415,1.14,.83,1.65,trim,TIMBER)
+		box(island+Y*.832,1.22,.065,1.74,WOOD,TIMBER)
+		obstacle(island,1.23,1.74)
+		for j in [-1,1]:
+			stock(island+Y*.868+X*.286*j,j,1,1)
+			box(island+Vector3(.584*j,.9,0),.058,.102,1.73,WOOD,TIMBER)
+			box(island+Vector3(0,.9,.832*j),1.14,.102,.056,WOOD,TIMBER)
+		wrapped_order(top+Vector3(1.25,0,.24))
+	else:
+		var notebook=top+X*1.4
+		box(notebook,.41,.054,.31,TEAL)
+		box(notebook+Y*.033,.37,.021,.286,IVORY)
+		beam(notebook+Vector3(0,.056,-.08),notebook+Vector3(.146,.056,.087),.019,IRON)
+
+func trade_wall(trim):
+	# A work wall behind the counter and, where there's no oven, a
+	# noticeboard. The clear space between them frames the shopkeeper.
+	if trade!=0:
+		var board=Vector3(-1.91,1.795,-4.38)
+		box(board,1.33,1.14,.084,WOOD,TIMBER)
+		box(board+Z*.047,1.24,1.05,.019,Color("a98157"))
+		for i in 4:
+			var at=board+Vector3((i-1.5)*.255,.4-.057*(i%3),.067+i*.008)
+			box(at-Y*.267,.303,.554,.009,IVORY.darkened(.055*(i%3)))
+			box(at-Y*.121+Z*.005,.244,.124,.009,BOOKS[i])
+			for j in 4: box(at-Y*(.228+j*.046)+Z*.005,.217-j*.022,.012,.007,IRON)
+			box(at-Y*.044+Z*.008,.028,.026,.018,RED)
+	var rail=Vector3(1.95,2.247,-4.24)
+	for s in [-1,1]:
+		box(rail+Vector3(.658*s,-.056,-.12),.065,.194,.278,WOOD,TIMBER)
+	box(rail,1.64,.064,.073,GOLD,BRASS)
+	box(rail-Y*1.064,1.66,.073,.51,WOOD,TIMBER)
+	for i in 3:
+		var hook=rail+X*(i-1)*.477+Z*.045
+		var tint=BOOKS[(i+trade)%6]
+		if trade==4:
+			# Lengths of cloth folded over a rail with tasseled edges.
+			var drop=.78+.12*sin(2.4*i)
+			for k in 6:
+				var p=hook+X*(k-2.5)*.061+Z*.016*(k%2)
+				box(p-Y*(drop*.5-.036),.063,drop,.034,tint.lightened(.065*(k%2)),CARPET)
+				box(p-Y*(drop-.127)+Z*.021,.062,.047,.011,GOLD,INLAY)
+				beam(p-Y*(drop-.05),p-Y*(drop+.028),.02,tint)
+		else:
+			# Hanging bags and stacks of paper for wrapping purchases.
+			var bag=hook-Y*(.42+.04*i)
+			for s in [-1,1]:
+				beam(hook,bag+Vector3(s*.088,.21,0),.014,TRIM)
+			box(bag,.285,.443,.111,TRIM.darkened(.045*(i%3)))
+			box(bag+Z*.058,.21,.214,.009,trim,INLAY)
+			var pile=hook-Y*1.
+			for k in (i+2):
+				box(pile+X*.017*sin(k*7.)+Y*.055*k,.397,.054,.299,IVORY if k%2 else tint)
+
+func stock(at,side,k,j):
+	# A single batch for the whole shop, including the small stock.
+	var count=[4,12,5,4,5,6][trade]
+	for m in count:
+		if rng.randf()<(.61 if damage else .075): continue
+		var p=at+Z*((m-(count-1)*.5)*1.334/count)+X*rng.randf_range(-.033,.033)
+		var tone=BOOKS[posmod(m+2*k+j+side,BOOKS.size())].darkened(rng.randf_range(.0,.11))
+		match trade:
+			0:
+				for fold in rng.randi_range(1,4):
+					var loaf=p+Y*.059*fold+X*rng.randf_range(-.023,.023)
+					drum(loaf,.15,.046,Color("ca8940"),0,9,.145,false)
+					drum(loaf+Y*.046,.145,.013,Color("e4b464"),0,9,.083)
+			1:
+				var h=rng.randf_range(.248,.382)
+				box(p+Y*h*.5,.285,h,.102,tone,TIMBER)
+				box(p+Y*(h-.066),.296,.016,.08,TRIM)
+				box(p+Y*(h-.111),.296,.013,.08,IVORY)
+			2:
+				var colour=[Color("ae3924"),Color("728845"),Color("d48526"),Color("dca140")][posmod(k+j+side,4)]
+				for n in ([1] if damage else [-1,1]):
+					var item=p+X*n*.113+Z*rng.randf_range(-.021,.021)
+					colour=colour.lerp(GOLD,rng.randf_range(-.1,.19))
+					drum(item,.063,.099,colour,0,7,.111,false)
+					drum(item+Y*.099,.111,.087,colour,0,7,.064)
+					box(item+Y*.195,.024,.029,.016,Color("56602a"))
+			3:
+				box(p+Y*.021,.382,.042,.298,GOLD,BRASS)
+				for n in rng.randi_range(3,6):
+					var item=p+X*((n%3)-1)*.12+Z*(-.067 if n<3 else .067)
+					drum(item+Y*.044,.054,.058,Color("d6a863"),0,7,.036)
+					box(item+Y*.104,.027,.008,.02,Color("875631"))
+			4:
+				if k%2==0:
+					drum(p,.112,.44,tone,CARPET,12)
+					drum(p+Y*.44,.054,.026,WOOD,TIMBER,8)
+				else:
+					for fold in rng.randi_range(2,5):
+						box(p+Y*(.044+.087*fold),.412,.078,.247,BOOKS[(m+fold)%6],CARPET)
+			5:
+				if k<2:
+					drum(p,.091,.224,tone,0,8)
+					drum(p+Y*.069,.094,.087,IVORY,0,8)
+					drum(p+Y*.222,.092,.008,IRON,BRASS,8)
+				else:
+					box(p+Y*.17,.32,.34,.188,tone)
+					box(p+Y*.103,.33,.083,.194,IVORY)
+
+func bread_tray(at):
+	box(at+Y*.021,.94,.042,.716,WOOD,TIMBER)
+	if damage: return
+	for s in [-1,1]:
+		var centre=at+Y*.091+X*s*.217
+		for i in 12:
+			var dir=X.rotated(Y,i*PI/6.)
+			solid(centre+dir*.145,dir*.055,Y*.047,dir.cross(Y)*.05,Color("ce8e40"))
+			box(centre+dir*.145+Y*.052,.024,.01,.014,IVORY)
+
+func mint_glass(base):
+	drum(base,.067,.175,Color("79a39a"),PANE,9,.078)
+	for i in (1 if damage else 4):
+		var right=X.rotated(Y,1.71*i)
+		var up=base+Y*.165
+		var sprig=right*.059+Y*(.184+.042*sin(i))
+		beam(up,up+sprig,.008,Color("47512f"))
+		for j in 4:
+			var leaf=up+sprig*(.46+.158*j)
+			var axis=right.rotated(Y,.95*j)*.049+Y*.018
+			for s in [-1,1]:
+				var v=Vector3(axis.x*s,axis.y,axis.z*s)
+				var w=v.cross(Y)*.421
+				face(leaf,leaf+v+w,leaf+v*1.72,leaf+v-w,Color("61733b"))
+				face(leaf,leaf+v-w,leaf+v*1.72,leaf+v+w,Color("89984a"))
+
+func sewing_scissors(base):
+	for i in 2:
+		var tint=RED if i else TEAL
+		var pivot=base+Vector3(i*.077,.012,.139*i)
+		for s in [-1,1]:
+			var ring=pivot+Vector3(-.125,0,.042*s)
+			for k in 8:
+				var v=X.rotated(Y,k*PI*.25)*.033
+				beam(ring+v,ring+v.rotated(Y,PI*.25),.014,tint)
+			beam(ring+X*.023,pivot,.014,IRON,BRASS)
+			beam(pivot,pivot+Vector3(.158,0,-.013*s),.016,IVORY,BRASS)
+		drum(pivot+Y*.009,.019,.009,GOLD,BRASS,8)
+
+func open_book(at):
+	box(at,.7,.033,.46,AZURE,TIMBER)
+	for s in [-1,1]:
+		var sheet=at+X*.167*s+Y*.038
+		box(sheet,.321,.071,.427,IVORY)
+		for k in 6: box(sheet+Y*.037+Z*(k-2.5)*.053,.237,.002,.006,Color("778c8f"))
+	beam(at+Vector3(-.25,.093,.069),at+Vector3(.013,.093,-.064),.016,GOLD)
+
+func pen_cup(at):
+	drum(at,.079,.13,TEAL,0,10)
+	for j in 5:
+		var v=X.rotated(Y,j*TAU/5.)
+		beam(at+Y*.124+v*.039,at+Y*(.22+.013*j)+v*.065,.018,BOOKS[j])
+
+func spool(at,tone):
+	for h in [.007,.132]: drum(at+Y*h,.054,.013,WOOD,TIMBER,8)
+	drum(at+Y*.016,.049,.119,tone,0,9)
+
+func wrapped_order(at):
+	# A single movable mesh, visible only while the order awaits pickup.
+	parcel=preload("res://architecture.gd").new()
+	parcel.begin()
+	var size=[.23,.096,.335,.16,.177,.114][trade]
+	parcel.box(Y*size*.5,.545,size,.388,Color("bc915d"))
+	parcel.box(Y*size*.5,.555,size+.008,.026,SHOP_COLOURS[trade])
+	parcel.box(Y*size*.5,.034,size+.009,.398,SHOP_COLOURS[trade])
+	parcel.box(Vector3(.141,size+.007,.093),.154,.012,.087,IVORY)
+	parcel.bake()
+	parcel.position=at
+	parcel.visible=memory.get("order",0)==2
+	add_child(parcel)
 
 func lobby():
 	var color=[TEAL,AZURE,RED][rng.randi()%3]
@@ -741,7 +1007,83 @@ func sitter(p,facing,sitting=true):
 	add_child(person)
 	obstacle(p,.6,.6)
 
+func salon_art(profile,tone):
+	# A harbour scene, a textile panel or a row of painted ceramics.
+	var p=Vector3(3.69,1.63,-1.38)
+	match profile:
+		0:
+			box(p,1.47,.961,.056,WOOD,TIMBER)
+			box(p+Z*.032,1.36,.846,.017,Color("eed9b0"))
+			box(p+Vector3(0,-.191,.046),1.36,.465,.014,TEAL)
+			var boat=p+Vector3(-.055,-.119,.061)
+			box(boat,.604,.051,.018,tone)
+			box(boat+Y*.206,.021,.432,.019,WOOD)
+			for s in [-1,1]:
+				var foot=boat+Vector3(s*.024,.06,0)
+				var a=foot+X*s*.203
+				var b=foot+Y*(.266+.06*s)
+				face(foot,b,a,foot,IVORY)
+				face(foot,a,b,foot,IVORY)
+			for i in 12:
+				box(p+Vector3(.51*sin(4.4*i),-.352+.066*(i%3),.059),.136,.012,.008,Color("9fc4b6"))
+		1:
+			box(p+Y*.541,1.136,.037,.081,WOOD,TIMBER)
+			box(p,.945,1.079,.044,tone,CARPET)
+			for i in range(-2,3):
+				var v=p+X*(i*.182)+Z*.036
+				for d in [-1,1]:
+					solid(v+Y*.257*d,(X+Y)*.061,(Y-X)*.061,Z*.006,TRIM)
+					solid(v+Y*.257*d+Z*.008,(X+Y)*.036,(Y-X)*.036,Z*.006,tone)
+				for k in range(-2,3): box(v+Vector3(.035*k,-.566,0),.014,.116,.019,TRIM)
+		2:
+			for i in [-1,0,1]:
+				var at=p+X*i*.508+Y*absf(i)*.275
+				for k in 12:
+					var v=X.rotated(Z,TAU*k/12.)
+					var w=Y.rotated(Z,TAU*k/12.)
+					solid(at+v*.149,v*.047,w*.049,Z*.025,TEAL if k%2 else IVORY)
+					solid(at+v*.071,v*.073,w*.034,Z*.021,tone)
+				box(at+Z*.023,.12,.12,.019,TRIM,INLAY)
+
+func bedroom_corner(profile,tone):
+	var corner=Vector3(4.46,0,-2.945)
+	match profile:
+		0:
+			# A writing desk under the window, with a tucked stool.
+			var top=corner+Y*.773
+			box(top,.723,.062,1.67,WOOD,TIMBER)
+			for s in [-1,1]: box(corner+Vector3(0,.37,s*.73),.64,.74,.069,WOOD,TIMBER)
+			var stool=corner-X*.504
+			drum(stool+Y*.405,.217,.078,tone,CARPET,12)
+			for j in 3:
+				var v=X.rotated(Y,j*TAU/3.)
+				beam(stool+v*.205,stool+v*.138+Y*.411,.047,WOOD,TIMBER)
+			obstacle(stool,.414,.42)
+			for k in 5: box(top+Vector3(.031,.062+k*.063,-.543),.327,.062,.357,BOOKS[k])
+			pen_cup(top+Vector3(.127,.032,.43))
+			open_book(top+Vector3(-.119,.036,.034))
+		1:
+			# A daybed with a turned-down blanket and two cushions.
+			box(corner+Y*.127,.843,.254,1.857,WOOD,TIMBER)
+			box(corner+Y*.332,.844,.163,1.836,IVORY,CARPET)
+			box(corner+Vector3(0,.44,.257),.846,.071,1.332,tone,CARPET)
+			for j in 2:
+				box(corner+Vector3(.027,.486+j*.126,-.621),.687,.134,.441,IVORY.darkened(.1*j),CARPET)
+		2:
+			# Linen chest, clasp and a stack of folded quilts.
+			box(corner+Y*.3,.746,.58,1.574,WOOD,TIMBER)
+			box(corner+Y*.619,.788,.068,1.626,tone,TIMBER)
+			for s in [-1,1]:
+				box(corner+Vector3(-.379,.31,s*.587),.027,.585,.06,GOLD,BRASS)
+				box(corner+Vector3(-.379,.311,s*.281),.029,.412,.398,TRIM,INLAY)
+			box(corner+Vector3(-.405,.538,0),.036,.14,.109,GOLD,BRASS)
+			for k in 4:
+				box(corner+Vector3(.011+.012*k,.717+.128*k,.276),.612,.126,.747,CUSHION[k],CARPET)
+			vessel(corner+Vector3(.027,.653,-.426),.127,.37,AZURE)
+	obstacle(corner,.861,1.86)
+
 func home():
+	var profile=posmod(rng.seed,3)
 	var tone=CUSHION[rng.randi()%4]
 	# Stairwell: terrazzo steps up to the upper flats, iron rail, meter box.
 	for k in 9:
@@ -754,9 +1096,17 @@ func home():
 	box(Vector3(4.9,1.6,5.2),.12,.5,.7,Color("8d9290"))
 	box(Vector3(4.83,1.6,5.2),.02,.36,.5,Color("cfd5d2"))
 	for k in 3: beam(Vector3(4.92,2.9,4.9+k*.12),Vector3(4.92,.1,4.9+k*.12),.02,Color("5a5f5d"))
-	# Shoes left outside the flat door.
-	for k in 5:
-		box(Vector3(.9+k*.28,.04,3.7),.11,.08,.27,[DARK,Color("6b4a33"),Color("b8b2a6"),Color("8a2f2a")][k%4])
+	# Paired shoes on a low bench and a stack of mail near the entry.
+	var bench=Vector3(1.766,0,3.712)
+	for h in [.084,.401]: box(bench+Y*h,1.786,.046,.428,WOOD,TIMBER)
+	for side in [-1,1]: box(bench+Vector3(side*.838,.211,0),.049,.423,.425,WOOD,TIMBER)
+	for k in 4:
+		for side in [-1,1]:
+			var shoe=bench+Vector3((k-1.5)*.381+side*.078,.123,.021*sin(k+side))
+			box(shoe,.119,.039,.266,DARK)
+			box(shoe+Vector3(0,.048,-.059),.108,.066,.138,CUSHION[(k+profile)%4],CARPET)
+	for k in 3: box(bench+Vector3(.493-.025*k,.435+.021*k,0),.338,.02,.236,IVORY.darkened(.067*k))
+	obstacle(bench,1.786,.431)
 	partition(-5.,3.4,-.6,3.4)
 	partition(.6,3.4,5.,3.4)
 	box(Vector3(0,2.45,3.4),1.2,.9,.14,PLASTER)
@@ -764,8 +1114,11 @@ func home():
 	box(Vector3(-.58,1.02,2.95),.06,2.04,.92,Color("6e4a30"),TIMBER)
 	box(Vector3(-.52,1.,2.6),.04,.05,.12,GOLD,BRASS)
 	# Salon.
-	box(Vector3(0,.012,.95),4.4,.02,3.2,Color("8c2f2b"),CARPET)
-	box(Vector3(0,.016,.95),3.7,.02,2.5,Color("c79a52"),CARPET)
+	box(Vector3(0,.012,.95),4.4,.02,3.2,tone,CARPET)
+	box(Vector3(0,.016,.95),3.7,.02,2.5,[Color("c79a52"),Color("728582"),Color("a74e42")][profile],CARPET)
+	for side in [-1,1]:
+		for i in 21:
+			box(Vector3(side*2.236,.015,.95+.145*(i-10)),.13,.017,.041,TRIM)
 	for k in 3:
 		var z=-.7+k*1.25
 		box(Vector3(-4.55,.1,z),.78,.2,1.2,tone,CARPET)
@@ -789,7 +1142,7 @@ func home():
 	obstacle(Vector3(0,0,.9),1.1,.65)
 	# Television, family photographs, a clock and a framed verse.
 	box(Vector3(2.9,.28,3.12),1.5,.56,.42,WOOD,TIMBER)
-	box(Vector3(2.9,.92,3.2),1.15,.68,.06,DARK,PANE)
+	if not damage: box(Vector3(2.9,.92,3.2),1.15,.68,.06,DARK,PANE)
 	obstacle(Vector3(2.9,0,3.12),1.5,.42)
 	for k in 3:
 		box(Vector3(-4.93,1.65+.18*(k%2),-.5+k*.9),.03,.36,.28,Color("d9c9a3"),BRASS)
@@ -805,26 +1158,36 @@ func home():
 	partition(-1.5,-1.5,1.5,-1.5)
 	partition(2.7,-1.5,5.,-1.5)
 	partition(0.,-6.,0.,-1.5)
-	for x in [-2.1,2.1]: box(Vector3(x,2.45,-1.5),1.2,.9,.14,PLASTER)
+	for x in [-2.1,2.1]:
+		box(Vector3(x,2.45,-1.5),1.2,.9,.14,PLASTER)
+		box(Vector3(x,2.041,-1.394),1.365,.082,.065,tone,TIMBER)
+		for s in [-1,1]: box(Vector3(x+s*.641,1.,-1.401),.082,2.,.062,tone,TIMBER)
+	salon_art(profile,tone)
 	# Kitchen: tiled splashback, sink, two-ring burner on bottled gas.
 	box(Vector3(-2.5,.45,-5.6),4.6,.9,.6,Color("b8b0a0"),TILE)
 	box(Vector3(-2.5,.92,-5.6),4.7,.05,.66,Color("d7d1c4"),MARBLE)
 	box(Vector3(-2.5,1.35,-5.93),4.6,.8,.02,Color("e7eef0"),TILE)
-	box(Vector3(-1.4,.9,-5.6),.6,.06,.4,Color("9aa3a5"),BRASS)
+	box(Vector3(-1.4,.952,-5.6),.648,.018,.438,Color("9aa3a5"),BRASS)
+	box(Vector3(-1.4,.967,-5.6),.569,.015,.351,IRON,BRASS)
+	for i in 6:
+		var door=Vector3(-4.4+.76*i,.443,-5.29)
+		box(door,.748,.764,.04,IVORY.darkened(.11),TIMBER)
+		box(door+Vector3(.242,.28,.036),.152,.034,.044,GOLD,BRASS)
+	box(Vector3(-1.4,1.23,-5.691),.036,.067,.168,Color("c7cbcc"),BRASS)
 	beam(Vector3(-1.4,.95,-5.85),Vector3(-1.4,1.25,-5.75),.03,Color("c7cbcc"),BRASS)
 	box(Vector3(-3.4,.99,-5.6),.7,.1,.42,Color("3b3d3c"),BRASS)
 	for s in [-1,1]: drum(Vector3(-3.4+s*.17,1.05,-5.6),.08,.02,DARK,BRASS,10)
-	drum(Vector3(-2.6,1.05,-5.55),.14,.2,Color("9fa5a6"),BRASS,12)
+	drum(Vector3(-2.6,.945,-5.55),.14,.2,Color("9fa5a6"),BRASS,12)
 	obstacle(Vector3(-2.5,0,-5.6),4.6,.6)
 	scan_prop("propane_tank",Vector3(-3.4,0,-5.0),.3)
 	box(Vector3(-4.55,.85,-3.2),.68,1.7,.66,Color("eceae4"),BRASS)
 	obstacle(Vector3(-4.55,0,-3.2),.68,.66)
 	for k in 6:
-		drum(Vector3(-4.9,1.85,-5.2+k*.25),.06,.18,[Color("c68a40"),Color("b55835"),Color("677344")][k%3],PANE,8)
+		drum(Vector3(-4.9,1.795,-5.2+k*.25),.06,.18,[Color("c68a40"),Color("b55835"),Color("677344")][k%3],PANE,8)
 	box(Vector3(-4.88,1.78,-4.6),.22,.03,1.6,WOOD,TIMBER)
 	box(Vector3(-1.5,.38,-3.2),.9,.04,.7,Color("e6e2d8"))
 	obstacle(Vector3(-1.5,0,-3.2),.9,.7)
-	scan_prop("plastic_monobloc_chair_01",Vector3(-1.5,0,-2.55),PI)
+	if not damage: scan_prop("plastic_monobloc_chair_01",Vector3(-1.5,0,-2.55),PI)
 	scan_prop("plastic_jerrycan",Vector3(-.4,0,-5.5),.2)
 	# Bedroom.
 	box(Vector3(2.6,.22,-4.6),1.7,.44,2.0,WOOD,TIMBER)
@@ -834,7 +1197,7 @@ func home():
 	obstacle(Vector3(2.6,0,-4.6),1.7,2.)
 	box(Vector3(.45,1.05,-3.2),.6,2.1,1.7,WOOD.lightened(.08),TIMBER)
 	obstacle(Vector3(.45,0,-3.2),.6,1.7)
-	box(Vector3(4.5,.08,-2.6),.8,.16,1.8,Color("d8cdb0"),CARPET)
+	bedroom_corner(profile,tone)
 	# Bathroom in the corner of the bedroom.
 	partition(3.75,-6.,3.75,-4.6,Color("dfe7e8"))
 	box(Vector3(4.4,.2,-5.5),.45,.4,.55,IVORY,MARBLE)
@@ -924,12 +1287,14 @@ func war_home(level):
 
 func war_shop(level):
 	war_room(level)
-	# Stock spilled and trampled, the counter pushed over.
+	# Stock spilled and trampled. Leave the path to the counter clear.
 	for k in 30:
 		var at=Vector3(rng.randf_range(-2.6,2.6),.02,rng.randf_range(-3.5,3.5))
 		var a=rng.randf()*TAU
 		solid(at+Y*.05,Vector3(cos(a),0,sin(a))*.14,Y*.05,Vector3(-sin(a),0,cos(a))*.09,[Color("b55835"),Color("c68a40"),Color("677344"),IVORY][k%4])
-	for k in 3: scan_prop("plastic_crate_02",Vector3(-1.5+k*1.1,0,1.2+k*.4),rng.randf()*TAU,Vector3(0,0,(k%2)*1.4))
+	for at in [Vector3(-1.77,0,1.18),Vector3(-2.11,0,1.88),Vector3(1.93,0,2.1)]:
+		scan_prop("plastic_crate_02",at,rng.randf()*TAU)
+		obstacle(at,.57,.53)
 
 func cast(key):
 	# Who is here and what they are doing, before and during the war.
@@ -959,12 +1324,16 @@ func cast(key):
 				occupant(Vector3(-2.6,0,-4.92),0.,"mother","cook",5,0,1)
 				occupant(Vector3(4.22,0,.3),PI/2,"father","read",3,1,2,.57)
 		"shop":
+			var role=lines_data.shops[trade].role
+			var look=[7,4,10,5,8,11][trade]
+			var gender=[1,0,1,0,0,1][trade]
+			var style=[2,1,2,1,1,0][trade]
 			if war:
-				occupant(Vector3(.6,0,-1.1),PI+.4,"grocer","sweep",11,1,0)
+				occupant(Vector3(.6,0,-1.1),PI+.4,role,"sweep",look,gender,style)
 			else:
-				occupant(Vector3(0,0,-3.3),PI,"grocer","lean",11,1,0)
-				var shopper=occupant(Vector3(-1.8,0,2.1),PI/2,"customer","browse",9,0,1)
-				shopper.path=[Vector3(-1.8,0,2.1),Vector3(-1.8,0,-1.)]
+				occupant(Vector3(0,0,-3.3),PI,role,"lean",look,gender,style)
+				var shopper=occupant(Vector3(-1.99,0,.39),PI/2,"customer","browse",9,0,1)
+				shopper.path=[shopper.body.position,Vector3(-1.99,0,-1.)]
 		"hall":
 			if war:
 				occupant(Vector3(3.7,0,-.4),PI/2,"shelter","hug",7,0,1,.14)
@@ -1057,9 +1426,44 @@ func stroll(o,dt):
 	else:
 		b.walk_speed=0.
 
+static func load_lines():
+	lines_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms.json"))
+
+# Rawan's order has a local, optional sequence in January. The same saved
+# building remembers her request, the package and the handoff independently.
+func shop_visit(role,data):
+	if damage>0: return data
+	var order=memory.get("order",0)
+	var job=lines_data.shops[trade]
+	var visit=data.duplicate(true)
+	var text=lines_data.order
+	if role=="customer":
+		# Keep her two questions about university and life in the city.
+		visit.choices.remove_at(0)
+		match order:
+			0:
+				visit.open=text.ask
+				visit.choices.push_front({"say":text.offer,"reply":[job.request],"order":1})
+			1: visit.open=job.request
+			2:
+				visit.open=text.find
+				visit.choices.push_front({"say":text.ready,"reply":[job.thanks],"order":3})
+			3:
+				visit.open=job.thanks
+				if job.role=="grocer": visit.choices=data.choices
+	elif order==1:
+		visit.open=text.which
+		visit.choices=[
+			{"say":job.item,"reply":[text.correct],"order":2},
+			{"say":job.other,"reply":[text.other],"order":1}
+		]
+		if rng.seed%4>=2: visit.choices.reverse()
+	elif order==2:
+		visit.open=text.remind
+	return visit
+
 func talk_data(role):
-	if lines_data.is_empty():
-		lines_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms.json"))
+	if lines_data.is_empty(): load_lines()
 	var entry=lines_data.roles[role]
 	return entry["war" if damage>0 and entry.has("war") else "peace"]
 
@@ -1078,7 +1482,10 @@ func interact():
 	if near<0: return
 	speaking=near
 	ending=false
-	var data=talk_data(occupants[speaking].role)
+	var role=occupants[speaking].role
+	var data=talk_data(role)
+	if kind=="shop": data=shop_visit(role,data)
+	current_talk=data
 	options=range(data.choices.size())
 	var last=memory.get(occupants[speaking].role,-1)
 	var greeting=data.open
@@ -1118,7 +1525,7 @@ func advance():
 
 func replies():
 	# Questions not yet asked, then goodbye.
-	var data=talk_data(occupants[speaking].role)
+	var data=current_talk
 	var rows=[]
 	for k in options: rows.append(data.choices[k].say)
 	rows.append(lines_data.say_bye)
@@ -1126,12 +1533,16 @@ func replies():
 
 func pick(k):
 	if speaking<0 or not choosing or k<0 or k>options.size(): return
-	var data=talk_data(occupants[speaking].role)
+	var data=current_talk
 	if k==options.size():
 		ending=true
 		show_lines([[1,lines_data.say_bye],[0,data.bye]])
 		return
 	var chosen=data.choices[options[k]]
+	if chosen.has("order"):
+		memory["order"]=chosen.order
+		parcel.visible=chosen.order==2
+		ending=true
 	if kind=="market" and options[k]==0: memory["link"]=1
 	if chosen.has("again"): memory[occupants[speaking].role]=options[k]
 	options.remove_at(k)
@@ -1140,6 +1551,7 @@ func pick(k):
 	show_lines(rows)
 
 func end_talk():
+	current_talk=null
 	speaking=-1
 	lines=[]
 	choosing=false

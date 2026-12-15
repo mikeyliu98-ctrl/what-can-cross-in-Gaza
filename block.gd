@@ -4,7 +4,9 @@ extends StaticBody3D
 # indexed in eight-metre squares so checking a door costs no scene nodes.
 const Landmark=preload("res://landmark.gd")
 const Kit=preload("res://kit.gd")
+const Greenery=preload("res://greenery.gd")
 const Souq=preload("res://souq.gd")
+const Fronts=preload("res://city_fronts.gd")
 var ornaments=Souq.new()
 # Modelled facade bays for street walls near the player (kit.gd).
 var kit=null
@@ -172,7 +174,8 @@ func building(row):
 	if floors==0:
 		floors=1+rng.randi_range(0,4)
 		if rng.randf()<.045: floors+=4
-	var tone=Color(palette[rng.randi()%palette.size()])
+	var district=Fronts.style_at(centroid)
+	var tone=Color(palette[rng.randi()%palette.size()]).lerp(district[0],.22+.048*(row_hash%6))
 	# Wartime: about a third of buildings stand damaged, a third have lost
 	# their upper floors and a third are flattened to a low shell.
 	var ruin_state=0
@@ -224,7 +227,8 @@ func building(row):
 		# Street walls near the player are rebuilt from the modelled kit; the
 		# flat facade hands over to it up close (style flag +16).
 		var historic=old_city(a)
-		var kitted=kit!=null and ruin_state==0 and not mosque and length>=2.4 and floors<=12 and not historic and facing_street((a+b)*.5,outward)
+		var frontage=not distant and (mosque or facing_street((a+b)*.5,outward))
+		var kitted=frontage and kit!=null and ruin_state==0 and not mosque and length>=2.4 and floors<=12 and not historic
 		wall.set_uv2(Vector2(entry,style+(16 if kitted else 0)))
 		quad(wall,a,b,b+hb,a+ha,tone,bays,floors,outward)
 		if distant: continue
@@ -232,7 +236,10 @@ func building(row):
 		# The dense infill has shared party walls. Keep all entry points,
 		# window and door shaders, roofs and collision, but generate the
 		# expensive furnishings on street-facing elevations only.
-		var frontage=not historic or mosque or facing_street((a+b)*.5,outward)
+		# Include homes set back beyond a courtyard or a wide pavement.
+		# These keep lighter window and balcony geometry than the near kit.
+		if not frontage and not historic and length>=5.:
+			frontage=facing_street((a+b)*.5+outward*6.5,outward)
 		if frontage and length>1.8 and level<3:
 			var pad=UP*.134
 			quad(contact,a+pad,b+pad,b+pad+outward*.98,a+pad+outward*.98,Color.WHITE)
@@ -286,6 +293,19 @@ func building(row):
 					var edge=sill+outward*.23
 					quad(props,sill-r,sill+r,edge+r,edge-r,trim)
 					quad(props,edge-r,edge+r,edge+r-UP*.095,edge-r-UP*.095,trim,1,1,outward)
+		# Display stock belongs in a non-entry bay. The Old City has its
+		# own souq geometry and wartime shutters must remain visible.
+		var shop=style in [0,2,6]
+		var accent=district[1] if (row_hash+i)%3 else district[2]
+		if not historic and not wartime and not mosque and entry>0:
+			var cell=length/bays
+			var door=a+dir*entry*cell+UP*.08
+			if shop and kitted: Fronts.shop_door(self,door,dir,outward,cell)
+			if shop and bays>=2:
+				var adjacent=-1 if entry+1>=bays or (row_hash+i)%2 else 1
+				Fronts.display(self,door+dir*adjacent*cell,dir,outward,accent,row_hash%6)
+			elif not shop:
+				Fronts.house(self,door,dir,outward,cell,accent,row_hash+i)
 		if length<5: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
@@ -293,33 +313,13 @@ func building(row):
 		if floors>1 and length>7 and not kitted:
 			var sunshade=mid+UP*3.13
 			slab(sunshade,dir*(length*.5),UP*.088,outward*.26,Color("968978"))
-		if length>6 and rng.randf()<.58 and not mosque:
-			var shade=[Color("536359"),Color("825540"),Color("c5ad84")][rng.randi()%3]
-			if signs<6 and length>=8 and style in [0,2,6] and rng.randf()<.72:
+		if length>6 and not mosque and level<2 and rng.randf()<(.81 if shop else .31):
+			var shade=accent.lerp(Color("bfaa87"),rng.randf_range(.0,.28))
+			var label=-1
+			if shop and signs<6 and length>=7 and not wartime:
 				signs+=1
-				var board=mid+UP*3.59+outward*.18
-				slab(board,dir*1.98,UP*.414,outward*.1,shade*.63)
-				var label=Label3D.new()
-				label.font=preload("res://fonts/NotoSansArabic-Regular.ttf")
-				label.font_size=68
-				label.pixel_size=.0073
-				label.outline_size=0
-				label.double_sided=false
-				label.modulate=Color("f1e7c7")
-				label.text=["مخبز الحارة","مكتبة","خضار وفواكه","حلويات","خياطة","بقالة"][row_hash%6]
-				label.position=board+outward*.115
-				label.rotation.y=atan2(outward.x,outward.z)
-				label.visibility_range_end=75
-				add_child(label)
-			var edge=outward*1.35-UP*.34
-			var start=mid+UP*2.88
-			var span=dir*minf(4,length*.42)
-			quad(props,start-span,start+span,start+span+edge,start-span+edge,shade)
-			for stripe in range(0,14,2):
-				var seam=start+span*(stripe/7.0-1)+UP*.009
-				var band=span/7.0
-				quad(props,seam,seam+band,seam+band+edge,seam+edge,shade.lerp(Color("d8c99e"),.42))
-			quad(props,start-span+edge,start+span+edge,start+span+edge-UP*.18,start-span+edge-UP*.18,shade*.76,1,1,outward)
+				label=row_hash%6
+			Fronts.canopy(self,mid,dir,outward,length,shade.darkened(.32) if wartime else shade,label)
 		if floors>1 and rng.randf()<.61 and not kitted:
 			for f in range(1,mini(5,floors)):
 				var origin=mid+UP*(3.1*f+.05)
@@ -333,18 +333,11 @@ func building(row):
 				if f<=2 and rng.randf()<.47:
 					var planter=railing+span*.43+UP*.96
 					slab(planter,dir*.58,UP*.109,outward*.19,Color("975435"))
-					if historic:
+					if not wartime:
 						ornaments.place(Souq.JASMINE,planter+UP*.11,outward)
-					else:
-						for j in 17:
-							var p=planter+dir*rng.randf_range(-.56,.56)+outward*.22
-							var tip=p-UP*rng.randf_range(.04,.69)+dir*rng.randf_range(-.15,.15)
-							quad(props,p+UP*.26,p+UP*.22+dir*.125,tip+dir*.05,tip,Color("4a5b32")*rng.randf_range(.7,1.3),1,1,outward)
-							if j%4==0:
-								slab(p+UP*.225,dir*.05,UP*.049,outward*.045,Color("b74a61"))
 				if rng.randf()<.27:
 					var v=origin+outward*1.18
-					quad(props,v-dir+UP*.86,v+dir*.6+UP*.86,v+dir*.6-UP*.38,v-dir-UP*.38,Color("50695c"),1,1,outward)
+					ornaments.place(Souq.CLOTH,v-dir*.2+UP*.86,outward,accent,Vector3(1.6,1.24,1.))
 		if not kitted: wall_life(a,dir,outward,length,floors,i)
 		if historic and level<2 and entry>0 and not mosque and style in [0,2,6]:
 			souq_front(a,dir,outward,length,bays,entry,row_hash+i)
@@ -617,7 +610,8 @@ func garden(center,d,side,kind):
 	quad(props,center-d*4-side*2.35,center+d*4-side*2.35,center+d*4+side*2.35,center-d*4+side*2.35,Color("a08e70"))
 	if kind==0:
 		# Market stand with folded fabric, timber legs and shallow fruit crates.
-		var cloth=Color("507b71") if local_rng.randf()>.5 else Color("a05638")
+		var district=Fronts.style_at(Vector2(center.x,center.z))
+		var cloth=district[1] if local_rng.randf()>.5 else district[2]
 		for i in [-1,1]:
 			for j in [-1,1]:
 				slab(center+d*i*1.75+side*j*.98+UP*1.34,d*.045,UP*1.34,side*.045,wood)
@@ -633,9 +627,8 @@ func garden(center,d,side,kind):
 			var tray=center+d*(j-1.5)*.9+UP*1.35-side*.4
 			slab(tray,d*.424,UP*.1,side*.51,Color("bb9052"))
 			var fruit=[Color("b45631"),Color("ba8134"),Color("809045"),Color("c89e4a")][j]
-			for i in 12:
-				var p=tray+d*(i%4-1.5)*.19+side*(floori(i/4.0)-1)*.21
-				slab(p+UP*.135,d*.078,UP*local_rng.randf_range(.064,.113),side*.085,fruit*local_rng.randf_range(.85,1.1))
+			if not wartime:
+				ornaments.place(Souq.FRUIT,tray+UP*.112,side,fruit,Vector3(1.36,1.37,1.75))
 		return
 	if kind==1:
 		# A timber bench and stone ends.
@@ -673,17 +666,25 @@ func pavement_life(start,end,dir,out,width):
 	var kerb=-out*.88
 	if width>=8:
 		var paint=Color("d8c24a") if local_rng.randf()<.5 else Color("e8e4da")
-		var c=start+kerb+UP*.197
+		var c=start+kerb+UP*.098
 		quad(props,c-out*.12,c+out*.12,c+out*.12+dir*span,c-out*.12+dir*span,Color("26282a"))
 		var t=.0
 		while t+1<span:
-			c=start+dir*t+kerb+UP*.199
+			c=start+dir*t+kerb+UP*.101
 			quad(props,c-out*.121,c+out*.121,c+out*.121+dir,c-out*.121+dir,paint)
 			t+=2
 	if span<6: return
+	if width>=8:
+		# Metal storm drain, inset just off the kerb.
+		var grate=start+dir*1.72-out*1.22+UP*.012
+		Fronts.panel(self,grate,dir*.41,out*.195,UP,Color("282825"))
+		for k in 9:
+			Fronts.panel(self,grate+dir*(k-4)*.095+UP*.009,dir*.019,out*.193,UP,Color("736856"))
 	for n in mini(3,int(span/14)+1):
 		if local_rng.randf()>.75: continue
-		var p=start+dir*local_rng.randf_range(1.5,span-1.5)+out*.55+UP*.096
+		var slot=start+dir*local_rng.randf_range(1.5,span-1.5)+out*.55+UP*.096
+		# Meshes stand on the paving, not on the top of the kerb.
+		var p=slot-UP*.096
 		var kind=local_rng.randi()%5
 		if kind==0:
 			# Diesel generator with an exhaust stub.
@@ -692,20 +693,21 @@ func pavement_life(start,end,dir,out,width):
 			slab(p+UP*.78,dir*.5,UP*.03,out*.32,shell*.8)
 			slab(p+UP*.95+dir*.38,dir*.04,UP*.2,out*.04,METAL)
 			slab(p+UP*.42+out*.365,dir*.3,UP*.16,out*.005,Color("2b2d2c"))
-			prop_collider(p,dir,.75,.8,1.12)
+			prop_collider(slot,dir,.75,.8,1.12)
 		elif kind==1:
 			# Plastic table and chairs outside a shop.
 			var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
 			slab(p+UP*.7,dir*.38,UP*.02,out*.38,plastic)
+			if not wartime: Fronts.tea(self,p+UP*.726,dir,out)
 			slab(p+UP*.35,dir*.03,UP*.35,out*.03,plastic*.9)
 			for k in [-1,1]:
 				scan("plastic_monobloc_chair_01",p+dir*k*.75,(-dir*k).rotated(UP,local_rng.randf_range(-.4,.4)))
-			prop_collider(p,dir,.8,.75,2.0)
+			prop_collider(slot,dir,.8,.75,2.0)
 		elif kind==2:
 			# Cooking gas bottles waiting for a refill.
 			for k in local_rng.randi_range(2,5):
 				scan("propane_tank",p+dir*(k*.42-.8)+out*local_rng.randf_range(-.1,.1),dir.rotated(UP,local_rng.randf()*TAU))
-			prop_collider(p,dir,.4,.7,2.2)
+			prop_collider(slot,dir,.4,.7,2.2)
 		elif kind==3:
 			# Municipal bin.
 			slab(p+UP*.55,dir*.75,UP*.5,out*.5,Color("3f5a43"))
@@ -713,14 +715,18 @@ func pavement_life(start,end,dir,out,width):
 			for k in local_rng.randi_range(2,5):
 				var bag=p+dir*local_rng.randf_range(-1.3,1.3)+out*local_rng.randf_range(-.2,.35)
 				scan("trashbag",bag,dir.rotated(UP,local_rng.randf()*TAU),local_rng.randf_range(.8,1.15))
-			prop_collider(p,dir,1.05,1.1,1.6)
+			prop_collider(slot,dir,1.05,1.1,1.6)
 		else:
 			# Crates of produce stacked outside a grocer.
 			for k in 3:
 				var crate=p+dir*(k-1)*.56
-				for h in local_rng.randi_range(1,3):
+				var rows=local_rng.randi_range(1,3)
+				for h in rows:
 					scan("plastic_crate_02",crate+UP*.25*h,dir.rotated(UP,local_rng.randf_range(-.08,.08)))
-			prop_collider(p,dir,.5,.4,1.9)
+				if not wartime:
+					var hue=[Color("d3973d"),Color("899443"),Color("b6402c")][k]
+					ornaments.place(Souq.FRUIT,crate+UP*(.25*rows-.052),dir,hue,Vector3(.74,.87,.91))
+			prop_collider(slot,dir,.5,.4,1.9)
 
 func bunting(a,b,dir,side,width):
 	# Strings of pennants across narrow streets, in the flag's four colours.
@@ -745,6 +751,9 @@ func bunting(a,b,dir,side,width):
 				props.add_vertex(v)
 		var s0=mid-side*reach+UP*h
 		var s1=mid+side*reach+UP*h
+		# Give the rope an anchor even across vacant lots.
+		for end in [s0,s1]:
+			slab(end-UP*(h*.5),dir*.026,UP*(h*.5+.054),side*.026,METAL)
 		for k in 6:
 			var e0=s0.lerp(s1,k/6.0)-UP*sin(k/6.0*PI)*.7
 			var e1=s0.lerp(s1,(k+1)/6.0)-UP*sin((k+1)/6.0*PI)*.7
@@ -928,9 +937,11 @@ func street(row,index,scenery):
 		for i in range(1,int(length)-1,6):
 			var c=a+dir*i+UP*.023
 			quad(props,c-side*.07,c+side*.07,c+side*.07+dir*2,c-side*.07+dir*2,Color("bcaa83"))
-	if length>10 and width<=6 and not wartime: bunting(a,b,dir,side,width)
+	if length>10 and width<=6 and not wartime and not Fronts.quiet_road(a,b):
+		bunting(a,b,dir,side,width)
 	# Reserve the first section of the right verge for parked vehicles.
 	if length<7: return
+	var district=Fronts.style_at(Vector2(a.x+b.x,a.z+b.z)*.5)
 	var edge=(a+b)*.5+crossway*(1 if rng.randi()%2 else -1)
 	if width>=6 and length>12:
 		for s in [-1,1]:
@@ -945,23 +956,29 @@ func street(row,index,scenery):
 				pavement_life(start,end,dir,side*s,width)
 			if length>18 and rng.randf()<.75:
 				var offset=1.1+rng.randf_range(8.7 if s>0 else 3.0,length-5)
-				var palm=rng.randf()<.44
+				var palm=rng.randf()<district[3]
 				var angle=rng.randf()*TAU
 				var size=rng.randf_range(.72,1.34)
 				for span in spans:
 					if offset>span[0]+.28 and offset<span[1]-.28:
-						add_tree(a+shoulder+dir*offset,palm,angle,size)
+						var foot=a+shoulder+dir*offset
+						add_tree(foot,palm,angle,size)
+						if offset>span[0]+.56 and offset<span[1]-.56:
+							Fronts.tree_bed(self,foot,dir,side*s,wartime)
 						break
 			if scenery.garden.has(key):
 				garden((a+b)*.5+side*s*(width*.5+5.25),dir,side*s,scenery.garden[key])
 		if rng.randf()<.46:
 			var parking_distance=scenery.parking.get(index,5.25)
 			var parked=a+dir*parking_distance+side*(width*.5+1)
-			car(parked,dir,side,parking_distance>0)
+			car(parked,dir,side,parking_distance>0 and Fronts.can_park(doors,parked,dir,side))
 	if width>=6 and rng.randf()<.68:
 		slab(edge+UP*3.3,dir*.068,UP*3.3,side*.07,METAL)
 		slab(edge+UP*6,dir*.1,UP*.065,side*.78,METAL)
-		street_lamp(edge,((a+b)*.5-edge).normalized(),dir)
+		var inward=((a+b)*.5-edge).normalized()
+		street_lamp(edge,inward,dir)
+		if width>=8 and length>=14 and not wartime and not Fronts.quiet_road(a,b):
+			Fronts.pennant(self,edge,dir,-inward,district[1])
 		for j in 2:
 			var start=a+crossway+UP*(5.6+j*.4)
 			for k in 6:
@@ -1103,6 +1120,7 @@ func build_slice(data,materials,scenery,deadline):
 	# Upload a bounded group of surfaces at a time. The city still swaps
 	# the entire block atomically, including all its doors and colliders.
 	if finish_stage==0:
+		Greenery.build(self)
 		old_city_ground()
 		lane_cells.clear()
 		uploads=detail_cells.values()
@@ -1319,22 +1337,39 @@ static func load_places():
 		if row.has("tile"):
 			landmark_buildings["%s:%d"%[row.tile,int(row.building)]]=row
 		else:
-			var key="%d_%d"%[floori(row.x/160.0),floori(row.z/160.0)]
+			# The harbour pin is offshore. Its walkable pier owns the mesh.
+			var at=Vector2(row.entrance[0],row.entrance[1]) if row.kind=="port" else Vector2(row.x,row.z)
+			var key="%d_%d"%[floori(at.x/160.0),floori(at.y/160.0)]
 			if not landmark_grounds.has(key): landmark_grounds[key]=[]
 			landmark_grounds[key].append(row)
 
+const PublicPlaces=preload("res://public_places.gd")
+
 func sign_label(p,facing,mark,height):
+	if distant: return
+	var dir=UP.cross(facing)
+	var freestanding=not mark.has("tile")
+	var half=1.72 if freestanding else 2.03
+	var plate=p+UP*height
+	var shade=Color("244844") if mark.kind!="hospital" else Color("286174")
+	slab(plate,dir*half,UP*.388,facing*.068,shade)
+	slab(plate+UP*.386,dir*(half+.014),UP*.022,facing*.08,Color("c5a867"))
+	if freestanding:
+		for s in [-1,1]:
+			slab(p+dir*s*(half-.24)+UP*height*.5,dir*.045,UP*height*.5,facing*.048,METAL)
+			prop_collider(p+dir*s*(half-.24),dir,.1,height,.1)
 	for line in 2:
 		var label=Label3D.new()
 		label.font=preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf") if line==0 else preload("res://fonts/NotoSansArabic-Regular.ttf")
 		label.text=mark.name.to_upper() if line==0 else mark.ar
 		label.font_size=64 if line==0 else 58
-		label.pixel_size=.0062
-		label.outline_size=8
+		var text_width=label.font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x
+		label.pixel_size=minf(.0056,(half*2-.25)/maxf(1.,text_width))
+		label.outline_size=4
 		label.outline_modulate=Color(.06,.07,.06,.85)
 		label.modulate=Color("f3ead2")
 		label.double_sided=false
-		label.position=p+UP*(height+.42-line*.46)+facing*.12
+		label.position=plate+UP*(.17-line*.34)+facing*.082
 		label.rotation.y=atan2(facing.x,facing.z)
 		label.visibility_range_end=70
 		add_child(label)
@@ -1401,6 +1436,8 @@ func landmark_building(ring,centroid,mark,generic_floors):
 	var tone=Color(style.tone)
 	tone.a=.5 if style.get("ablaq",false) else 1.0
 	var st=stone_st if is_stone else wall
+	var builder=PublicPlaces.new(self,wartime)
+	var winding=1 if Geometry2D.is_polygon_clockwise(ring) else -1
 	# Never inherit the previous building's kit bit (which hides walls
 	# close to the camera) or paint another door over this walk-through.
 	if not is_stone: wall.set_uv2(Vector2(-1,1))
@@ -1423,8 +1460,8 @@ func landmark_building(ring,centroid,mark,generic_floors):
 		var length=a.distance_to(b)
 		if length<.1: continue
 		var dir=(b-a).normalized()
-		var outward=dir.cross(UP)
-		if outward.dot(a-center)<0: outward=-outward
+		# Winding also works on the inward-facing walls of concave wings.
+		var outward=dir.cross(UP)*winding
 		var cols=maxi(1,roundi(length/3.3))
 		var h=UP*height
 		if i==door_edge and length>door_w+1.0:
@@ -1447,18 +1484,30 @@ func landmark_building(ring,centroid,mark,generic_floors):
 			quad(props,mid-dir*door_w*.5+top,mid+dir*door_w*.5+top,mid+dir*door_w*.5+top-outward*.5,mid-dir*door_w*.5+top-outward*.5,tone*.75,1,1,-UP)
 			if is_stone:
 				slab(mid+top+UP*.35+outward*.08,dir*(door_w*.5+.35),UP*.35,outward*.1,tone*.92)
-			else:
-				slab(mid+top+UP*.15+outward*1.2,dir*(door_w*.5+1.2),UP*.12,outward*1.3,Color("8d9290"))
+			elif not distant:
+				builder.lining(a,l,dir,-outward,mark)
+				builder.lining(r,b,dir,-outward,mark)
+				builder.panel(mid-outward*.026+UP*3.64,dir*door_w*.5,UP*.65,Color("ece5cf"),-outward)
 		else:
 			quad(st,a,b,b+h,a+h,tone,cols,generic_floors,outward)
 			collision.append_array(PackedVector3Array([a,b,b+h,a,b+h,a+h]))
-		if is_stone and length>4:
+			if not is_stone and not distant: builder.lining(a,b,dir,-outward,mark)
+		if not is_stone:
+			builder.frontage(a,b,dir,outward,height,mark,i==door_edge)
+		elif length>4:
 			# Arched windows and a moulded cornice.
 			var n=maxi(1,int(length/3.6))
 			for k in n:
 				var c=a+dir*length*(k+.5)/n+UP*2.1
 				if i==door_edge and c.distance_to(door_mid+UP*2.1)<door_w: continue
-				arch_panel(props,c,dir,outward,.9,1.5,Color("22211e"))
+				arch_panel(props,c,dir,outward,.9,1.5,Color("243331"))
+				if not distant:
+					for side in [-1,1]:
+						var face=outward*side
+						if side==-1: arch_panel(props,c,dir,face,.9,1.5,Color("324742"))
+						slab(c+face*.067,dir*.546,UP*.073,face*.107,Color("bdab89"))
+						builder.panel(c+face*.045+UP*.845,dir*.028,UP*.839,Color("a98b59"),face)
+						builder.panel(c+face*.047+UP*1.47,dir*.45,UP*.029,Color("a98b59"),face)
 				if height>8: arch_panel(props,c+UP*3.6,dir,outward,.8,1.2,Color("22211e"))
 			slab((a+b)*.5+h-UP*.2+outward*.1,dir*length*.5,UP*.18,outward*.14,tone*.9)
 			if mark.kind in ["palace","great_mosque"]:
@@ -1480,12 +1529,11 @@ func landmark_building(ring,centroid,mark,generic_floors):
 	roof.set_normal(UP)
 	for j in triangles:
 		vertex(roof,points[j]+UP*height,0,0)
-	# Sign over the door, in English and Arabic.
-	if door_mid!=Vector3.ZERO: sign_label(door_mid,door_out,mark,door_h)
 	if distant:
 		if mark.kind in ["great_mosque","mosque"]: stone_minaret(points[0].move_toward(center,2.6)+UP*height,clampf(height*2.4,16,26),tone)
 		return
-	interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge)
+	if door_mid!=Vector3.ZERO: builder.portal(door_mid,door_dir,door_out,door_w,mark,is_stone)
+	interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge,builder,triangles)
 	var radius=INF
 	for pt in ring:
 		radius=minf(radius,pt.distance_to(centroid))
@@ -1521,10 +1569,10 @@ func landmark_building(ring,centroid,mark,generic_floors):
 		"hospital":
 			var ambulance=door_mid+door_out*4.5-door_dir*3.5
 			ambulance.y=0
-			slab(ambulance+UP*1.05,door_dir*2.4,UP*.95,door_out*1.0,Color("f3f1ea"))
-			slab(ambulance+UP*1.25,door_dir*2.42,UP*.12,door_out*1.02,Color("c8352b"))
-			slab(ambulance+UP*.3,door_dir*2.2,UP*.3,door_out*.9,Color("1d1e1f"))
-			prop_collider(ambulance,door_dir,2.0,2.0,4.8)
+			van(ambulance,door_dir,door_out,Color("f3f1ea"))
+			for s in [-1,1]:
+				builder.panel(ambulance+UP*.818+door_out*.966*s,door_dir*2.29,UP*.084,Color("bf352a"),door_out*s)
+				slab(ambulance+UP*1.979+door_dir*.9+door_out*.34*s,door_dir*.109,UP*.062,door_out*.335,Color("37669a") if s==1 else Color("ad2920"))
 			var red=door_mid+UP*(height-1.2)+door_out*.06
 			for k in 7:
 				var a0=PI*.35+k*PI*1.3/7
@@ -1535,7 +1583,7 @@ func landmark_building(ring,centroid,mark,generic_floors):
 				var i1=red+door_dir*(cos(a1)*.75+.32)+UP*sin(a1)*.75
 				quad(props,c0,c1,i1,i0,Color("c8352b"),1,1,door_out)
 
-func interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge):
+func interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_edge,builder,triangles):
 	# Furnish the ground floor and light it.
 	var inside=func(p):
 		var q=Vector2(p.x,p.z)
@@ -1544,49 +1592,47 @@ func interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_ed
 			if Geometry2D.get_closest_point_to_segment(q,ring[i-1],ring[i]).distance_to(q)<1.3: return false
 		return door_mid==Vector3.ZERO or Vector2(door_mid.x,door_mid.z).distance_to(q)>2.6
 	var columns=0
-	if mark.kind in ["great_mosque","mosque","church","palace","civic"]:
+	if mark.kind in ["great_mosque","mosque","church","palace"]:
 		var step=4.2
 		for gx in range(-12,13):
 			for gz in range(-12,13):
 				var p=center+Vector3(gx*step,0,gz*step)
 				if columns>=36 or not inside.call(p): continue
-				slab(p+UP*height*.5,Vector3.RIGHT*.24,UP*height*.5,Vector3.BACK*.24,Color(LANDMARK_STYLE[mark.kind].tone)*.93)
-				var col=CollisionShape3D.new()
-				col.shape=BoxShape3D.new()
-				col.shape.size=Vector3(.5,height,.5)
-				col.position=p+UP*height*.5
-				add_child(col)
+				var aisle=4.8 if mark.kind=="church" else 1.5
+				if absf(door_dir.dot(p-door_mid))<aisle: continue
+				var tint=Color(LANDMARK_STYLE[mark.kind].tone).darkened(.07)
+				slab(p+UP*height*.5,door_dir*.24,UP*height*.5,door_out*.24,tint)
+				for y in [.224,height-.343]:
+					slab(p+UP*y,door_dir*.346,UP*.226,door_out*.346,tint.darkened(.139))
+					slab(p+UP*(y+.17),door_dir*.383,UP*.061,door_out*.383,Color("b29a6e"))
+				prop_collider(p,door_dir,.65,height,.65)
 				columns+=1
 	if qibla_edge>=0 and mark.kind in ["great_mosque","mosque"]:
 		var a=points[qibla_edge-1]
 		var b=points[qibla_edge]
 		var dir=(b-a).normalized()
-		var inward=-dir.cross(UP)
-		if inward.dot(center-a)<0: inward=-inward
+		var inward=dir.cross(UP)*(-1 if Geometry2D.is_polygon_clockwise(ring) else 1)
 		var m=(a+b)*.5+inward*.06
+		if m.distance_to(door_mid)<2.: m-=dir*2.5
 		arch_panel(props,m+UP*.1,dir,inward,1.3,2.1,Color("b8954b"))
 		arch_panel(props,m+UP*.4+inward*.01,dir,inward,.9,1.6,Color("2d4a3e"))
-		for s in 5:
-			slab(m+dir*1.8+inward*(.35+s*.32)+UP*(.15+s*.3)*.5,dir*.45,UP*(.15+s*.3)*.5,inward*.16,Color("6e4a2c"))
-		# Rows of prayer carpet facing the qibla wall.
-		for row in 10:
-			var line_mid=m+inward*(2.0+row*1.4)
-			if not inside.call(line_mid): continue
-			slab(line_mid+UP*.12,dir*minf(a.distance_to(b)*.45,12.0),UP*.006,inward*.05,Color("d8b45a"))
+		var stair=m+dir*1.8
+		if inside.call(stair+inward*1.74) and absf(door_dir.dot(stair-door_mid))>1.8:
+			for s in 5:
+				slab(stair+inward*(.35+s*.32)+UP*(.15+s*.3)*.5,dir*.45,UP*(.15+s*.3)*.5,inward*.16,Color("6e4a2c"))
+			prop_collider(stair+inward*.99,dir,1.6,1.35,.9)
+		builder.carpets(points,m,dir,inward)
 	if mark.kind=="church":
-		var east=Vector3.RIGHT
-		for row in 8:
+		builder.pews(door_mid,door_dir,door_out,inside)
+	if mark.kind=="civic":
+		for row in 4:
 			for s in [-1,1]:
-				var p=center-east*(row*1.3-3.0)+Vector3.BACK*s*1.6
-				if not inside.call(p): continue
-				slab(p+UP*.45,east*.25,UP*.05,Vector3.BACK*1.0,Color("6b4a2e"))
-				slab(p+UP*.75-east*.24,east*.03,UP*.3,Vector3.BACK*1.0,Color("6b4a2e"))
-				prop_collider(p,east,2.0,.8,.6)
-		var altar=center+east*4.5
-		if inside.call(altar):
-			slab(altar+UP*.55,east*.5,UP*.55,Vector3.BACK*1.1,Color("efe6d1"))
-			slab(altar+east*1.2+UP*1.8,east*.05,UP*1.8,Vector3.BACK*2.6,Color("b8954b"))
-	if mark.kind in ["palace","civic"]:
+				var p=door_mid+door_dir*s*3.71-door_out*(4.24+row*4.2)
+				p.y=.03
+				if not inside.call(p) or not inside.call(p+door_dir*s*1.54): continue
+				if row==0: builder.study(p,door_dir,door_out)
+				else: builder.stacks(p,door_dir,door_out,Color("556a63"))
+	if mark.kind=="palace":
 		for k in 8:
 			var p=center+Vector3(cos(k*.8),0,sin(k*.8))*(2.0+k*.4)
 			if not inside.call(p): continue
@@ -1603,24 +1649,19 @@ func interior(ring,points,center,mark,height,door_mid,door_out,door_dir,qibla_ed
 		c.position=center+UP*.3
 		add_child(c)
 	if mark.kind=="house":
-		drum(center,.9,.5,Color("c9bfae"),8)
-		add_tree(center+Vector3(2.4,0,1.2),false,.3,.7) if inside.call(center+Vector3(2.4,0,1.2)) else null
+		builder.courtyard(center,door_dir,door_out,inside)
+	var lamp_at=center+UP*minf(height-1.0,4.5)
 	if mark.kind in ["hospital","university","cultural"]:
 		if door_mid!=Vector3.ZERO:
-			var desk=door_mid-door_out*5.0
-			if inside.call(desk):
-				slab(desk+UP*.55,door_dir*1.8,UP*.55,door_out*.4,Color("7a6a55"))
-				prop_collider(desk,door_dir,3.6,1.1,.8)
-			for row in 3:
-				var bench=door_mid-door_out*(7.5+row*1.6)
-				if inside.call(bench):
-					slab(bench+UP*.42,door_dir*1.5,UP*.05,door_out*.25,Color("3f5f78"))
-	# Lamps: an always-on glow and one point light per landmark.
-	for k in 6:
-		var p=center+Vector3(cos(k*1.05),0,sin(k*1.05))*3.2*(0.0 if k==0 else 1.0)+UP*(height-1.2)
-		if inside.call(Vector3(p.x,0,p.z)): indoor_lamp(p)
+			builder.hall(points,triangles,mark,door_mid,door_dir,door_out,inside)
+			lamp_at=door_mid-door_out*8.0+UP*3.87
+	else:
+		for k in 6:
+			var p=center+Vector3(cos(k*1.05),0,sin(k*1.05))*3.2*(0.0 if k==0 else 1.0)+UP*(height-1.2)
+			if inside.call(Vector3(p.x,0,p.z)): indoor_lamp(p)
+	# Keep one point light per landmark, below the occupied floor's ceiling.
 	var light=OmniLight3D.new()
-	light.position=center+UP*minf(height-1.0,4.5)
+	light.position=lamp_at
 	light.omni_range=clampf(sqrt(float(mark.get("area",200))),8,22)
 	light.light_energy=1.1
 	light.light_color=Color("ffe2b8")
@@ -1642,118 +1683,31 @@ func landmark_ground(mark,streets):
 		if d<best and a.distance_to(b)>4:
 			best=d
 			along=Vector3(b.x-a.x,0,b.y-a.y).normalized()
+	var builder=PublicPlaces.new(self,wartime)
 	var across=along.cross(UP)
-	var sign_at=at+across*3
-	match mark.kind:
-		"square":
-			var r=13.0
-			for k in 24:
-				var a0=Vector3(cos(k*TAU/24),0,sin(k*TAU/24))*r
-				var a1=Vector3(cos((k+1)*TAU/24),0,sin((k+1)*TAU/24))*r
-				props.set_color(Color("b9ad96") if k%2 else Color("a99d86"))
-				props.set_normal(UP)
-				for v in [at+UP*.06,at+a1+UP*.06,at+a0+UP*.06]:
-					vertex(props,v,0,0)
-			if mark.name.begins_with("Unknown"):
-				# Lawn, palms and the memorial.
-				quad(props,at-along*18-across*6+UP*.07,at+along*18-across*6+UP*.07,at+along*18+across*6+UP*.07,at-along*18+across*6+UP*.07,Color("6f8a48"))
-				for k in 6:
-					add_tree(at+along*(k*6.0-15)+across*(4.5 if k%2 else -4.5),true,k*1.1,1.0)
-			ring_band(at,2.2,0,.5,Color("d8d0bd"),8)
-			ring_band(at,1.6,.5,1.0,Color("cfc6b2"),8)
-			ring_band(at,.7,1.0,8.5,Color("e5dccb"),4,.25)
-			prop_collider(at,along,4.4,1.0,4.4)
-			for k in 8:
-				var p=at+Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*8.5
-				slab(p+UP*.42,Vector3(cos(k*TAU/8+PI*.5),0,sin(k*TAU/8+PI*.5))*.9,UP*.05,Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*.22,Color("6b4a2e"))
-			sign_at=at+across*9.5
-		"stadium":
-			var half_l=52.0
-			var half_w=34.0
-			quad(props,at-along*half_l-across*half_w+UP*.08,at+along*half_l-across*half_w+UP*.08,at+along*half_l+across*half_w+UP*.08,at-along*half_l+across*half_w+UP*.08,Color("5d7d3c") if not wartime else Color("8b8166"))
-			for line in [-1.0,0.0,1.0]:
-				var c=at+along*half_l*line*.98+UP*.09
-				quad(props,c-across*half_w-along*.06,c-across*half_w+along*.06,c+across*half_w+along*.06,c+across*half_w-along*.06,Color("e8e6dc"))
-			for s in [-1,1]:
-				for step in 6:
-					var row=at+across*s*(half_w+3+step*.9)+UP*(.3+step*.45)
-					slab(row,along*half_l*.8,UP*(.3+step*.45),across*.45,Color("8a8478") if step%2 else Color("9d978b"))
-				var stand=CollisionShape3D.new()
-				stand.shape=BoxShape3D.new()
-				stand.shape.size=Vector3(half_l*1.6,3.0,6.0)
-				stand.position=at+across*s*(half_w+5.3)+UP*1.5
-				stand.rotation.y=atan2(along.x,along.z)+PI*.5
-				add_child(stand)
-				for e in [-1,1]:
-					var mast=at+across*s*(half_w+9)+along*e*half_l*.85
-					slab(mast+UP*11,along*.15,UP*11,across*.15,METAL)
-					slab(mast+UP*22,along*1.4,UP*.8,across*.2,Color("d8dbd8"))
-					var glow=Color("f4f6ff")
-					glow.a=.6
-					lamps.set_color(glow)
-					lamps.set_normal(-across*s)
-					var face=mast+UP*22-across*s*.22
-					for v in [face-along*1.3-UP*.7,face+along*1.3-UP*.7,face+along*1.3+UP*.7,face-along*1.3-UP*.7,face+along*1.3+UP*.7,face-along*1.3+UP*.7]:
-						lamps.add_vertex(v)
-			if wartime:
-				# Tents of displaced families on the pitch, as reported in 2024.
-				var tent_rng=RandomNumberGenerator.new()
-				tent_rng.seed=hash(mark.name)
-				for gx in range(-8,9):
-					for gz in range(-5,6):
-						if tent_rng.randf()<.25: continue
-						var p=at+along*gx*5.6+across*gz*5.4+Vector3(tent_rng.randf_range(-.6,.6),0,tent_rng.randf_range(-.6,.6))
-						var cloth=[Color("e9e6dc"),Color("4f7fa8"),Color("c9c2b0"),Color("7c8f9a")][tent_rng.randi()%4]
-						var ridge=p+UP*1.7
-						quad(ruin,p-along*1.6-across*1.4,p+along*1.6-across*1.4,ridge+along*1.6,ridge-along*1.6,cloth,1,1,(UP-across).normalized())
-						quad(ruin,p-along*1.6+across*1.4,p+along*1.6+across*1.4,ridge+along*1.6,ridge-along*1.6,cloth*.9,1,1,(UP+across).normalized())
-			sign_at=at+across*(half_w+1.5)
-		"cemetery":
-			var hl=30.0
-			var hw=20.0
-			quad(props,at-along*hl-across*hw+UP*.07,at+along*hl-across*hw+UP*.07,at+along*hl+across*hw+UP*.07,at-along*hl+across*hw+UP*.07,Color("6f8a48"))
-			for s in [-1,1]:
-				slab(at+across*s*hw+UP*.6,along*hl,UP*.6,across*.2,Color("d6cdb9"))
-				for e in [-1,1]:
-					var seg=at+along*s*hl+across*e*(hw*.5+1.5)
-					slab(seg+UP*.6,across*(hw*.5-1.5),UP*.6,along*.2,Color("d6cdb9"))
-			for gx in range(-12,13):
-				for gz in range(-6,7):
-					if gz==0: continue
-					var p=at+along*gx*2.2+across*gz*2.6
-					slab(p+UP*.4,along*.3,UP*.4,across*.08,Color("efebe2"))
-			var cross=at+along*(hl-6)
-			slab(cross+UP*.4,along*1.4,UP*.4,across*1.4,Color("e3ddd0"))
-			slab(cross+UP*4.0,along*.2,UP*3.2,across*.2,Color("efebe2"))
-			slab(cross+UP*5.6,along*.2,UP*.2,across*1.2,Color("efebe2"))
-			prop_collider(cross,along,2.8,7.2,2.8)
-			sign_at=at-along*hl+across*(hw*.5)
-		"port":
-			var quay=at
-			slab(quay+UP*.5,along*20,UP*.5,across*4,Color("8a8478"))
-			var light_at=quay+along*18
-			ring_band(light_at+UP*1.0,1.0,0,9,Color("e9e4d8"),8,.7)
-			ring_band(light_at+UP*10,.9,0,1.4,Color("b53a2e"),8,.9)
-			var beam=Color("fff2c8")
-			beam.a=.6
-			lamps.set_color(beam)
-			for k in 8:
-				var a=Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*.92
-				var b=Vector3(cos((k+1)*TAU/8),0,sin((k+1)*TAU/8))*.92
-				lamps.set_normal((a+b).normalized())
-				var y=light_at+UP*10.5
-				for v in [y+a,y+b,y+b+UP*.5,y+a,y+b+UP*.5,y+a+UP*.5]:
-					lamps.add_vertex(v)
-			for k in 5:
-				var hull=quay+along*(k*7.0-14)+across*6.5
-				var paint=[Color("2f6f9a"),Color("e8e4da"),Color("b5452f"),Color("3e8a6c"),Color("d6a84a")][k]
-				slab(hull+UP*.45,along*2.6,UP*.45,across*.95,paint)
-				slab(hull+UP*.95,along*.9,UP*.5,across*.7,Color("eeeae0"))
-			prop_collider(quay,along,8,1,40)
-			sign_at=quay-across*4.6
 	var facing=-across
-	sign_label(sign_at,facing,mark,1.6)
-	slab(sign_at+UP*.85,Vector3(facing.z,0,-facing.x)*1.3,UP*.85,facing*.05,Color("3a3f3a"))
+	var sign_at
+	match mark.kind:
+		"square": sign_at=builder.square(at,along,across,mark)
+		"stadium":
+			# The nearest road at Yarmouk follows the short end of the field.
+			if mark.name.begins_with("Yarmouk"):
+				along=across
+				across=along.cross(UP)
+				facing=-across
+			sign_at=builder.stadium(at,along,across,mark)
+		"cemetery":
+			sign_at=builder.cemetery(at,along,across)
+			facing=along
+		"port":
+			var land=Vector3(mark.entrance[0],0,mark.entrance[1])
+			across=(land-at).normalized()
+			along=UP.cross(across)
+			builder.harbour(land,along,across)
+			sign_at=land-along*3.15-across*3.78
+			facing=across
+		_: return
+	sign_label(sign_at,facing,mark,1.62)
 
 # --- Old City street life ------------------------------------------------------
 # The historic core around the Great Omari Mosque: paved lanes, souq shopfronts
@@ -2107,24 +2061,29 @@ func wheel(hub,s,j):
 
 func van(p,d,s,paint):
 	# High-roof minibus of the kind used for shared rides and deliveries.
-	var glass=Color("2f3d44")
 	var trim=Color("2a302f")
-	slab(p+UP*1.12,d*2.3,UP*.78,s*.95,paint)
+	slab(p+UP*.72,d*2.30,UP*.38,s*.95,paint)
 	slab(p+UP*.42,d*2.32,UP*.1,s*.97,trim)
+	Fronts.cab(self,p+UP*1.10-d*.09,d,s,paint,2.18,.928,.74,.39,4)
+	var rear=p-d*2.31
+	var nose=p+d*2.31
+	Fronts.grille(self,nose+UP*.813,d,s,.45)
+	slab(rear+UP*.85,s*.116,UP*.028,d*.038,trim)
+	Fronts.panel(self,rear+UP*1.08,s*.016,UP*.586,-d,trim)
+	Fronts.panel(self,rear+UP*1.46+d*.037,s*.034,UP*.37,-d,paint)
 	for side in [-1,1]:
-		var face=p+s*.955*side+UP*1.42
-		for k in 3:
-			var c=face+d*(k*1.15-1.0)
-			quad(props,c-d*.5-UP*.28,c+d*.5-UP*.28,c+d*.5+UP*.3,c-d*.5+UP*.3,glass,1,1,s*side)
-		slab(p+d*2.31*side+UP*.75,s*.9,UP*.1,d*.04,trim)
-	var front=p+d*2.31+UP*1.45
-	quad(props,front-s*.88-UP*.3,front+s*.88-UP*.3,front+s*.85+UP*.35-d*.15,front-s*.85+UP*.35-d*.15,glass,1,1,d)
-	for side in [-1,1]:
-		slab(p+d*2.33+s*.68*side+UP*.85,d*.02,UP*.08,s*.14,Color("e2d7b6"))
-		slab(p-d*2.33+s*.75*side+UP*.85,d*.02,UP*.1,s*.08,Color("9b3024"))
+		var face=p+s*.958*side
+		Fronts.panel(self,face+UP*.69,d*2.28,UP*.037,s*side,trim)
+		for offset in [-1.12,-.07,1.01]:
+			Fronts.panel(self,face+UP*.809+d*offset,d*.008,UP*.271,s*side,paint.darkened(.42))
+			slab(face+UP*.966+d*(offset+.18),d*.088,UP*.019,s*.024,trim)
+		slab(p+d*2.31*side+UP*.59,s*.918,UP*.087,d*.045,trim)
+		Fronts.panel(self,p+d*2.36*side+UP*.57,s*.204,UP*.058,d*side,Color("d6c6a9"))
+		slab(nose+s*.685*side+UP*.884,d*.028,UP*.088,s*.183,Color("d9d4b8"))
+		slab(rear+s*.805*side+UP*.792,d*.024,UP*.17,s*.075,Color("932f23"))
+		Fronts.panel(self,rear+s*.805*side+UP*.868-d*.027,s*.07,UP*.024,-d,Color("eaaf54"))
 		for j in [-1,1]:
-			wheel(p+d*1.5*side+s*.86*j+UP*.34,s,j)
-	slab(p+UP*1.93,d*1.4,UP*.03,s*.7,METAL)
+			Fronts.vehicle_wheel(self,p+d*1.5*side+s*.86*j+UP*.34,d,s*j)
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
 	col.shape.size=Vector3(1.95,1.95,4.7)
@@ -2134,21 +2093,25 @@ func van(p,d,s,paint):
 
 func pickup(p,d,s,paint):
 	# Small pickup with a load of crates or gas bottles in the bed.
-	var glass=Color("2f3d44")
 	var trim=Color("2a302f")
-	var cab=p+d*1.0
+	var cab=p+d
 	slab(cab+UP*.62,d*1.05,UP*.3,s*.85,paint)
-	slab(cab+UP*1.18-d*.1,d*.7,UP*.27,s*.8,paint)
-	for side in [-1,1]:
-		var face=cab+s*.805*side+UP*1.2-d*.1
-		quad(props,face-d*.55-UP*.18,face+d*.5-UP*.18,face+d*.4+UP*.2,face-d*.55+UP*.2,glass,1,1,s*side)
-	var screen=cab+d*.6+UP*1.2
-	quad(props,screen-s*.78-UP*.25,screen+s*.78-UP*.25,screen+s*.76+UP*.22-d*.12,screen-s*.76+UP*.22-d*.12,glass,1,1,d)
+	Fronts.cab(self,cab+UP*.92-d*.216,d,s,paint,.743,.808,.53,.287,1)
+	Fronts.grille(self,p+d*2.056+UP*.722,d,s,.434)
 	var bed=p-d*1.05
 	slab(bed+UP*.62,d*1.05,UP*.06,s*.85,trim)
 	for side in [-1,1]:
 		slab(bed+s*.83*side+UP*.85,d*1.05,UP*.2,s*.03,paint)
 	slab(bed-d*1.05+UP*.85,d*.03,UP*.2,s*.85,paint)
+	var tail=bed-d*1.086
+	Fronts.panel(self,tail+UP*.836,s*.648,UP*.142,-d,paint.darkened(.15))
+	Fronts.panel(self,tail+UP*.875-d*.008,s*.122,UP*.031,-d,trim)
+	for j in [-1,1]:
+		slab(cab+s*.857*j+UP*.776-d*.698,d*.083,UP*.02,s*.028,trim)
+		slab(tail+s*.748*j+UP*.812,d*.015,UP*.132,s*.065,Color("9e2922"))
+		slab(bed+s*.83*j+UP*1.048,d*1.083,UP*.024,s*.044,trim)
+		Fronts.panel(self,bed+s*.865*j+UP*.805,d*.989,UP*.028,s*j,paint.darkened(.29))
+		Fronts.panel(self,p+d*2.137*j+UP*.456,s*.194,UP*.055,d*j,Color("d6c6a9"))
 	var load_rng=absi(hash(p))%3
 	if load_rng==0:
 		for k in 4:
@@ -2160,7 +2123,7 @@ func pickup(p,d,s,paint):
 		slab(p+d*2.08*side+UP*.45,d*.05,UP*.09,s*.86,METAL)
 		slab(p+d*2.1+s*.62*side+UP*.7,d*.02,UP*.07,s*.13,Color("e2d7b6"))
 		for j in [-1,1]:
-			wheel(p+d*1.35*side+s*.8*j+UP*.34,s,j)
+			Fronts.vehicle_wheel(self,p+d*1.35*side+s*.8*j+UP*.34,d,s*j)
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
 	col.shape.size=Vector3(1.8,1.5,4.3)

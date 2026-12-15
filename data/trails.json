@@ -1,0 +1,312 @@
+[
+  {
+    "district": "The harbour",
+    "title": "Baba’s station",
+    "steps": [
+      {
+        "label": "Through the plastic",
+        "text": "Baba let me tune his little radio through the plastic bag. One turn too far and the singing turned to rain.",
+        "at": [
+          -2595.6,
+          -1269.5
+        ]
+      },
+      {
+        "label": "A red dot",
+        "text": "My sister put a dot of red nail polish on the dial so I could find his favourite station.",
+        "at": [
+          -2621.7,
+          -1306.4
+        ]
+      },
+      {
+        "label": "By ear",
+        "text": "He always turned it a little past the dot. He liked to hear the football scores before we caught him.",
+        "at": [
+          -2616.8,
+          -1346.8
+        ]
+      }
+    ],
+    "keepsake": "Pocket radio"
+  },
+  {
+    "district": "Al-Shati",
+    "title": "The last of the blue",
+    "steps": [
+      {
+        "label": "A crooked seam",
+        "text": "The tailor had me hold my schoolbag flat. A blue line crept across the pocket, crooked where I’d sneezed.",
+        "at": [
+          -1400.7,
+          -3016.7
+        ]
+      },
+      {
+        "label": "A parting gift",
+        "text": "He gave me the spool. There was just enough thread left to wind round two fingers.",
+        "at": [
+          -1354.4,
+          -2974.7
+        ]
+      },
+      {
+        "label": "My first customer",
+        "text": "My little brother brought me his pencil case that evening. He wanted his blue line crooked too.",
+        "at": [
+          -1313.7,
+          -3026.5
+        ]
+      }
+    ],
+    "keepsake": "Blue spool"
+  },
+  {
+    "district": "Sheikh Radwan",
+    "title": "A fig for the ladder",
+    "steps": [
+      {
+        "label": "The bottom rung",
+        "text": "Our neighbour would climb up with an empty bowl. My job was to plant both feet on the bottom rung.",
+        "at": [
+          685.5,
+          -2489.6
+        ]
+      },
+      {
+        "label": "On the way down",
+        "text": "Every so often a hand appeared through the leaves with a warm fig, split down the side. My wages.",
+        "at": [
+          716.0,
+          -2487.7
+        ]
+      },
+      {
+        "label": "One set aside",
+        "text": "Even when I was away at school, she’d leave a fig on a leaf by the ladder. Mum knew who it was for.",
+        "at": [
+          763.9,
+          -2437.3
+        ]
+      }
+    ],
+    "keepsake": "Fig on a leaf"
+  },
+  {
+    "district": "Rimal",
+    "title": "One frame left",
+    "steps": [
+      {
+        "label": "Graduation day",
+        "text": "After the studio pictures, my sister pulled out our old camera. One frame left. She wanted a proper family portrait.",
+        "at": [
+          -1555.8,
+          -1177.2
+        ]
+      },
+      {
+        "label": "Ten seconds",
+        "text": "She balanced it on two books, set the timer and ran. Halfway to us she lost a sandal.",
+        "at": [
+          -1594.2,
+          -1153.2
+        ]
+      },
+      {
+        "label": "The print",
+        "text": "There we are, every one of us looking down. And right in the middle, her sandal, perfectly in focus.",
+        "at": [
+          -1639.5,
+          -1108.4
+        ]
+      }
+    ],
+    "keepsake": "Family camera"
+  },
+  {
+    "district": "City centre",
+    "title": "Two fares home",
+    "steps": [
+      {
+        "label": "The window seat",
+        "text": "On the bus home my sister borrowed my new green notebook. She needed something firm to draw on.",
+        "at": [
+          -490.5,
+          -101.5
+        ]
+      },
+      {
+        "label": "A tiny street",
+        "text": "On the back of her ticket she drew our street. At the edge of the paper she’d only got as far as the grocer’s.",
+        "at": [
+          -523.2,
+          -58.0
+        ]
+      },
+      {
+        "label": "Side by side",
+        "text": "I gave her my ticket for the rest. Line up the two halves of the grocer’s awning and you can follow the street home.",
+        "at": [
+          -566.5,
+          -62.7
+        ]
+      }
+    ],
+    "keepsake": "Two bus tickets"
+  },
+  {
+    "district": "Old City",
+    "title": "Thursday mint",
+    "steps": [
+      {
+        "label": "The lightest bag",
+        "text": "My aunt trusted me with the mint at Al-Zawiya market. I carried it high so the tomatoes wouldn’t crush it.",
+        "at": [
+          307.2,
+          596.4
+        ]
+      },
+      {
+        "label": "In a tea glass",
+        "text": "Once a sprig caught in my cuff. At home we stood it in a tea glass. Thin white roots curled around the bottom.",
+        "at": [
+          278.2,
+          567.3
+        ]
+      },
+      {
+        "label": "The next Thursday",
+        "text": "I took the glass back to the mint seller. He moved his scales over and gave my little plant a place on his stall.",
+        "at": [
+          278.0,
+          523.8
+        ]
+      }
+    ],
+    "keepsake": "Sprig of mint"
+  },
+  {
+    "district": "Shuja’iyya",
+    "title": "Which key?",
+    "steps": [
+      {
+        "label": "Before breakfast",
+        "text": "My cousin let me open the bakery one morning. I found the red ribbon in her apron and tried the first key.",
+        "at": [
+          1730.3,
+          807.9
+        ]
+      },
+      {
+        "label": "The wrong door",
+        "text": "It stuck. “Give it a minute,” she said. “Maybe my front door will come round the corner.”",
+        "at": [
+          1755.5,
+          769.7
+        ]
+      },
+      {
+        "label": "One small knot",
+        "text": "I tied a knot beside the bakery key. After that I could pick it out in the dark with my thumb.",
+        "at": [
+          1793.4,
+          712.4
+        ]
+      }
+    ],
+    "keepsake": "Keys on a red ribbon"
+  },
+  {
+    "district": "Zeitoun",
+    "title": "The silver side",
+    "steps": [
+      {
+        "label": "After the harvest",
+        "text": "Before washing our clothes, Mum emptied all our pockets onto the table. Olive leaves, a button, three small stones.",
+        "at": [
+          -1067.8,
+          1797.7
+        ]
+      },
+      {
+        "label": "At the kitchen table",
+        "text": "We laid the leaves in a circle round the button. My brother turned every other leaf silver side up.",
+        "at": [
+          -1046.2,
+          1830.2
+        ]
+      },
+      {
+        "label": "Between the pages",
+        "text": "Mum pressed our flower in her recipe book. For years a little silver leaf marked the page for pickled olives.",
+        "at": [
+          -987.3,
+          1883.1
+        ]
+      }
+    ],
+    "keepsake": "Pressed olive leaf"
+  },
+  {
+    "district": "Tel al-Hawa",
+    "title": "One more bow",
+    "steps": [
+      {
+        "label": "A rooftop trial",
+        "text": "Our yellow kite kept spinning. A boy on the next roof cupped his hands round his mouth and called, “Longer tail!”",
+        "at": [
+          -3831.6,
+          1369.5
+        ]
+      },
+      {
+        "label": "Scraps of paper",
+        "text": "We tore strips from an old exercise book. After each paper bow we held the kite up for his inspection.",
+        "at": [
+          -3801.3,
+          1429.2
+        ]
+      },
+      {
+        "label": "Above the roofs",
+        "text": "It flew until the evening call to prayer. When we reeled it in, he called across again. “My turn tomorrow?”",
+        "at": [
+          -3761.2,
+          1454.2
+        ]
+      }
+    ],
+    "keepsake": "Yellow paper kite"
+  },
+  {
+    "district": "Eastern streets",
+    "title": "A name in the margin",
+    "steps": [
+      {
+        "label": "My first week",
+        "text": "My notebook was full of street names. Dima lent me her pencil. “Who made us that coffee this morning?”",
+        "at": [
+          1934.9,
+          -655.1
+        ]
+      },
+      {
+        "label": "Back for a second cup",
+        "text": "We went back to ask. His name was Nabil. I wrote it down and he leaned over to check my spelling.",
+        "at": [
+          1891.8,
+          -635.2
+        ]
+      },
+      {
+        "label": "In his handwriting",
+        "text": "Nabil took the pencil and added two more names in the margin. Ours. He’d remembered how we each took our coffee.",
+        "at": [
+          1838.2,
+          -628.2
+        ]
+      }
+    ],
+    "keepsake": "Dima’s pencil"
+  }
+]
