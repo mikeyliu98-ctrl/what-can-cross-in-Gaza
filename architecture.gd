@@ -36,6 +36,8 @@ func bake():
 		finish.shader=preload("res://masonry.gdshader")
 		finish.set_shader_parameter("grain",preload("res://textures/worn_cracked_plaster.jpg"))
 		finish.set_shader_parameter("patina",preload("res://textures/worn_mossy_plasterwall.jpg"))
+		finish.set_shader_parameter("plaster_nr",preload("res://textures/plaster_nr.jpg"))
+		finish.set_shader_parameter("ashlar_nr",preload("res://textures/ashlar_nr.jpg"))
 	var view=MeshInstance3D.new()
 	view.mesh=mesh_tool.commit()
 	mesh_tool.clear()

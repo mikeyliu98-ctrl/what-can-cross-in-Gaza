@@ -2,6 +2,11 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D sand : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pavers_nh : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rubble : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rubble_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://detail.gdshaderinc"
 varying vec2 ground;
 global uniform float war;
 void vertex() {
@@ -48,36 +53,30 @@ void fragment() {
 	vec3 pothole = dirt*mix(.62, .85, smoothstep(.0,.1,hole_shape-.04));
 	vec3 col = mix(asphalt_col, mix(dirt, pothole, hole), sunk);
 	col = mix(dirt, col, step(.75, paved));
-	// Old City lanes: interlocking concrete pavers laid in alternating
-	// blocks, sand swept into the joints, oil stains and missing pieces.
+	// Old City lanes: photo-scanned herringbone concrete pavers, tinted to
+	// the grey and ochre blocks of Gaza's lanes, sand swept into the joints,
+	// oil stains and drifted sand.
+	vec2 relief_uv = ground * .174;
+	vec3 scan = texture(asphalt_nr, relief_uv).rgb;
+	float relief_amount = 1.3 * (1. - fade) * step(.75, paved) * (1. - sunk);
+	float rough = .7 + .28 * scan.b;
 	float laid = step(.25, paved) * step(paved, .75);
 	if (laid > .5) {
-		vec2 block = floor(ground / 1.2);
-		bool turn = mod(block.x + block.y, 2.) > .5;
-		vec2 q = turn ? ground.yx : ground;
-		q /= vec2(.24, .12);
-		q.x += .5 * mod(floor(q.y), 2.);
-		vec2 brick = floor(q);
-		vec2 f = fract(q);
-		float aa = fwidth(q.x) * 1.5;
-		float joint = min(min(f.x, 1.-f.x) * .24, min(f.y, 1.-f.y) * .12);
-		float seam = 1. - smoothstep(.006, .012 + aa * .1, joint);
-		float tone = pick2(brick + block * 7.);
-		vec3 grey = vec3(.5, .485, .455) * (.78 + .36 * tone);
-		vec3 ochre = vec3(.6, .47, .36) * (.8 + .3 * tone);
-		vec3 paver = mix(grey, ochre, step(.93, tone) + .25 * smoothstep(.3, .8, texture(sand, ground * .02).r));
-		paver *= .88 + .2 * fine;
+		relief_uv = ground / 2.4;
+		scan = texture(pavers_nh, relief_uv).rgb;
+		float lum = scan.b / .236;
+		float tone = texture(sand, ground * .02).r;
+		vec3 grey = vec3(.33, .315, .295);
+		vec3 ochre = vec3(.42, .33, .25);
+		vec3 paver = mix(grey, ochre, .12 + .35 * smoothstep(.3, .8, tone)) * clamp(.35 + .7 * lum, .2, 1.4) * (.8 + .4 * fine);
 		vec3 grout = dust * vec3(.8, .74, .64);
-		vec3 laidcol = mix(paver, grout, seam * (1. - fade) * .75);
-		// Distant pavers read as their average with sand in the joints.
-		laidcol = mix(laidcol, mix(paver, grout, .3), fade * .6);
-		// Missing pavers, oil and tea stains, drifted sand.
-		float gone = step(.985 - damage * .02, pick2(brick * 1.7 + 4.)) * (1. - fade);
-		laidcol = mix(laidcol, dirt * .8, gone);
+		vec3 laidcol = mix(paver, grout, smoothstep(.65, .35, lum) * .45);
 		float stain = smoothstep(.62, .82, texture(asphalt, ground * .045).r) * .35;
 		laidcol *= 1. - stain;
 		float drift = smoothstep(.72, .95, grit + .2 * fine);
-		laidcol = mix(laidcol, dirt, drift * .4);
+		laidcol = mix(laidcol, dirt, drift * .5);
+		relief_amount = 1.6 * (1. - fade) * (1. - drift * .6);
+		rough = .62 + .3 * smoothstep(.2, 1.2, lum) + .1 * drift - .2 * stain;
 		col = laidcol;
 	}
 	// Old strike craters: a scorched pit with a ring of thrown debris.
@@ -90,8 +89,18 @@ void fragment() {
 	float rim = smoothstep(4.6, 3.6, dist) * smoothstep(2.6, 3.4, dist) * crater;
 	col = mix(col, dirt*.45 + vec3(.02), pit*(.6+.4*smoothstep(2.5,.0,dist)));
 	col = mix(col, vec3(.6,.57,.52)*(.75+.5*fine), rim*.7);
-	// Concrete dust from collapsed buildings settles over everything.
-	col = mix(col, vec3(.62,.6,.56)*(.85+.3*fine), war*(.35+.3*grit));
+	// Concrete dust from collapsed buildings settles over everything, and
+	// broken block and plaster lie in drifts along the street.
+	col = mix(col, vec3(.5,.48,.45)*(.85+.3*fine), war*(.25+.3*grit));
+	vec3 debris = texture(rubble, ground * .5).rgb;
+	vec3 debris_nr = texture(rubble_nr, ground * .5).rgb;
+	float strewn = war * smoothstep(.66, .8, grit * .8 + .3 * damage + .3 * (fine - .5) + .3 * smoothstep(.3, .5, across)) * (1. - fade * .5);
+	col = mix(col, debris * .85, strewn);
+	relief_uv = mix(relief_uv, ground * .5, step(.5, strewn));
+	scan = mix(scan, debris_nr, step(.5, strewn));
+	relief_amount = mix(relief_amount, 2. * (1. - fade), strewn);
+	rough = mix(rough, .9, strewn);
 	ALBEDO = col;
-	ROUGHNESS = .92;
+	ROUGHNESS = clamp(rough, .4, 1.);
+	NORMAL = scan_relief(NORMAL, VERTEX, relief_uv, scan.rg, relief_amount);
 }

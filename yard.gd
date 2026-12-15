@@ -201,6 +201,7 @@ func set_wartime(on):
 	get_tree().call_group("war_collider","set","disabled",not on)
 	if sky_environment:
 		sky_environment.adjustment_saturation=.78 if on else 1.01
+		if sky_environment.volumetric_fog_enabled: forward_grade()
 	# The wartime layer is only built while it is shown, so rebuild the
 	# streamed blocks around the player.
 	var city=get_parent()
@@ -232,6 +233,8 @@ func toggle_layer():
 	city.caution("Wartime damage, 2024 to 2025   /   Y  January 2023" if wartime else "January 2023   /   Y  Wartime damage")
 	city.ui.queue_redraw()
 
+var daylight_index=0
+
 func set_daylight(index):
 	# Morning, midday, sunset and night. Gaza had eight to twelve hours of grid
 	# power a day in early 2023, so after dark only some windows are lit.
@@ -250,6 +253,23 @@ func set_daylight(index):
 	sky_environment.sky.sky_material.set_shader_parameter("night",1.0 if index==3 else 0.0)
 	RenderingServer.global_shader_parameter_set("night",1.0 if index==3 else 0.0)
 	RenderingServer.global_shader_parameter_set("dusk",[0.0,0.0,.55,1.0][index])
+	daylight_index=index
+	if sky_environment.volumetric_fog_enabled: forward_grade()
+
+func forward_grade():
+	# Forward+ only. The sun is brighter against the filmic curve, the air
+	# carries less flat fog and more light-catching dust, and wartime turns
+	# the dust to a thick ochre haze of pulverised concrete.
+	var i=daylight_index
+	var e=sky_environment
+	sky_sun.light_energy=[2.1,2.35,1.9,.32][i]
+	e.ambient_light_energy=[.5,.55,.46,.55][i]
+	e.fog_density=[.0022,.0018,.0028,.0045][i]*(1.4 if wartime else 1.0)
+	e.volumetric_fog_density=[.0045,.0035,.007,.004][i]*(1.8 if wartime else 1.0)
+	e.volumetric_fog_albedo=Color("cdb89a") if wartime else Color("e2dccb")
+	e.tonemap_exposure=[.92,.86,.98,1.2][i]
+	e.adjustment_contrast=1.12 if wartime else 1.08
+	e.adjustment_saturation=.8 if wartime else 1.05
 
 func lighting(coastal=false):
 	var sun=DirectionalLight3D.new()
@@ -308,6 +328,37 @@ func lighting(coastal=false):
 	e.adjustment_enabled=true
 	e.adjustment_saturation=(.78 if wartime else 1.01) if coastal else .77
 	e.adjustment_contrast=1.1
+	if coastal and RenderingServer.get_current_rendering_method()!="gl_compatibility":
+		# Forward+ only: bounced sunlight (SDFGI), contact occlusion, screen-space
+		# reflections on glass and wet stone, and dusty air the sun shines through.
+		e.sdfgi_enabled=true
+		e.sdfgi_use_occlusion=true
+		e.sdfgi_cascades=4
+		e.sdfgi_min_cell_size=.25
+		e.sdfgi_bounce_feedback=.6
+		e.sdfgi_energy=1.1
+		e.ssao_enabled=true
+		e.ssao_radius=1.4
+		e.ssao_intensity=2.4
+		e.ssao_power=1.7
+		e.ssao_detail=.6
+		e.ssr_enabled=true
+		e.ssr_max_steps=48
+		e.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+		e.ambient_light_sky_contribution=.75
+		e.ambient_light_energy=.55
+		e.tonemap_mode=Environment.TONE_MAPPER_ACES
+		e.tonemap_white=6.0
+		e.fog_density=.0035
+		e.volumetric_fog_enabled=true
+		e.volumetric_fog_density=.011
+		e.volumetric_fog_albedo=Color("e2dccb")
+		e.volumetric_fog_anisotropy=.3
+		e.volumetric_fog_length=140
+		e.volumetric_fog_sky_affect=.4
+		e.adjustment_contrast=1.06
+		sun.light_volumetric_fog_energy=1.6
+		sun.shadow_blur=1.6
 	var env=WorldEnvironment.new()
 	env.environment=e
 	add_child(env)
@@ -323,6 +374,9 @@ func lighting(coastal=false):
 	layer.add_child(screen)
 
 func terrain(obj,texture,tiling):
+	# The ground never needs to cast a shadow, and a huge caster spoils the
+	# shadow cascades fitting in the Forward+ renderer.
+	obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat=obj.material_override.duplicate()
 	mat.albedo_texture=texture
 	mat.uv1_triplanar=true

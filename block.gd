@@ -45,6 +45,11 @@ static var infill_db
 var infill_level=-1
 var blade_signs=0
 var lanes=[]
+# Photo-scanned CC0 props from Poly Haven (models/), drawn as one multimesh
+# per kind and tile. Wartime pieces sit in their own layer.
+static var scan_meshes={}
+var scans={}
+var scans_war={}
 
 func facing_street(p,outward):
 	# True when a mapped street runs within a few metres in front of the wall.
@@ -462,6 +467,7 @@ func rooftop(ring,points,centroid,height,floors,tone):
 				slab((corner+inward+off+UP*stub+tip+bend)*.5,Vector3.RIGHT*.012,(tip-corner-inward-off-UP*stub)*.5,Vector3.BACK*.012,Color("6b3a24"))
 
 static var burnt_material
+static var ruin_material
 
 func add_tree(p,palm,angle,size):
 	var fate=3
@@ -604,31 +610,27 @@ func pavement_life(start,end,dir,out,width):
 			slab(p+UP*.7,dir*.38,UP*.02,out*.38,plastic)
 			slab(p+UP*.35,dir*.03,UP*.35,out*.03,plastic*.9)
 			for k in [-1,1]:
-				var c=p+dir*k*.75
-				slab(c+UP*.22,dir*.2,UP*.22,out*.2,plastic*.92)
-				slab(c+UP*.45,dir*.21,UP*.02,out*.21,plastic)
-				slab(c+UP*.72-dir*k*.2,dir*.02,UP*.27,out*.2,plastic)
+				scan("plastic_monobloc_chair_01",p+dir*k*.75,(-dir*k).rotated(UP,local_rng.randf_range(-.4,.4)))
 			prop_collider(p,dir,.8,.75,2.0)
 		elif kind==2:
 			# Cooking gas bottles waiting for a refill.
 			for k in local_rng.randi_range(2,5):
-				drum(p+dir*(k*.42-.8)+out*local_rng.randf_range(-.1,.1),.16,.6,[Color("3e6c9a"),Color("8a8f93"),Color("a64532")][local_rng.randi()%3],6)
+				scan("propane_tank",p+dir*(k*.42-.8)+out*local_rng.randf_range(-.1,.1),dir.rotated(UP,local_rng.randf()*TAU))
 			prop_collider(p,dir,.4,.7,2.2)
 		elif kind==3:
 			# Municipal bin.
 			slab(p+UP*.55,dir*.75,UP*.5,out*.5,Color("3f5a43"))
 			slab(p+UP*1.08,dir*.78,UP*.04,out*.53,Color("344a37"))
-			for k in 3:
-				var bag=p+dir*local_rng.randf_range(-1.2,1.2)+out*local_rng.randf_range(-.1,.3)+UP*.18
-				slab(bag,dir*.2,UP*.18,out*.2,Color("1c1d1f"))
+			for k in local_rng.randi_range(2,5):
+				var bag=p+dir*local_rng.randf_range(-1.3,1.3)+out*local_rng.randf_range(-.2,.35)
+				scan("trashbag",bag,dir.rotated(UP,local_rng.randf()*TAU),local_rng.randf_range(.8,1.15))
 			prop_collider(p,dir,1.05,1.1,1.6)
 		else:
 			# Crates of produce stacked outside a grocer.
 			for k in 3:
-				var crate=p+dir*(k-1)*.62
-				slab(crate+UP*.17,dir*.28,UP*.17,out*.22,Color("a77a45"))
-				var fruit=[Color("b45631"),Color("c89e4a"),Color("809045"),Color("8c2f3a")][local_rng.randi()%4]
-				slab(crate+UP*.36,dir*.25,UP*.03,out*.19,fruit)
+				var crate=p+dir*(k-1)*.56
+				for h in local_rng.randi_range(1,3):
+					scan("plastic_crate_02",crate+UP*.25*h,dir.rotated(UP,local_rng.randf_range(-.08,.08)))
 			prop_collider(p,dir,.5,.4,1.9)
 
 func bunting(a,b,dir,side,width):
@@ -685,6 +687,15 @@ func rubble(p,dir,side,local_rng,st=null,size=1.0,chunks=16):
 		var base=p+dir*local_rng.randf_range(-heap*.6,heap*.6)+UP*.4*size
 		var tip=base+Vector3(local_rng.randf_range(-.6,.6),local_rng.randf_range(.3,.9),local_rng.randf_range(-.6,.6))
 		slab((base+tip)*.5,dir*.014,(tip-base)*.5,side*.014,Color("6b3a24"),st)
+	if st==ruin:
+		# Belongings and street furniture buried in the heap.
+		for k in local_rng.randi_range(1,4):
+			var at=p+dir*local_rng.randf_range(-heap,heap)*1.1+side*local_rng.randf_range(-1.,1.)*size
+			var pick=["old_tyre","rusted_wheel_rim_01","plastic_jerrycan","trashbag","plastic_crate_02","plastic_monobloc_chair_01","cement_bag"][local_rng.randi()%7]
+			var tilt=Vector3(local_rng.randf_range(-.5,.5),0,local_rng.randf_range(-.5,.5))
+			if pick=="old_tyre" or pick=="rusted_wheel_rim_01": tilt=Vector3(PI*.5+local_rng.randf_range(-.3,.3),0,0)
+			if pick=="plastic_monobloc_chair_01" and local_rng.randf()<.6: tilt=Vector3(local_rng.randf_range(1.2,1.6),0,0)
+			scan(pick,at+UP*.06,dir.rotated(UP,local_rng.randf()*TAU),1.0,true,tilt)
 	var col=prop_collider(p,dir,.9*size,.6*size,heap*1.3)
 	if st==ruin:
 		col.add_to_group("war_collider")
@@ -751,6 +762,51 @@ func war_street(a,b,dir,side,width,length,road_level):
 		var p=a.lerp(b,local_rng.randf_range(.2,.8))+side*(width*.5-1.2)*(1 if local_rng.randf()<.5 else -1)
 		p.y=0
 		burnt_car(p,dir.rotated(UP,local_rng.randf_range(-.4,.4)),side,local_rng)
+	if distant: return
+	if length>12 and local_rng.randf()<.35:
+		# Families displaced from the ruins shelter under tarps on the verge.
+		var sgn=1 if local_rng.randf()<.5 else -1
+		var p=a.lerp(b,local_rng.randf_range(.2,.8))+side*sgn*(width*.5-1.7)
+		p.y=0
+		shelter(p,dir,side*sgn,local_rng)
+	if length>16 and local_rng.randf()<.25:
+		# A line of empty jerrycans waiting for the water truck.
+		var sgn=1 if local_rng.randf()<.5 else -1
+		var start=a.lerp(b,local_rng.randf_range(.15,.5))+side*sgn*(width*.5-.6)
+		start.y=0
+		for k in local_rng.randi_range(8,16):
+			var at=start+dir*k*.34+side*local_rng.randf_range(-.06,.06)
+			scan("plastic_jerrycan",at,side.rotated(UP,local_rng.randf_range(-.4,.4)),1.0,true)
+
+func shelter(p,dir,out,local_rng):
+	# A lean-to of plastic sheeting over a timber frame, weighted with
+	# blocks, with water and cooking gas beside it.
+	var tarp=[Color("2f6fb0"),Color("d9d6cc"),Color("3d7d5a"),Color("b8b0a0")][local_rng.randi()%4]
+	var span=local_rng.randf_range(2.4,3.6)
+	var deep=local_rng.randf_range(1.6,2.2)
+	var back=p+out*deep
+	var front=p
+	var high=UP*local_rng.randf_range(1.7,2.1)
+	var low=UP*local_rng.randf_range(.9,1.2)
+	var sag=UP*.12
+	for k in 4:
+		var u0=-span*.5+span*k/4.0
+		var u1=-span*.5+span*(k+1)/4.0
+		var t=tarp*(1.0 if k%2==0 else .9)
+		quad(ruin,front+dir*u0+low,front+dir*u1+low,back+dir*u1+high-sag*(k%2),back+dir*u0+high-sag*((k+1)%2),t)
+	# Side sheets and the frame.
+	for sgn in [-1,1]:
+		var e=dir*span*.5*sgn
+		quad(ruin,front+e,back+e,back+e+high,front+e+low,tarp*.82,1,1,dir*sgn)
+		slab(front+e+low*.5,dir*.03,low*.5,out*.03,Color("6b5236"),ruin)
+	for k in 3:
+		slab(front+dir*(k-1)*span*.45+low+UP*.08,dir*.12,UP*.08,out*.1,Color("8a8478"),ruin)
+	scan("plastic_jerrycan",front-out*.35+dir*span*.3,out,1.0,true)
+	scan("propane_tank",front-out*.3-dir*span*.35,out,1.0,true)
+	if local_rng.randf()<.5: scan("plastic_monobloc_chair_01",front-out*.7,-out.rotated(UP,.4),1.0,true)
+	var col=prop_collider(p+out*deep*.5,dir,deep,1.0,span)
+	col.add_to_group("war_collider")
+	col.disabled=not wartime
 
 func street(row,index,scenery):
 	var width=row[0]
@@ -782,7 +838,7 @@ func street(row,index,scenery):
 		for i in range(1,int(length)-1,6):
 			var c=a+dir*i+UP*.023
 			quad(props,c-side*.07,c+side*.07,c+side*.07+dir*2,c-side*.07+dir*2,Color("bcaa83"))
-	if length>10 and width<=6: bunting(a,b,dir,side,width)
+	if length>10 and width<=6 and not wartime: bunting(a,b,dir,side,width)
 	# Reserve the first section of the right verge for parked vehicles.
 	if length<7: return
 	var edge=(a+b)*.5+crossway*(1 if rng.randi()%2 else -1)
@@ -935,6 +991,8 @@ func finish_mesh(materials):
 		stone_material=ShaderMaterial.new()
 		stone_material.shader=preload("res://stone.gdshader")
 		stone_material.set_shader_parameter("grain",preload("res://textures/worn_cracked_plaster.jpg"))
+		stone_material.set_shader_parameter("ashlar",preload("res://textures/ashlar.jpg"))
+		stone_material.set_shader_parameter("ashlar_nr",preload("res://textures/ashlar_nr.jpg"))
 	var stone_arrays=stone_st.commit_to_arrays()
 	if stone_arrays[Mesh.ARRAY_VERTEX]!=null:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,stone_arrays)
@@ -956,12 +1014,37 @@ func finish_mesh(materials):
 	var view=MeshInstance3D.new()
 	view.mesh=mesh
 	add_child(view)
+	for layer in [scans,scans_war]:
+		for kind in layer:
+			for part in scan_mesh(kind):
+				var mm=MultiMesh.new()
+				mm.transform_format=MultiMesh.TRANSFORM_3D
+				mm.mesh=part[0]
+				mm.instance_count=layer[kind].size()
+				for k in layer[kind].size():
+					mm.set_instance_transform(k,layer[kind][k]*part[1])
+				var view_mm=MultiMeshInstance3D.new()
+				view_mm.multimesh=mm
+				view_mm.visibility_range_end=75
+				view_mm.visibility_range_end_margin=8
+				view_mm.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				if layer==scans_war:
+					view_mm.visible=wartime
+					view_mm.add_to_group("war_detail")
+				add_child(view_mm)
+	scans.clear()
+	scans_war.clear()
 	var ruin_arrays=ruin.commit_to_arrays()
 	ruin.clear()
 	if ruin_arrays[Mesh.ARRAY_VERTEX]!=null:
 		var ruin_mesh=ArrayMesh.new()
 		ruin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ruin_arrays)
-		ruin_mesh.surface_set_material(0,materials[2])
+		if ruin_material==null:
+			ruin_material=ShaderMaterial.new()
+			ruin_material.shader=preload("res://rubble.gdshader")
+			ruin_material.set_shader_parameter("photo",preload("res://textures/rubble.jpg"))
+			ruin_material.set_shader_parameter("photo_nr",preload("res://textures/rubble_nr.jpg"))
+		ruin_mesh.surface_set_material(0,ruin_material)
 		var ruin_view=MeshInstance3D.new()
 		ruin_view.mesh=ruin_mesh
 		ruin_view.visible=wartime
@@ -1514,6 +1597,37 @@ func landmark_ground(mark,streets):
 const OLD_CENTER=Vector2(420,520)
 const OLD_RADII=Vector2(390,440)
 
+static func scan_mesh(kind):
+	# Every mesh in the scanned model with its node transform.
+	if not scan_meshes.has(kind):
+		var parts=[]
+		var scene=load("res://models/%s/%s_1k.gltf"%[kind,kind]).instantiate()
+		var stack=[scene]
+		while stack.size():
+			var n=stack.pop_back()
+			if n is MeshInstance3D:
+				parts.append([n.mesh,relative(scene,n)])
+			stack.append_array(n.get_children())
+		scene.free()
+		scan_meshes[kind]=parts
+	return scan_meshes[kind]
+
+static func relative(root,n):
+	var xf=Transform3D.IDENTITY
+	while n!=root and n!=null:
+		xf=n.transform*xf
+		n=n.get_parent()
+	return xf
+
+func scan(kind,p,facing,size=1.0,war=false,tilt=Vector3.ZERO):
+	# Place a scanned prop standing at p, turned to face along facing.
+	if distant: return
+	var layer=scans_war if war else scans
+	if not layer.has(kind): layer[kind]=[]
+	var b=Basis(UP,atan2(facing.x,facing.z))
+	if tilt!=Vector3.ZERO: b=b*Basis.from_euler(tilt)
+	layer[kind].append(Transform3D(b.scaled(Vector3.ONE*size),p))
+
 static func old_city(p):
 	var q=(Vector2(p.x,p.z) if p is Vector3 else p)-OLD_CENTER
 	return (q/OLD_RADII).length_squared()<1.0
@@ -1566,6 +1680,12 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 				quad(props,lip-half+y,lip+half+y,lip+half+y+UP*.035,lip-half+y+UP*.035,paint*.62,1,1,outward)
 			var lock=lip+UP*.1
 			quad(props,lock-dir*.06,lock+dir*.06,lock+dir*.06+UP*.06,lock-dir*.06+UP*.06,Color("c9b27a"),1,1,outward)
+			# Closed shops still use the step: bags of cement, a gas bottle.
+			if local_rng.randf()<.35:
+				var spot=face+outward*.45+half*local_rng.randf_range(-.7,.7)
+				var pick=["cement_bag","propane_tank","plastic_jerrycan","trashbag","wooden_crate_02"][local_rng.randi()%5]
+				scan(pick,spot,dir.rotated(UP,local_rng.randf_range(-.3,.3)))
+				if pick=="cement_bag": scan(pick,spot+UP*.17,dir.rotated(UP,local_rng.randf_range(-.4,.4)))
 		elif roll<.82:
 			# Shutter up, goods spilling onto the pavement.
 			var kind=local_rng.randi()%5
@@ -1596,19 +1716,16 @@ func souq_front(a,dir,outward,length,bays,entry,local_seed):
 					var drop=local_rng.randf_range(.7,1.2)
 					quad(props,hook-dir*.2,hook+dir*.2,hook+dir*.24-UP*drop,hook-dir*.24-UP*drop,cloth,1,1,outward)
 			elif kind==3:
-				# Household goods: stacked plastic tubs and buckets.
-				for k in 3:
-					var stack=step_out+half*(k-1)*.75
-					var plastic=[Color("3d74a0"),Color("b5473f"),Color("c9a845"),Color("4a8a62")][local_rng.randi()%4]
-					var tall=local_rng.randi_range(2,4)*.16
-					slab(stack+UP*tall*.5,dir*.13,UP*tall*.5,outward*.13,plastic)
+				# Household goods: water jerrycans, crates and gas bottles.
+				for k in 4:
+					var spot=step_out+half*(k-1.5)*.6+outward*local_rng.randf_range(-.15,.15)
+					var pick=["plastic_jerrycan","plastic_jerrycan","plastic_crate_02","propane_tank"][local_rng.randi()%4]
+					scan(pick,spot,outward.rotated(UP,local_rng.randf_range(-.6,.6)))
+					if pick=="plastic_crate_02" and local_rng.randf()<.5: scan("plastic_jerrycan",spot+UP*.25,dir)
 			else:
 				# A chair by the door for the shopkeeper.
-				var plastic=[Color("e9e6df"),Color("b8352f"),Color("2f5f8a")][local_rng.randi()%3]
 				var seat=step_out+half*.5
-				slab(seat+UP*.22,dir*.2,UP*.22,outward*.2,plastic*.92)
-				slab(seat+UP*.45,dir*.21,UP*.02,outward*.21,plastic)
-				slab(seat+UP*.72-outward*.2,dir*.2,UP*.27,outward*.02,plastic)
+				scan("plastic_monobloc_chair_01",seat,outward)
 				passerby(seat,outward,true)
 			prop_collider(step_out,dir,.6,.8,cell*.85)
 			if kind!=4 and local_rng.randf()<.18:

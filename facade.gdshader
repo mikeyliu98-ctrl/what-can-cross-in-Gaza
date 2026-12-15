@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D damp : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://detail.gdshaderinc"
 global uniform float night;
 global uniform float dusk;
 global uniform float war;
@@ -168,6 +170,9 @@ void fragment() {
 			wall=mix(wall,spray,pen*.75*close);
 		}
 	}
+	// Photo-scanned render: cracks, chips and trowel marks catch the sun.
+	vec3 scan=texture(plaster_nr,UV*.53).rgb;
+	NORMAL=scan_relief(NORMAL,VERTEX,UV*.53,scan.rg,1.5*(1.-glass)*(.35+.65*close));
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 	vec3 u=cross(dy,NORMAL), v=cross(NORMAL,dx);
 	float det=dot(dx,u);
@@ -185,12 +190,17 @@ void fragment() {
 	vec2 hole_cell=floor(UV*vec2(.5,1.));
 	float holed=step(1.-.55*dmg,random(hole_cell+11.))*step(.01,dmg);
 	vec2 hc=vec2(random(hole_cell+2.),random(hole_cell+4.))*.6+.2;
-	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.12*(texture(damp,UV*1.7).r-.5);
+	float hd=length((fract(UV*vec2(.5,1.))-hc)*vec2(1.,.8))+.2*(texture(damp,UV*1.7).r-.5)+.08*(scan.b-.85);
 	float hole_r=.08+.14*random(hole_cell+6.);
-	wall=mix(wall,vec3(.02),holed*smoothstep(hole_r,hole_r-.02,hd));
-	wall=mix(wall,vec3(.3,.29,.27),holed*smoothstep(hole_r+.06,hole_r,hd)*smoothstep(hole_r-.02,hole_r,hd)*.8);
+	// Spalled render around the opening shows the grey hollow block beneath.
+	float spall=holed*smoothstep(hole_r+.16,hole_r+.04,hd+.1*(stucco.g-.5));
+	wall=mix(wall,vec3(.36,.35,.33)*(.75+.5*stucco.r),spall*.85);
+	wall=mix(wall,vec3(.028,.024,.02),holed*smoothstep(hole_r,hole_r-.025,hd));
+	// Shrapnel pockmarks spray across damaged walls.
+	float pock=smoothstep(.8,.86,texture(damp,UV*7.3+.37).r)*step(.01,dmg)*smoothstep(.2,.7,dmg+.3*weather);
+	wall=mix(wall,vec3(.26,.25,.23),pock*.8);
 	ALBEDO=mix(wall,wall*.65,glass*(1.-night*.5));
-	ROUGHNESS=mix(.9,.105+.11*weather,glass);
+	ROUGHNESS=mix(.68+.3*scan.b,.105+.11*weather,glass);
 	SPECULAR=mix(.34,.84,glass);
 	EMISSION=glow*mix(.9,2.4,night);
 }

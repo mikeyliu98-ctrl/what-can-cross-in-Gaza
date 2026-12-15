@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D grain : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D patina : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D plaster_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ashlar_nr : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://detail.gdshaderinc"
 uniform vec3 room_size=vec3(0.);
 uniform bool mirrored_bath=false;
 global uniform float night;
@@ -119,6 +122,13 @@ void fragment(){
 		metal=.24;
 		relief=0.;
 	} else c*=.81+.25*surface+.095*wear;
+	// Photo-scanned relief: sandstone ashlar on stone, cracked render elsewhere.
+	if(kind!=3 && kind!=8){
+		vec2 scan_uv=kind==1?plane/3.:plane*.55;
+		vec3 scan=kind==1?texture(ashlar_nr,scan_uv).rgb:texture(plaster_nr,scan_uv).rgb;
+		norm=scan_relief(norm,VERTEX,scan_uv,scan.rg,(kind==1?1.5:1.1)*(.3+.7*close));
+		if(rough>.6) rough=.62+.34*scan.b;
+	}
 	vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
 	vec3 u=cross(dy,norm), v=cross(norm,dx);
 	float det=dot(dx,u);

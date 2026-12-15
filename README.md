@@ -61,7 +61,7 @@ The free-roam map uses a January 2023 historical street network, building footpr
 
 ## Run
 
-Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Compatibility renderer. No addons or package installation are needed.
+Use the standard edition of **Godot 4.6 stable** with GDScript and the included Jolt physics engine. Tested on Linux x86_64 with Godot 4.6.stable.official.89cea1439, Forward+ renderer (Metal on Apple Silicon, Vulkan elsewhere). Explore mode adds bounced sunlight, screen-space reflections and dusty volumetric air under Forward+; launch with `--rendering-method gl_compatibility` on older GPUs. No addons or package installation are needed.
 
 Open `project.godot` in the project manager, let import finish and press F5. Or, from the checkout, with Godot 4.6 on your path, run
 
