@@ -10,9 +10,24 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode depicts displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Before Noon · Who Rides Tomorrow? · 1.10.0 beta 6
+## The Bread Run · 1.10.0 beta 7
 
-**Start at the new drive** · Select **Try both drives** on the title screen. Press **1** to try the cook pickup or **2** to try the breakfast delivery. In the courtyard, press **J** or click the gold button to leave. Practice has no effect on a saved campaign.
+Two teams have a share of the same morning’s bread. The kitchen wants to send bread out with lunch. The shelter volunteers are about to leave to collect water. Who gets the first trip?
+
+**Play now** · Choose **The Bread Run** on the title screen for a no-save drive, or press **J** at the end of Day 4 to enter the story on the same streets. This is a separate, fictional February 2025 episode. Your shift stock and van decision stay intact.
+
+1. Choose **1** for the shelter team by the blue bus stop or **2** for the lunch kitchen at the red awning. Both allocations are reserved. You choose the order.
+2. Drive with **WASD**. Brake in the bay with **Space**. Press **E** to hand the load to the partner. **Return** starts the second drive. Look behind the cab to see which trays are left.
+3. Watch for the grocer’s striped awning on the way back. Keep driving or stop and press **C** to ask him to call ahead. **H** helps you park at the grocery. **W** or **Return** takes you back to the wheel.
+4. Finish the second handoff. Listen for who can take bread around or whether people will need a second trip. Try the same order with a different choice at the shop.
+
+**R** restarts a drive or replays a reply. **Tab** goes to the delivery bay, leaving the handoff to you. **Esc** exits. Campaign mode saves the order, each handoff and a successful call. The title’s **Bread run · resume** reopens the saved leg or final reply. **The Bread Run** always opens separate practice.
+
+Read the [field notes and film references](docs/food-assistance.md) for what WFP and local partners reported and what the game invents. The [seven synthetic Arabic lines](data/BREAD_AUDIO.md) include English and Arabic captions. The WFP film and OCHA update are also linked under **Read the sources**.
+
+## Before Noon · Who Rides Tomorrow?
+
+**Try the Day 4 jobs** · Select **Try both drives** on the title screen. Press **1** to try the cook pickup or **2** to try the breakfast delivery. In the courtyard, press **J** or click the gold button to leave. Practice has no effect on a saved campaign.
 
 **Continue a story** · If you finished both gates, select **Two Bus Tickets → Drive to the kitchen**. Saved kitchen runs appear under **One More Bowl**. A beta 5 van decision brings you straight to the courtyard. After starting the Day 4 job, resume under **Who Rides Tomorrow?**. Your earlier van choice determines what you drive today.
 
@@ -28,22 +43,22 @@ For the full story, select **Before Noon → Load and drive**. The crew starts w
 | Open the map or dispatch | Tab or M |
 | Let Adel drive most of a long leg | J |
 
-Follow the arrows to cargo entry. Press **Return** to transfer the load. At 10:34, leave for Sami’s kitchen or wait for Hala and miss the noon cutoff. With only ready food, leaving early takes you straight to Rana. Hold **W** to begin the next drive. The route crosses city streets with one destination at a time. Taking over from Adel leaves you the last 66 metres. Either way, fuel and time are charged once per leg. Backtracking costs no extra game time.
+Follow the arrows to cargo entry. Press **Return** to present the manifest. After transfer, compare the proposed arrivals and the crates each partner can accept. With ready-to-eat food aboard you can wait for Hala’s movement reply and miss Sami’s noon cutoff. With only dry ingredients, head for Sami. With only ready food, leaving early takes you straight to Rana. The signed and held amounts describe actual stock at the end of the shift. Hold **W** to begin the next drive. The route crosses city streets with one destination at a time. Taking over from Adel leaves you the last 66 metres. Either way, fuel and time are charged once per leg. Backtracking costs no extra game time.
 
 A distant airstrike can appear once on a full drive. Keep driving or pull over. To skip it, switch off **Effects & subtitles → Distant airstrikes**. The [scene notes and sources](docs/skyline.md) explain the fictional setting and the separate options for sound, captions, light and camera movement.
 
 At a delivery, **←/→** changes the amount and **Return** confirms. The crew stops when the kitchen closes. **F** lets you walk instead. You can play without moving a single crate by hand. Watch for a crossing cart or a short decision at a stop. **Effects & subtitles → Quiet drive** turns off both. The new decisions use short on-screen prompts. Existing Arabic audio and bilingual subtitles remain available.
 
-On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up two illustrated tickets and decide what to do about the second address. Your first morning affects the clue. Taking 40 minutes to verify the address before driving to Sami matches the tickets in advance. **H** helps with the sketch. **Tab** skips the market drive.
+On the closing screen, start **Day 2** to drive to an Old City grocery. Park, walk over and press **E**. Line up the striped awning on the two tickets. A 40-minute call before driving to Sami can solve the sketch in advance. **H** helps with the sketch. **Tab** skips the market drive.
 
 ### Two Bus Tickets · Keep the Appointment
 
-At the grocery, choose which household to visit first. The route back passes the same awning. The return drive is 394 m in either direction.
+The partner runner has one fresh parcel. The family chose the red gate. Decide whether to take it there now or check the shared stairs first. The route back passes the same awning. The return drive is 394 m in either direction.
 
 | Choice | First visit | Return drive |
 |---|---|---|
-| 01 · Red gate | Drive 140 m west and deliver the parcel. | Next morning at 08:00, check the second household at the green gate. |
-| 02 · Green gate | Drive 254 m east, turn left and check the two household plates. | At 18:00, pull up to the red gate and hand the parcel to the runner. |
+| 01 · Red gate | Drive 140 m west and deliver the parcel. | Next morning at 08:00, check directions at the green gate. |
+| 02 · Green gate | Drive 254 m east, turn left and confirm which bell belongs to the resident’s sister. | At 18:00, pull up to the red gate and hand the parcel to the runner. |
 
 Use **Space** to brake, **F** to park and **E** on foot to knock. **R** restarts this leg. **Tab** skips the drive and leaves the visit to you. At the first door, press **Return** to see the receipt and **Return** again to set off.
 
@@ -75,7 +90,7 @@ Press **W** to drive immediately or watch the opening shot. Use **Space** to bra
 
 **Tab** skips a drive and leaves the handoff to you. **R** restarts the current drive or replays the [spoken line](data/RIDE_AUDIO.md) during the encounter. Both replies have Arabic and English captions. **Esc** exits. Campaign saves resume at the start of the active leg, the encounter or the completed job. Replay from the receipt keeps the original van trip and signed supplies.
 
-**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 12 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames, plus separate kitchen, courtyard, cook pickup, return and breakfast samples. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
+**Performance** · Press **I** to see frame timing and 3D scale. The game keeps the latest 14 drive summaries locally in `user://ticket-performance.json`. On macOS, use **Finder → Go → Go to Folder** and enter `~/Library/Application Support/Godot/app_userdata/What Can Cross/`. The report includes active driving, walking and doorstep frames, plus separate kitchen, courtyard, cook pickup, return, breakfast and bakery samples. It excludes menus and gaps when the game loses focus. A skipped or interrupted trip can produce a short sample. Use complete drives with the same graphics settings for comparison.
 
 Use **M → S** for a manual save. The campaign can also save a decision at a stop if the shift slot is free or already belongs to that run. **Continue shift** resumes a saved route. Completed mornings use a separate local journal. **Short route** and older saves retain the original compact map route.
 
@@ -232,7 +247,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.6-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.6-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.10.0-beta.7-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.7-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First trip in a single shift
 
@@ -280,7 +295,7 @@ godot --headless --export-release "Mac downloads" ../build/WhatCanCross-download
 python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build --local
 ```
 
-This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 6 Intel archive exceeds that limit.
+This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 7 Intel archive exceeds that limit.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
@@ -295,9 +310,12 @@ for rate in 10 30 60; do
     godot --headless --fixed-fps "$rate" --script tests/campaign_play.gd
     godot --headless --fixed-fps "$rate" --script tests/ride_driving.gd
     godot --headless --fixed-fps "$rate" --script tests/ride_journal.gd
+    godot --headless --fixed-fps "$rate" --script tests/bread_driving.gd
+    godot --headless --fixed-fps "$rate" --script tests/bread_journal.gd
 done
 godot --headless --fixed-fps 60 --script tests/campaign_play.gd -- --all-chapters
 godot --headless --fixed-fps 60 --script tests/ride_contact.gd
+godot --headless --fixed-fps 60 --script tests/bread_contact.gd
 for test in campaign_steering campaign_roads campaign_crossing campaign_matrix campaign_events campaign_journal gate_driving gate_visits appointments ticket_replies ticket_performance kitchen_driving kitchen_access kitchen_journal campaign_navigation cedar skyline_event street_reaction distant_rumble; do
     godot --headless --fixed-fps 60 --script "tests/$test.gd"
 done

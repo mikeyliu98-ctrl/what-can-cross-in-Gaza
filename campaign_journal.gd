@@ -6,6 +6,7 @@ extends RefCounted
 const Events=preload("res://campaign_events.gd")
 const Trip=preload("res://ticket_trip.gd")
 const Sketch=preload("res://ticket_sketch.gd")
+const Bread=preload("res://bread_chapter.gd")
 const VERSION=1
 var path=""
 var record={}
@@ -54,6 +55,11 @@ func _valid(value)->bool:
 	if ride not in ["","drive","exchange","return","done"]: return false
 	if ride!="" and kitchen not in ["pots","cooks"]: return false
 	if ride=="return" and kitchen!="pots": return false
+	var bread=value.get("bread","")
+	if not bread is String: return false
+	if bread!="" and (ride!="done" or bread not in Bread.STEPS): return false
+	if not value.get("called",false) is bool: return false
+	if value.get("called",false) and bread not in ["bus_second","kitchen_second","bus_done","kitchen_done"]: return false
 	if value.get("north","Pending") not in ["Pending","Open","Closed"]: return false
 	if not value.get("verified",false) is bool: return false
 	if not value.get("meals",false) is bool: return false
@@ -118,11 +124,17 @@ func persist(game)->bool:
 		"recent":history,"choice":"","visited":false,"appointment":""})
 
 func day_label()->String:
+	if record.get("bread","")!="": return "Feb ’25"
 	if record.get("kitchen","") in ["pots","cooks"]: return "Day 4"
 	if record.get("kitchen","")!="": return "Day 3"
 	return "Day 3" if record.get("visited",false) and record.choice=="visit" else "Day 2"
 
 func next_stop()->String:
+	var bread=record.get("bread","")
+	if bread=="choose": return "First drop"
+	if bread!="":
+		if bread.ends_with("_done"): return "Both stops"
+		return "Shelter" if bread in ["bus","bus_handoff","kitchen_second"] else "Kitchen"
 	match record.get("ride",""):
 		"drive": return "Bus stop" if record.kitchen=="pots" else "First batch"
 		"exchange": return "Pickup" if record.kitchen=="pots" else "Breakfast"
@@ -150,6 +162,10 @@ func sample_kitchen(game,choice=""):
 		"outcome":"","callback":"","recent":[],"choice":"verify","visited":true,
 		"appointment":"done","kitchen":"drive"}
 	if choice in ["pots","cooks"]: record.kitchen=choice
+	if choice=="bread":
+		record.kitchen="pots"
+		record.ride="done"
+		record.bread="choose"
 	begin(game)
 
 func begin(game):
@@ -160,7 +176,9 @@ func begin(game):
 	offset=1 if record.outcome in ["checked","runner","copy"] else 2
 	game.ui.focus=0
 	if record.get("verified",false): offset=0
-	if record.get("ride","")!="":
+	if record.get("bread","")!="":
+		_bread(game,record.bread)
+	elif record.get("ride","")!="":
 		_ride(game,record.ride)
 	elif record.get("kitchen","")!="":
 		_kitchen(game,record.kitchen)
@@ -184,6 +202,15 @@ func _ride(game,step):
 		trip.start(game)
 	hint=""
 	trip.start_ride(game,step)
+
+func _bread(game,step):
+	if not trip:
+		trip=Trip.new()
+		trip.start(game)
+	# Keep the truck and city but release yesterday's actors and collisions.
+	if trip.ride: trip.ride.cleanup(game.city)
+	trip.ride=Bread.new()
+	trip.ride.start(game,step)
 
 func _start_trip(game,follow_up=false):
 	if not trip:
@@ -235,6 +262,16 @@ func action(game,key:String):
 				practice=false
 				record=prior_record
 				prior_record={}
+		"ticket_bread":
+			if stage!="ride_home" or record.get("ride")!="done": return
+			if record.get("bread","")=="":
+				var next=record.duplicate(true)
+				next.bread="choose"
+				if practice: record=next
+				elif not _write(next):
+					trip.warn("Couldn’t save. Check disk space and try again.")
+					return
+			_bread(game,record.bread)
 		"ticket_ride":
 			if stage not in ["courtyard","receipt"] or record.get("kitchen") not in ["pots","cooks"]: return
 			var state=record.get("ride","")

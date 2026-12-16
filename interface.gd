@@ -132,6 +132,7 @@ func opening():
 	var buttons_list=[
 		["chapter","Before Noon","CITY DRIVE"],
 		["start","Single shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]],
+		["ticket_bread","The Bread Run","FEB 2025  /  PRACTICE"],
 		["ticket_preview","Try both drives","DAY 4  /  PRACTICE"],
 		["explore","Explore Gaza City","FREE ROAM"],
 		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
@@ -141,6 +142,7 @@ func opening():
 	if game.journal.available():
 		var chapter="One More Bowl" if game.journal.record.get("kitchen","")!="" else "Two Bus Tickets"
 		if game.journal.record.get("ride","")!="": chapter="Who Rides Tomorrow?"
+		if game.journal.record.get("bread","")!="": chapter="Bread run · resume"
 		buttons_list.insert(2,["tickets",chapter,game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
 	if game.journal.record.get("appointment")!="done":
 		buttons_list.insert(2,["ticket_practice","One More Bowl","PRACTICE  /  NO SAVE"])
@@ -533,7 +535,7 @@ func dialog():
 			card("EFFECTS & SUBTITLES","Quiet drive skips road events, including distant strikes. The separate single shifts have scripted scenes. Arabic voices are synthetic.",buttons,"PREFERENCES")
 		"border":
 			if game.campaign.active:
-				card("CARGO ENTRY","%d ready    ·    %d dry    /    Crew transfer   +25 min"%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Clear load and transfer"],["hold","End shift"]],b.clock()+"    /    TRANSFER BAY")
+				card("CARGO ENTRY","%d ready    ·    %d dry    /    Crew transfer   +25 min"%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Present manifest"],["hold","End shift"]],b.clock()+"    /    TRANSFER BAY")
 				return
 			card("CARGO CROSSING","Manifest    /    %d ready-to-eat    ·    %d dry.\nFood entry is pending. The inland checkpoint requires a separate movement decision."%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Present manifest   /   25 min"],["hold","Hold outside and close shift"]])
 		"wait":
@@ -614,11 +616,11 @@ func history():
 	txt("Sites, dialogue, parameters and mission events are fictional. Select a publisher to open the report.",125,161,22,grey)
 	for i in game.sources.size():
 		var s=game.sources[i]
-		var y=207+i*112
+		var y=183+i*84
 		txt(s[0],126,y+21,21,teal,bold)
 		txt(s[2],385,y+21,23,ink,bold)
 		paragraph(s[3],385,y+51,900,20)
-		btn("source"+str(i),s[1],126,y+37,186,46)
+		btn("source"+str(i),s[1],126,y+29,186,44)
 	btn("letters" if game.chapter else "closing","Last messages" if game.chapter else "To closing screen",125,780,300,58,true)
 	btn("debrief","Back to debrief",440,780,243)
 
@@ -800,7 +802,8 @@ func window_choice():
 	var ready=b.ids("truck","R").size()
 	txt("On board     /     %d ready-to-eat     ·     %d dry"%( [ready,dry] ),279,465,22,teal,bold)
 	btn("leave_now","Leave now    /    Hala can’t receive today",278,504,881,66,true)
-	btn("call_hala","Stay on the line    /    65 min    ·    miss Sami’s kitchen",278,585,881,66)
+	if ready:
+		btn("call_hala","Stay on the line    /    %d min    ·    "%b.INLAND_DELAY+("miss Sami’s kitchen" if dry else "north movement reply"),278,585,881,66)
 	var hint="Rana can receive ready-to-eat crates on either route."
 	if not dry: hint="No dry ingredients aboard. Sami can’t use this load."
 	elif not ready: hint="No ready-to-eat food aboard. Hala and Rana can’t use dry goods."

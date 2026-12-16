@@ -72,18 +72,33 @@ static func prompt(ui,label):
 	ui.draw_string(ui.bold,Vector2((1440-width)*.5,822),label,HORIZONTAL_ALIGNMENT_CENTER,width-2,20,LIGHT)
 
 static func decision(ui):
-	var g=ui.game
+	var early=ui.game.campaign.preview(ui.game,false)
+	var north=ui.game.campaign.preview(ui.game,true)
 	var dry=ui.b.ids("truck","D").size()
 	var ready=ui.b.ids("truck","R").size()
-	ui.rect(163,505,1114,318,PLATE)
-	ui.rect(163,505,78,6,COLOR)
-	ui.txt("DIMA     /     "+ui.b.clock(),202,552,20,COLOR,ui.bold)
-	ui.txt("WHO GOES FIRST?",200,610,48,LIGHT,ui.title)
-	ui.txt("%d ready   ·   %d dry"%[ready,dry],1034,603,22,LIGHT,ui.bold)
-	ui.btn("leave_now","Sami    /    11:05     ·     Leave now" if dry else "Rana    /    11:28     ·     Leave now",201,642,506,67,true)
-	ui.btn("call_hala","Hala    /    12:44     ·     Wait 65 min",733,642,506,67)
-	ui.txt("Hala can’t meet you today.",204,758,23,LIGHT)
-	ui.txt("Miss the kitchen." if ready else "No ready food for Hala.",736,758,23,COLOR if not ready else LIGHT)
+	ui.rect(163,473,1114,350,PLATE)
+	ui.rect(163,473,78,6,COLOR)
+	ui.txt("DIMA    /    "+ui.b.clock()+"    /    CARGO TRANSFERRED",202,520,20,COLOR,ui.bold)
+	ui.txt("%d READY    ·    %d DRY"%[ready,dry],1034,520,20,MINT,ui.bold)
+	ui.txt("WHO GOES FIRST?",200,583,48,LIGHT,ui.title)
+	ui.txt("NORTH MOVEMENT    /    PENDING",735,577,20,COLOR,ui.bold)
+	var first="Sami" if early.destination==3 else "Rana"
+	ui.btn("leave_now",first+"    /    Leave now    ·    ETA "+early.eta,201,610,506,65,true)
+	var split=[]
+	if dry: split.append("Sami  %d dry"%early.suggested[1])
+	if ready: split.append("Rana  %d ready"%early.suggested[0])
+	ui.txt("Plan     "+"    ·    ".join(split),204,718,22,LIGHT,ui.bold)
+	var held=early.held.R+early.held.D
+	ui.txt("Hala’s window closes."+("    ·    %d held"%held if held else ""),204,755,21,LIGHT)
+	if north.is_empty():
+		# No active button or keyboard focus for a trip with unusable stock.
+		ui.rect(733,610,506,65,Color(.23,.32,.32))
+		ui.txt("Hala needs ready-to-eat food.",752,650,22,LIGHT,ui.bold)
+		ui.txt("Enter    Confirm",202,800,17,MINT)
+		return
+	ui.btn("call_hala","Hala    /    Wait %d min    ·    ETA %s"%[ui.b.INLAND_DELAY,north.eta],733,610,506,65)
+	ui.txt("Plan     Hala  %d ready    ·    Rana  %d ready"%[north.suggested[2],north.suggested[0]],736,718,22,LIGHT,ui.bold)
+	ui.txt("Kitchen closes    ·    %d dry held"%north.held.D if dry else "Leave once movement is cleared.",736,755,21,LIGHT)
 	ui.txt("←  /  →    Choose      ·      Enter    Confirm",202,800,17,MINT)
 
 static func leg(ui):
@@ -93,7 +108,6 @@ static func leg(ui):
 	var initial=c.path[0].distance_to(c.path[-1])
 	var length=0.
 	for i in range(1,c.path.size()): length+=c.path[i-1].distance_to(c.path[i])
-	var can_drive=stop!=5 or ui.b.ids("truck","R").size()>0
 	ui.rect(55,565,856,284,PLATE)
 	ui.rect(55,565,83,5,COLOR)
 	ui.txt(District[stop].to_upper()+"     /     %.1f km     /     %d min     /     %.0f L"%[maxf(length,initial)*.001,c.minutes(),c.cost()],89,613,19,COLOR,ui.bold)
@@ -102,13 +116,18 @@ static func leg(ui):
 	ui.btn("drive_on","Take the wheel    /    W",88,697,386,62,true)
 	ui.btn("ride","Let Adel drive most of it",486,697,390,62)
 	if stop==3:
-		ui.btn("detour","Cancel the call" if c.detour else "Verify address by phone   ·   +40 min",88,777,447,52)
-		ui.txt("Tickets matched tomorrow" if c.detour else "Pump off at noon",557,812,20,COLOR if c.detour else LIGHT,ui.bold)
-	elif can_drive:
-		ui.txt("Follow the gold arrows.    J    Hand over to Adel",90,810,21,LIGHT)
-	else:
+		var count=ui.game.events.kitchen_limit(ui.b,c.minutes())
+		var dry=ui.b.ids("truck","D").size()
+		ui.btn("detour","Cancel the call" if c.detour else "Call to match the tickets   ·   +%d min"%c.CALL_DELAY,88,777,447,52)
+		ui.txt("Sami can sign %d / %d by noon"%[count,dry],557,812,20,COLOR if count<dry else LIGHT,ui.bold)
+	elif stop==5 and not ui.b.ids("truck","R").is_empty():
+		ui.txt(ui.b.clock()+"    /    North movement cleared     ·     J    Hand over to Adel",90,810,21,MINT,ui.bold)
+	elif stop==5:
+		# A save from an earlier build may already be on this leg.
 		ui.txt("No ready food aboard.",86,812,21,COLOR)
 		ui.btn("hold","Call Rana and finish",527,777,349,52)
+	else:
+		ui.txt("Follow the gold arrows.    J    Hand over to Adel",90,810,21,LIGHT)
 
 static func passage(ui):
 	var c=ui.game.campaign
@@ -149,12 +168,12 @@ static func arrival(ui):
 		ui.btn("give_less","−",918,top+149,65,58)
 		ui.btn("give_more","+",1290,top+149,65,58)
 		for j in cap:
-			ui.rect(1004+j*53,top+153,43,50,(MINT if s.kind=="R" else COLOR) if j<n else Color("4a6560"))
-			ui.txt(str(j+1),1019+j*53,top+187,22,ui.ink if j<n else LIGHT,ui.bold)
+			ui.rect(1004+j*53,top+153,43,50,(MINT if s.kind=="R" else COLOR) if j<count else Color("4a6560"))
+			ui.txt(str(j+1),1019+j*53,top+187,22,ui.ink if j<count else LIGHT,ui.bold)
 		var shortfall=g.Manifest.reserved_short(g)
 		var hint="←  /  →     Change amount"
 		if shortfall>0: hint="%s will be %d short."%[ui.b.sites[2-i].lead,shortfall]
-		if count<n: hint="Only %d before noon."%count
+		if count<n: hint="%d selected   ·   %d by noon   ·   %d dry held"%[n,count,ui.b.ids("truck","D").size()-count]
 		ui.txt(hint,917,top+254,21,COLOR if not hint.begins_with("←") else LIGHT,ui.bold)
 		ui.btn("play","Handle by hand",917,top+357,210,56)
 		ui.btn("board","Dispatch",1142,top+357,213,56)
@@ -173,14 +192,17 @@ static func ending(ui):
 	ui.rect(97,492,1246,352,PLATE)
 	ui.rect(97,492,104,6,COLOR)
 	ui.txt("BEFORE NOON     /     "+ui.b.clock(),142,543,20,COLOR,ui.bold)
-	ui.txt("SHIFT COMPLETE",140,614,59,LIGHT,ui.title)
+	var receipt=g.journal.record
+	ui.txt("PARTNER RECEIPTS",140,606,56,LIGHT,ui.title)
+	ui.txt("%d accepted     ·     Held  %d ready,  %d dry"%[receipt.signed.reduce(func(a,n): return a+n),receipt.held.R,receipt.held.D],144,646,21,MINT,ui.bold)
+	ui.txt("CRATES ACCEPTED    /    REQUESTED",661,539,17,COLOR,ui.bold)
 	for i in 3:
 		var s=ui.b.sites[i]
 		var x=661+i*204
-		ui.txt(s.lead,x,560,22,MINT,ui.bold)
-		ui.txt("%d / %d"%[s.received,s.need],x,615,42,LIGHT,ui.title)
+		ui.txt(s.lead,x,582,22,MINT,ui.bold)
+		ui.txt("%d / %d"%[receipt.signed[i],s.need],x,637,42,LIGHT,ui.title)
 	var reply=g.events.callback()
-	ui.txt(reply if reply else "Three replies in Dima’s notebook.",144,681,24,LIGHT)
+	ui.txt(reply if reply else "Three replies in Dima’s notebook.",144,692,24,LIGHT)
 	ui.btn("tickets",g.journal.day_label()+"    /    "+g.journal.next_stop(),141,729,423,65,true)
 	ui.btn("notebook","Read replies",579,729,219,65)
 	ui.btn("roam","Explore the city",813,729,260,65)

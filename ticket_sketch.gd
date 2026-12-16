@@ -8,6 +8,7 @@ const MINT=Color("127466")
 const ORANGE=Color("b94c29")
 const TICKET=Color("fff5d8")
 const DARK=Color("0c292a")
+const Events=preload("res://campaign_events.gd")
 
 static func _line(ui,x,y,a,b,color=INK,width=2.):
 	ui.draw_line(Vector2(x,y),Vector2(a,b),color,width,true)
@@ -72,13 +73,23 @@ static func _coupon(ui,right,aligned):
 
 static func _note(journal):
 	var note=journal.record
-	if note.callback: return note.callback
-	if note.get("north")=="Closed": return "Hala missed the call. Her sister sent the second ticket."
-	if note.get("meals"): return "Sami sketched both gates while the first pot simmered."
+	# Older journals store the original English text as well as the outcome.
+	# Read the stable key so those tickets use the current story too.
+	if note.outcome in Events.NOTES: return Events.NOTES[note.outcome]
+	if note.get("verified"): return "The grocer lined up the stripes with us over the phone."
+	if note.signed[1]>0: return "Sami recognised the red gate."
 	if note.signed[0]>0: return "Rana marked the doors in pencil."
 	if note.signed[2]>0: return "Hala drew the grocer’s awning."
-	if note.signed[1]>0: return "Sami recognised the red gate."
-	return "The grocer remembers two gates."
+	return "The grocer drew both gates on the backs of two tickets."
+
+static func _follow_up(note):
+	# Show what happened even if the player changed the plan after an encounter.
+	if note.signed==[0,0,0]: return "No team signed for a crate"
+	if note.held.D>0 and note.signed[1]==0: return "Sami’s dry food is still on hold"
+	for i in 3:
+		if note.signed[i]<note.promised[i]:
+			return "%s received less than planned"%["Rana","Sami","Hala"][i]
+	return "All planned handoffs signed"
 
 static func draw(ui,journal):
 	var stage=journal.stage
@@ -97,14 +108,14 @@ static func draw(ui,journal):
 	ui.draw_set_transform(Vector2.ZERO)
 	if note.outcome=="checked":
 		ui.draw_arc(Vector2(484,405),77.,.05,6.17,44,INK,3.,true)
-	ui.txt("DAY  01",66,754,18,ui.pop,ui.bold)
+	ui.txt("DAY  01     /     "+_follow_up(note),66,754,18,ui.pop,ui.bold)
 	ui.txt(_note(journal),66,794,23,ui.paper)
 	var totals="Signed / planned       Rana  %d / %d       Sami  %d / %d       Hala  %d / %d      ·      Held  %d ready,  %d dry"
 	ui.txt(totals%[note.signed[0],note.promised[0],note.signed[1],note.promised[1],
 		note.signed[2],note.promised[2],note.held.R,note.held.D],66,839,19,Color("b4d2c8"))
 	ui.rect(966,56,408,790,ui.paper)
 	ui.rect(966,56,408,6,ui.pop)
-	var speaker="THE RUNNER" if stage=="receipt" else "THE GROCER    /    08:15"
+	var speaker="THE GROCER    /    08:15" if stage=="align" else "PARTNER RUNNER"
 	ui.txt(speaker,998,123,18,MINT,ui.bold)
 	if stage=="align":
 		ui.txt("MATCH THE STRIPES",997,193,44,ui.ink,ui.title)
@@ -118,11 +129,11 @@ static func draw(ui,journal):
 		if journal.hint: ui.paragraph(journal.hint,998,669,338,22,MINT,2)
 	elif stage=="choose":
 		ui.txt("TWO GATES",997,193,52,ui.ink,ui.title)
-		ui.paragraph("“The runner is leaving. Which gate first?”",998,259,336,25)
+		ui.paragraph("“We packed one parcel. The family chose the red gate.”",998,259,336,25)
 		ui.btn("ticket_visit","01    Red gate     ·     140 m",998,372,345,62,true)
-		ui.paragraph("Deliver now. Check the second address tomorrow.",998,466,335,21,ui.grey,3)
+		ui.paragraph("Hand it over now. Green gate tomorrow at 08:00.",998,466,335,21,ui.grey,3)
 		ui.btn("ticket_verify","02    Green gate   ·   254 m",998,539,345,62)
-		ui.paragraph("Confirm both homes. Wait until 18:00 to deliver.",998,637,335,21,ui.grey,3)
+		ui.paragraph("Check directions for the morning crew. Red gate at 18:00.",998,637,335,21,ui.grey,3)
 		if journal.hint: ui.paragraph(journal.hint,998,705,335,20,ORANGE,2)
 	else:
 		var visit=note.choice=="visit"
@@ -130,14 +141,14 @@ static func draw(ui,journal):
 			if done or red==visit: _stamp(ui,red)
 		ui.txt("BOTH VISITS" if done else ("RED GATE" if visit else "GREEN GATE"),997,193,52,ORANGE if visit and not done else MINT,ui.title)
 		if done:
-			ui.paragraph("“We found his sister’s bell. They share the stairs.”" if visit else "“They waited with a pot of tea. We made it by six.”",998,255,336,25)
+			ui.paragraph("“He showed us his sister’s bell. They share the stairs.”" if visit else "“We made it by six. They kept the tea hot for us.”",998,255,336,25)
 		else:
-			ui.paragraph("“One parcel upstairs. We’ll check the other gate tomorrow.”" if visit else "“Two families. Can you bring the truck back at six?”",998,255,336,25)
+			ui.paragraph("“She’ll take it upstairs. Green gate at eight tomorrow.”" if visit else "“He showed us his sister’s plate. Red gate at six.”",998,255,336,25)
 		ui.rect(998,373,345,136,Color("e4ebdf"))
 		ui.txt("BOTH SAVED" if done else "VISIT SAVED    /    NEXT DRIVE",1016,408,17,MINT,ui.bold)
 		if done:
-			ui.txt("Day 2    ·    Parcel delivered" if visit else "Day 2    ·    Homes confirmed",1016,449,21,ui.ink)
-			ui.txt("Day 3    ·    Homes confirmed" if visit else "18:00    ·    Parcel delivered",1016,481,21,ui.ink)
+			ui.txt("Day 2    ·    Parcel handed over" if visit else "Day 2    ·    Directions checked",1016,449,21,ui.ink)
+			ui.txt("Day 3    ·    Directions checked" if visit else "18:00    ·    Parcel handed over",1016,481,21,ui.ink)
 			var replay=note.get("kitchen","") in ["pots","cooks"]
 			var y=525
 			if replay:
@@ -166,5 +177,5 @@ static func _stamp(ui,red):
 	ui.draw_set_transform(seal,-.095)
 	ui.draw_rect(Rect2(-66,-20,132,40),TICKET)
 	ui.draw_rect(Rect2(-66,-20,132,40),ink,false,2.,true)
-	ui.txt("DELIVERED" if red else "VERIFIED",-47 if red else -39,7,20,ink,ui.bold)
+	ui.txt("DELIVERED" if red else "MAPPED",-47 if red else -38,7,20,ink,ui.bold)
 	ui.draw_set_transform(Vector2.ZERO)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CAPACITY = 8
+const INLAND_DELAY = 65
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/shift.json"))
 var sites = data.sites
 var cargo = data.cargo
@@ -92,7 +93,7 @@ func transfer():
 func inland():
 	if entry != "Cleared" or sites[2].access != "Pending":
 		return
-	advance(65)
+	advance(INLAND_DELAY)
 	var yes = variant.inland == "Open"
 	update(2,variant.inland,"Movement cleared. I can receive parcels here." if yes else "Movement denied at the inland checkpoint. We still need the parcels.","north_yes" if yes else "north_no")
 	record.append("Inland movement " + ("authorized." if yes else "denied. North gardens remains out of reach."))

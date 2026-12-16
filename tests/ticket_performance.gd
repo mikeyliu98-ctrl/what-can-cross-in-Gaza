@@ -103,7 +103,7 @@ func run():
 		perf._advance(c,20000+i*1000,1)
 	perf.finish()
 	var rows=perf._history()
-	check(rows.size()==Report.KEEP and rows[0].worst_ms==13. and rows[-1].worst_ms==24.,"Only the newest legs survive")
+	check(rows.size()==Report.KEEP and rows[0].worst_ms==13. and rows[-1].worst_ms==12.+Report.KEEP,"Only the newest legs survive")
 	for label in Report.ROUTES:
 		check(rows.any(func(row): return row.route==label),"Saved leg "+label)
 	var bad=rows[0].duplicate(true)

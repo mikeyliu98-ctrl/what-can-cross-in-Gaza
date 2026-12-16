@@ -13,14 +13,14 @@ const RESULTS = {
 const SITES = {"slips": [1], "seat": [0, 1], "parcel": [2], "book": [2]}
 const NOTES = {
 	"checked": "The runner circled the striped awning on the ticket.",
-	"deferred": "Two spellings, one street. Check both doors with the grocer.",
-	"runner": "The runner offered to walk us to the market tomorrow.",
+	"deferred": "We left the sketches for the grocer to compare.",
+	"runner": "On the ride, the runner drew the awning on a punched ticket.",
 	"cook": "The cook drew the borrowed kitchen’s sign in the margin.",
-	"solo": "We kept the seat free. Dima remembers the grocer’s nickname.",
-	"four": "We promised Hala a fourth parcel from Rana’s share.",
-	"split": "We kept Rana’s share. Hala marked the fourth parcel in pencil.",
-	"copy": "Hala copied the addresses. We kept the original page.",
-	"lend": "We left Hala the page. Rana will read the corrections back.",
+	"solo": "We kept the seat free. Dima remembered the grocer’s nickname.",
+	"four": "Dima pencilled in a fourth crate for Hala, one less for Rana.",
+	"split": "Dima kept three crates on Hala’s line. Rana’s share stayed the same.",
+	"copy": "Hala copied the sketch. We kept the drawing of the shop.",
+	"lend": "We lent Hala the sketch. Rana described the shop by phone.",
 }
 
 # Local distances back along verified straight approaches to the three bays.
@@ -122,7 +122,7 @@ static func _safe(game) -> bool:
 
 # ShiftSave has already validated each crate and site. Re-create only the
 # ledger fields used by the offer so an impossible prompt cannot soft-lock
-# the next load (for example a fourth parcel with just two on the truck).
+# the next load (for example a fourth crate with just two on the truck).
 static func valid_pending(data) -> bool:
 	var state = data.campaign.events
 	if not valid(state): return false
@@ -246,29 +246,29 @@ func draw(ui) -> void:
 	var buttons = []
 	match _state.event:
 		"seat":
-			title = "THE LAST SEAT"
+			title = "THE LAST CREW SEAT"
 			speaker = "ADEL"
-			line = "“Two people need a lift. Who gets in?”"
+			line = "“Dima cleared both. Room for one.”"
 			buttons = ["Give the runner a lift", "Give the cook a lift", "Leave the seat free"]
 		"slips":
-			title = "TWO ADDRESS SLIPS"
-			speaker = "RUNNER"
-			line = "“Two spellings. Same door? Take a look?”"
+			title = "TWO SKETCHES"
+			speaker = "PARTNER RUNNER"
+			line = "“Look at those stripes. Same shop?”"
 			var now = kitchen_limit(game.book, 0)
-			buttons = ["Check now   ·   +5 min   /   %d before noon" % kitchen_limit(game.book, 5),
-				"Sign first   /   %d before noon" % now]
+			buttons = ["Check   ·   +5 min   /   %d signed by noon" % kitchen_limit(game.book, 5),
+				"Sign first   /   %d signed by noon" % now]
 		"parcel":
-			title = "A FOURTH PARCEL"
-			speaker = "HALA"
-			line = "“Can you spare one more?”"
+			title = "A FOURTH CRATE"
+			speaker = "DIMA"
+			line = "“Both teams agreed Hala can take four.”"
 			var n = game.plan[0] - game.book.sites[0].received
 			buttons = ["Plan 4 for Hala   /   %d for Rana   ·   20 min to sign" % (n - 1),
 				"Keep 3 for Hala   /   %d for Rana   ·   15 min to sign" % n]
 		"book":
-			title = "A BORROWED PAGE"
+			title = "A BORROWED SKETCH"
 			speaker = "HALA"
-			line = "“Lend me the page? Or I can copy it.”"
-			buttons = ["Wait for a copy   ·   +10 min", "Lend the page   /   Call Rana later"]
+			line = "“Can I keep the sketch? I can copy it.”"
+			buttons = ["Wait for a copy   ·   +10 min", "Lend the sketch   /   Call Rana later"]
 	var top = 450 - (292 + 69 * buttons.size()) / 2
 	ui.rect(810, top, 574, 900 - top * 2, ui.PLATE)
 	ui.rect(810, top, 84, 5, ui.pop)

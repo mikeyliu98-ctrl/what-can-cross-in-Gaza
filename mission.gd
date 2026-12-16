@@ -843,7 +843,8 @@ func finish():
 
 func action(key):
 	if key.begins_with("ticket"):
-		if key=="ticket_practice": journal.sample_kitchen(self)
+		if key=="ticket_bread" and page=="title": journal.sample_kitchen(self,"bread")
+		elif key=="ticket_practice": journal.sample_kitchen(self)
 		elif key=="ticket_preview" and page=="title": page="try_ride"
 		elif page=="try_ride" and key in ["ticket_pots","ticket_cooks","ticket_cancel"]:
 			page="title"

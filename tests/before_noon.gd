@@ -94,6 +94,44 @@ func resume():
 	check(game.book.sites[2].access==access and game.plan==[0,4,4],"Access and manifest survive the restart")
 	return await choose("play")
 
+func dry_only():
+	# Keep the original plan but remove the ready stock from this truck.
+	# A stale click must not start a clearance request for unusable cargo.
+	var ready=game.book.ids("truck","R")
+	for id in ready: game.book.crates[id].state="storage"
+	var before=game.book.minutes
+	for i in 2: await process_frame
+	check(game.ui.actions.size()==1 and game.ui.actions[0][0]=="leave_now","Only a usable route can take focus on the short route")
+	check(not game.Morning.can_wait(game.book),"A requested split cannot substitute for the transferred cargo")
+	game.action("call_hala")
+	check(game.page=="choice" and game.book.minutes==before and game.book.sites[2].access=="Pending","A dry-only call cannot start the wait")
+	game.book.transfer()
+	check(game.Morning.can_wait(game.book),"The call becomes available with ready food aboard")
+
+func kitchen_only():
+	if not await choose("chapter"): return
+	game.events.setup(1,true)
+	for i in 2: press(KEY_LEFT)
+	press(KEY_DOWN)
+	for i in 2: press(KEY_RIGHT)
+	press(KEY_DOWN)
+	for i in 3: press(KEY_LEFT)
+	if not check(game.plan==[0,5,0],"Select only ingredients on the city route"): return
+	if not await choose("load_plan"): return
+	press(KEY_SPACE)
+	if not await drive(1): return
+	if not await choose("present"): return
+	for i in 2: await process_frame
+	check(game.page=="choice" and game.ui.actions.size()==1,"No dry-only north button on the city route")
+	if not await choose("leave_now",KEY_RIGHT): return
+	var c=game.campaign
+	check(game.page=="leg" and c.to_stop==3 and c.eta()=="11:05","Keyboard focus wraps to the useful stop")
+	check(game.events.kitchen_limit(game.book,c.minutes())==5,"The kitchen can accept the full load")
+	game.action("detour")
+	check(c.eta()=="11:45" and game.events.kitchen_limit(game.book,c.minutes())==3,"The call leaves time for three of five receipts")
+	game.action("detour")
+	check(game.book.clock()=="10:34" and c.eta()=="11:05","Reconsidering a call costs no time")
+
 func branch(wait_for_reply):
 	if not await choose("classic_chapter",KEY_UP): return
 	if not check(game.page=="plan" and game.book.minutes==590,"Open Before Noon at 09:50"): return
@@ -111,7 +149,10 @@ func branch(wait_for_reply):
 	if not check(game.page=="border","Entry decision required"): return
 	for action in ["present","skip","transfer"]:
 		if not await choose(action): return
+		if action=="skip":
+			check(game.book.entry=="Cleared" and not game.Morning.can_wait(game.book),"Entry clearance alone does not transfer the cargo")
 	if not check(game.page=="choice" and game.book.sites[2].access=="Pending","Both branches reach the same dilemma"): return
+	await dry_only()
 	var minutes=game.book.minutes
 	if wait_for_reply:
 		if not await choose("call_hala",KEY_DOWN): return
@@ -159,9 +200,12 @@ func run():
 		await branch(wait_for_reply)
 		await unload()
 		if failures: break
-	if replies.size()==2:
+	if check(replies.size()==2,"Both branches completed"):
 		check(replies[0][0]==replies[1][0],"Same unfilled request gives the same reply")
 		check(replies[0][1]!=replies[1][1] and replies[0][2]!=replies[1][2],"Sami and Hala each respond to changed circumstances")
+		await title()
+		await kitchen_only()
+		await unload()
 	for path in [journal,journal+".shift"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Before Noon checks ",checks," failures ",failures)

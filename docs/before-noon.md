@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 6** · The first shift, grocery, gate visits, kitchen and next morning’s jobs take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 7** · The first shift, grocery, gate visits, kitchen and next morning’s jobs, plus a dated bakery episode, take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -40,18 +40,18 @@ The beta uses the existing Arabic messages, a written line for Dima and a 5.8-se
 | Sami, Olive kitchen | 5 dry crates | The pump stops at noon. If the kitchen gets supplies in time, you hear about the first pot. |
 | Hala, North gardens | 4 ready-to-eat crates | Her sister can cover the radio for one call. If the truck leaves before the answer, they cannot receive it today. |
 
-The yard has six crates of each type and eight places on the truck. The two requests for ready-to-eat food share the same six crates. The player can reconsider the split after leaving the yard. A warning names the person who will be short.
+The team can only wait for Hala with ready-to-eat food aboard. The yard has six crates of each type and eight places on the truck. The two requests for ready-to-eat food share the same six crates. The player can reconsider the split after leaving the yard. A warning names the person who will be short.
 
 ### Play the same load twice
 
-Take four dry crates for Sami and four ready-to-eat crates for Hala. Leave Rana’s row empty. The direct keyboard test reached cargo entry at 10:09. Clearing it cost 25 minutes. Your driving can change these times.
+Take four dry crates for Sami and four ready-to-eat crates for Hala. Leave Rana’s row empty. The direct keyboard test reached cargo entry at 10:09. The crew took 25 game minutes to transfer the cargo. A separate reply concerns onward movement. Your driving can change these times.
 
 | Decision at 10:34 | What the player sees | What is still open |
 |---|---|---|
 | Leave immediately | Reach Sami at 11:05. Four signatures take 20 minutes. The stove is still on. | Hala cannot meet you. Do you bring her four crates to Rana? |
 | Wait for 65 minutes | Reach Hala at 12:44 on the direct drive. The kitchen has closed. | The dry food stays aboard. You can give Hala all four ready crates or reserve some for Rana. |
 
-For a different dilemma, take **two for Rana, two for Sami and four for Hala**. Wait for Hala. At Cedar, offering Rana four means Hala will be two short. The player sees that warning before committing. There is no perfect order hidden behind a narrow driving challenge.
+For a different dilemma, take **two for Rana, two for Sami and four for Hala**. Wait for Hala. Give Hala four and Rana can still sign for two. The dry goods stay aboard for another shift, and Sami receives none. There is no perfect order hidden behind a narrow driving challenge.
 
 ### What changes in the shot
 
@@ -65,12 +65,12 @@ The chapter ends on three messages and the signed quantities. The log remains av
 
 The first version cut straight from a decision to the runner’s answer. Both buttons felt the same because the player never saw either household. Each choice now sends the truck down a different road, and the player completes the visit at the door.
 
-The grocer’s striped awning joins two halves of a drawing. Match the tickets using **W/S**, or ask the grocer with **H**. Time spent checking an address on the first morning can solve the sketch in advance. Giving the runner a lift leaves a punched ticket behind the gate.
+The grocer’s striped awning joins two halves of a drawing. Match the tickets using **W/S**, or ask the grocer with **H**. A call to compare landmarks on the first morning can solve the sketch in advance. The runner brings a separately packed parcel to the family’s chosen meeting point. The resident at the other gate helps with directions to the stairs he shares with his sister. Giving the runner a lift leaves a punched ticket behind the gate.
 
 | Promise | Road | What the player sees | What remains to do |
 |---|---|---|---|
-| Deliver now | 140 m west | A round 01 above a red door. A parcel lands on the bench as the resident looks over. | Come back tomorrow to check the second address. |
-| Check both homes | 254 m east, then a tight left | A diamond 02 above a green door. A second household plate appears below the first. | Bring the parcel at 18:00. |
+| Deliver now | 140 m west | A round 01 above a red door. A parcel lands on the bench as the resident looks over. | Come back tomorrow to check the shared stairs. |
+| Check directions | 254 m east, then a tight left | A diamond 02 above a green door. His sister’s nameplate appears below the first. | Bring the parcel at 18:00. |
 
 ### Keep the Appointment · playable
 
@@ -110,6 +110,19 @@ Both jobs have [short synthetic Arabic replies](../data/RIDE_AUDIO.md), English 
 **Next design goal** · Give the driver a choice at the wheel. The proposed next chapter asks whether to lend the notebook. Let a fork in the street carry the decision. Show the cost at the junction, leave room to turn around and commit only at the chosen handoff. Keep the route to the closing café available either way.
 
 **Test before expanding** · Watch five new drivers play without coaching. At least four should identify yesterday’s tradeoff, find the right stop and finish a handoff. Repeat on mute. Ask them to point to a physical detail that told them what changed. Measure each route on the M4 Air at matching output resolution. Test cold launch, a warm return and ten continuous minutes. Record the slowest frame, 95th percentile and minimum internal scale. Compare the bus sign, fingertips and seat belt in motion. A Gazan speaker should review the dialogue before recording human performances.
+
+## The Bread Run · A February 2025 side story
+
+**Playable** · Take the job with **J** when Day 4 ends or go straight to **The Bread Run** on the title screen. The two trays of bagged flatbread come from a WFP-supported bakery. The driver works with a local partner. The blue bus stop is a rendezvous with the shelter team. The red awning belongs to the lunch kitchen. The grocer is a neighbour helping the two teams communicate.
+
+| First stop | What that team can do | On the 327 m drive to the other stop |
+|---|---|---|
+| Shelter team, 160 m | Take bread around before collecting water. | Lunch has already gone out. Calling lets people arrange the return trip together. |
+| Kitchen, 167 m | Give out lunch and bread together. | The volunteers have to collect water. With notice, one can arrange for his brother to go while he takes bread around. |
+
+**Space** brakes. **C** asks the grocer to call when the truck is stopped by his awning. **H** assists the optional stop. Driving straight through is valid. Both teams still receive their reserved loads. The response is determined by the order and the call, never by speed or time spent reading. There is no points bonus.
+
+[Research and film notebook](food-assistance.md) · [Arabic voice credits](../data/BREAD_AUDIO.md)
 
 ## Proposed follow-up chapters
 

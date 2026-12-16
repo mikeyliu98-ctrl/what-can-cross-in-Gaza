@@ -416,15 +416,15 @@ func _bells_hud(ui):
 		ui.draw_circle(badge,26.,ui.PLATE,true,-1,true)
 		ui.draw_string(ui.bold,badge+Vector2(-24,9),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,48,25,tint)
 	ui.rect(0,0,1440,60,ui.PLATE)
-	ui.txt("DAY 03    /    08:00      ·      SECOND HOUSEHOLD",51,39,22,ui.pop,ui.bold)
+	ui.txt("DAY 03    /    08:00      ·      THE SHARED STAIRS",51,39,22,ui.pop,ui.bold)
 	ui.rect(0,792,1440,108,ui.PLATE)
 	var cue_line="[Two chimes]    " if ui.game.options["Sound captions"] else ""
 	ui.txt(alert if alert_for>0. else cue_line+"Ring the bell with two marks.",51,856,26,ui.paper,ui.bold)
 	ui.txt("1   /   2     Ring          H     Assist",1044,855,22,ui.pop,ui.bold)
 
 func _arrival_hud(ui):
-	var cost="Second address tomorrow" if red else "First delivery at 18:00"
-	var result="Parcel delivered" if red else "Two households confirmed"
+	var cost="Green gate tomorrow at 08:00" if red else "Red gate pickup at 18:00"
+	var result="Parcel handed over" if red else "Directions checked"
 	if follow_up: cost=("18:00" if red else "Day 3   ·   08:00")+"     /     Both visits complete"
 	ui.rect(0,0,1440,60,ui.PLATE)
 	ui.txt(result.to_upper()+"    /    "+cost,51,39,22,ui.pop,ui.bold)
@@ -520,7 +520,7 @@ func draw(ui):
 		else:
 			prompt="WASD    Drive      Space    Brake      F    Park"
 	elif close:
-		prompt=("E    Deliver the parcel" if red else "E    Check the household plates") if gate else "E    Compare the bus tickets"
+		prompt=("E    Hand over the parcel" if red else "E    Ask about the two plates") if gate else "E    Compare the bus tickets"
 		if follow_up and not red: prompt="E    Find the second bell"
 		if kitchen: prompt="E    Step into the kitchen"
 	else:

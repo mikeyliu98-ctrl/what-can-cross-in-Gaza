@@ -456,8 +456,8 @@ func draw(ui):
 	var clue=last_ring<.70 and ui.game.options["Sound captions"]
 	match j.stage:
 		"kitchen_room":
-			var stock_label="1 sack" if stock==1 else "%d sacks"%stock
-			title+="     ·     "+stock_label+" from your first shift"
+			var stock_label="1 crate" if stock==1 else "%d crates"%stock
+			title+="     ·     "+(stock_label+" signed in" if stock else "Using the kitchen’s own stock")
 			action="E    Inspect the lids" if near_counter(c) else "WASD    Walk up to the pots"
 			if clue: action+="     [Two metal taps]"
 			keys="R    Listen       Tab    To counter       "+keys
@@ -468,7 +468,7 @@ func draw(ui):
 			if clue: action+="     [Two metal taps]"
 			keys="R    Replay       "+keys
 		"van_choice":
-			title+="     ·     Who gets the van?"
+			title+="     ·     The cooks need a lift. One trip left."
 		"dispatch":
 			title+="     ·     "+("Meals on the way" if final_choice=="pots" else "Picking up the cooks")
 			action="Tomorrow’s crew will be short." if final_choice=="pots" else "The hot meals will have to wait."

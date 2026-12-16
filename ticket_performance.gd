@@ -4,7 +4,6 @@ extends RefCounted
 # or save identifiers. The overlay and the city's stats switch are independent.
 const Graphics=preload("res://graphics.gd")
 const FILE="user://ticket-performance.json"
-const KEEP=12
 const GROCERY="Grocery"
 const RED="Red gate"
 const GREEN="Green gate"
@@ -17,7 +16,10 @@ const YARD="Courtyard"
 const PICKUP="Cook pickup"
 const BATCH="First batch"
 const RETURN="Cook return"
-const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW,KITCHEN_RED,KITCHEN_GREEN,COOKING,YARD,PICKUP,BATCH,RETURN]
+const BREAD_BUS="Shelter bread"
+const BREAD_KITCHEN="Kitchen bread"
+const ROUTES=[GROCERY,RED,GREEN,RED_FOLLOW,GREEN_FOLLOW,KITCHEN_RED,KITCHEN_GREEN,COOKING,YARD,PICKUP,BATCH,RETURN,BREAD_BUS,BREAD_KITCHEN]
+const KEEP=14
 
 var visible=false
 var active=false

@@ -268,7 +268,7 @@ func morning(north,detour):
 	if not await choose("ticket_find"): return
 	if not await choose("ticket_verify" if north else "ticket_visit"): return
 	if "--all-chapters" in OS.get_cmdline_user_args():
-		await through_day_four(original_city,origin,time,north,record)
+		await through_bread(original_city,origin,time,north,record)
 		return
 	await unload()
 	await title()
@@ -277,9 +277,9 @@ func morning(north,detour):
 	check(game.journal.record.choice==("verify" if north else "visit"),"Tomorrow’s decision is durable")
 	check(game.journal.record.signed==record.signed and game.journal.record.outcome==result,"Reopening the book preserves the morning")
 
-# Extend the three opening playthroughs into Day 4. Use assisted travel
+# Extend the three opening playthroughs into the bakery story. Use assisted travel
 # between stops here. The steering tests drive and walk each approach.
-func through_day_four(original_city,origin,time,north,record):
+func through_bread(original_city,origin,time,north,record):
 	for follow in [false,true]:
 		await settle()
 		var j=game.journal
@@ -327,8 +327,30 @@ func through_day_four(original_city,origin,time,north,record):
 		press(KEY_E)
 		await settle()
 	if not check(game.journal.stage=="ride_home" and game.journal.record.ride=="done","Day four job done"): return
-	press(KEY_ENTER)
+	# Take the side story from the original wartime streets, with the
+	# dispatch props and free-roam data still present beneath this trip.
+	var relay=record.outcome!="runner"
+	var ending="bus_done" if north else "kitchen_done"
+	press(KEY_J)
 	await settle()
+	if not check(game.journal.stage=="bread_choose" and game.city==original_city,"Keep the original city for the bakery"): return
+	press(KEY_1 if north else KEY_2)
+	for second in [false,true]:
+		await settle()
+		if not check(game.journal.stage=="bread_drive" and game.journal.trip.ride.second==second,"Leave with the right load"): return
+		if relay and second:
+			press(KEY_H)
+			press(KEY_C)
+			await settle()
+			if not check(game.journal.stage=="bread_call","Stop for the grocer"): return
+			press(KEY_W)
+		press(KEY_TAB)
+		press(KEY_E)
+		await settle()
+		if not check(game.journal.stage=="bread_exchange","Reach the receiving partner"): return
+		press(KEY_ENTER)
+	await settle()
+	check(game.journal.stage=="receipt" and game.journal.record.bread==ending,"Record both allocations")
 	press(KEY_ESCAPE)
 	await settle()
 	check(game.page=="letters" and original_city==game.city and not root.disable_3d,"Day one restored")
@@ -338,7 +360,8 @@ func through_day_four(original_city,origin,time,north,record):
 	await unload()
 	await title()
 	if not await choose("tickets"): return
-	if not check(game.journal.stage=="ride_home" and game.journal.record.ride=="done" and game.journal.record.appointment=="done" and game.journal.record.kitchen==("pots" if north else "cooks"),"Restore the van decision and the Day 4 job after reopening"): return
+	if not check(game.journal.stage=="bread_exchange" and game.journal.record.bread==ending and game.journal.trip.ride.called==relay,"Restore the final partner and phone call"): return
+	if not check(game.journal.record.ride=="done" and game.journal.record.appointment=="done" and game.journal.record.kitchen==("pots" if north else "cooks"),"Restore the van decision and the Day 4 job after reopening"): return
 	press(KEY_ESCAPE)
 	check(game.page=="title","Exit to title")
 

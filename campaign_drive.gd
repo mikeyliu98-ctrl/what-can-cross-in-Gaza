@@ -9,6 +9,8 @@ const LEGS={
 }
 const FRACTIONS=[0.,.25,.75,1.]
 const Events=preload("res://campaign_events.gd")
+const Morning=preload("res://before_noon.gd")
+const CALL_DELAY=40
 const APPROACH=66.
 const CUT_SECONDS=2.8
 var active=false
@@ -48,7 +50,7 @@ func begin(g):
 	run_id=Crypto.new().generate_random_bytes(16).hex_encode()
 	g.events.setup(Crypto.new().generate_random_bytes(4).decode_u32(0),g.options["Quiet drive"],g.journal.recent())
 	route_to(g,0,1)
-	start_minutes=preload("res://before_noon.gd").START
+	start_minutes=Morning.START
 
 static func pair(a,b):
 	return IDS[a]+"/"+IDS[b]
@@ -67,11 +69,13 @@ func route_to(g,origin,destination):
 	g.arrived=-1
 
 func minutes():
-	return LEGS[pair(from_stop,to_stop)][0]+(40 if detour else 0)
+	return LEGS[pair(from_stop,to_stop)][0]+(CALL_DELAY if detour else 0)
+
+static func clock(t):
+	return "%02d:%02d"%[t/60,t%60]
 
 func eta():
-	var t=start_minutes+minutes()
-	return "%02d:%02d"%[t/60,t%60]
+	return clock(start_minutes+minutes())
 
 func cost():
 	return LEGS[pair(from_stop,to_stop)][1]
@@ -140,22 +144,38 @@ func arrive(g):
 
 func prepare_offer(g):
 	var i=g.arrived
-	var available=g.Manifest.available(g,i)
-	if available<=0:
-		g.give_count=0
-		return
+	g.give_count=offer(g,i,g.Manifest.available(g,i))
+
+static func offer(g,i,available):
+	if available<=0: return 0
 	var reserved=g.plan[i]-g.book.sites[i].received
-	g.give_count=available if i==0 or reserved<=0 else mini(reserved,available)
+	return available if i==0 or reserved<=0 else mini(reserved,available)
+
+# What the partners could sign if we keep the suggested quantities and
+# continue to Cedar. The call, encounters and receipts are still uncommitted.
+static func preview(g,wait):
+	var b=g.book
+	if b.entry!="Cleared" or b.sites[2].access!="Pending": return {}
+	if wait and not Morning.can_wait(b): return {}
+	var ready=b.ids("truck","R").size()
+	var dry=b.ids("truck","D").size()
+	var destination=5 if wait else (3 if dry else 2)
+	var delay=(b.INLAND_DELAY if wait else 0)+LEGS[pair(1,destination)][0]
+	var sami=offer(g,1,Events.kitchen_limit(b,delay)) if destination==3 else 0
+	var hala=offer(g,2,mini(ready,b.sites[2].need-b.sites[2].received)) if wait else 0
+	var rana=mini(ready-hala,b.sites[0].need-b.sites[0].received)
+	return {"destination":destination,"eta":clock(b.minutes+delay),"suggested":[rana,sami,hala],
+		"held":{"R":ready-hala-rana,"D":dry-sami}}
 
 func choose(g,wait):
-	if g.page!="choice" or g.book.sites[2].access!="Pending": return
+	if g.page!="choice": return
+	var choice=preview(g,wait)
+	if choice.is_empty(): return
 	if wait:
 		g.book.inland()
 	else:
-		g.book.update(2,"Closed","My sister has left the radio. Try again tomorrow.","")
-		g.book.record.append("Left before Hala’s reply.")
-	var destination=5 if wait else (3 if g.book.ids("truck","D") else 2)
-	route_to(g,1,destination)
+		Morning.leave_now(g.book)
+	route_to(g,1,choice.destination)
 	g.page="leg"
 
 func can_continue(g):
@@ -247,7 +267,7 @@ static func valid(data):
 	if not d.get("verified",false) is bool: return false
 	if d.get("verified",false) and not (d.from=="olive" or (d.to=="olive" and d.detour and d.parked)): return false
 	if d.parked and d.paid!=3 or d.detour and d.to!="olive" or d.assist and d.paid<2: return false
-	if data.book.minutes<d.start+floori((LEGS[key][0]+(40 if d.detour else 0))*FRACTIONS[d.paid]): return false
+	if data.book.minutes<d.start+floori((LEGS[key][0]+(CALL_DELAY if d.detour else 0))*FRACTIONS[d.paid]): return false
 	if (d.to=="entry")!=(data.book.entry=="Pending"): return false
 	if not Events.valid_pending(data): return false
 	if d.events.event!="" and d.events.outcome=="":
