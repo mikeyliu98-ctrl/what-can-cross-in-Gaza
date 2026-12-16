@@ -50,6 +50,8 @@ static func _notebook(ui,note,driver):
 		else "At six the tea was still hot at the red gate.",89,182,23,INK)
 	ui.txt("We gave the cook a lift back to his stove." if note.kitchen=="pots"
 		else "We got hot soup to the breakfast table.",89,221,23,INK)
+	if note.has("tea"):
+		ui.txt("One glass each under the striped awning." if note.tea=="shop" else "Sami found glasses for the last of the tea.",89,260,23,INK)
 	ui.txt("FEBRUARY 2025     /     BREAD",89,299,18,Color("974124"),ui.bold)
 	var memory=_bread(note)
 	for i in memory.size(): ui.txt(memory[i],89,338+39*i,23,INK)

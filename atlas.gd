@@ -29,6 +29,7 @@ const PAGE_SIZE=9
 const PLACE_ROWS=Rect2(962,132,440,51*PAGE_SIZE)
 var directory=false
 var shopping=false
+const MARKET=Rect2(23,15,126,49)
 const SHOPS=Rect2(157,15,105,49)
 const SHOP_ROWS=Rect2(962,144,440,69*6)
 var directory_page=0
@@ -435,6 +436,7 @@ func click(p):
 		elif landmarks: city.select_site(row)
 		else: city.select(row)
 		reveal(city.pin)
+	elif MARKET.has_point(p): city.street.visit(city)
 	elif SHOPS.has_point(p): toggle_shops()
 	elif BROWSE.has_point(p): toggle_directory()
 	elif TAB_MODE.has_point(p): toggle_sites()
@@ -777,6 +779,7 @@ func distance_label(meters):
 	return "%.1f km"%(meters/1000) if meters>=1000 else "%d m"%roundi(meters)
 
 func map_hint(mouse):
+	if MARKET.has_point(mouse): return city.street.label(city)
 	if START_SHIFT.has_point(mouse):
 		return "Depot    ·    Check the dispatch board for local work"
 	if VISIT.has_point(mouse):
@@ -794,7 +797,8 @@ func draw_map(here):
 	if city.shift_game:
 		draw_shift_map()
 		return
-	text("GAZA CITY",34,50,30,pale,title)
+	button(MARKET,"Market   T")
+	box(MARKET.position.x,MARKET.position.y,4,MARKET.size.y,amber)
 	button(SHOPS,"Journal  S" if shopping else "Shops   S")
 	box(SHOPS.position.x,SHOPS.position.y,4,SHOPS.size.y,cyan)
 	button(VISIT,"Al-Ahli   /   U")
@@ -1220,7 +1224,7 @@ func _draw():
 		draw_string(bold,Vector2(334,841),hint,HORIZONTAL_ALIGNMENT_CENTER,772,20,pale)
 		return
 	draw_radar(here)
-	draw_heading(here)
+	if not (city.mounted and city.cab_view and not Input.is_physical_key_pressed(KEY_Q)): draw_heading(here)
 	box(38,35,327,76,panel)
 	text(city.walks[city.nearest][0].to_upper(),56,73,30,pale,title)
 	text("EXPLORE     /     "+city.LIGHTS[city.daylight].to_upper()+"     ·     L",56,98,17,muted,bold)
@@ -1233,7 +1237,7 @@ func _draw():
 		draw_string(title,Vector2(1262,837),str(roundi(absf(city.velocity)*3.6)),HORIZONTAL_ALIGNMENT_RIGHT,59,46,pale)
 		text("km/h",1330,832,18,muted,bold)
 	var hint="WASD   Walk      Shift   Run      F   Call truck      Mouse or arrows   Look"
-	if city.mounted: hint="W / S   Drive or reverse      A / D   Steer      Space   Brake      F   Get out"
+	if city.mounted: hint="WASD   Drive     Space   Brake     V   Cab     Q   Rear     X   Horn     F   Get out"
 	elif city.speaking_to>=0: hint="E   Listen to "+city.NAMES[city.speaking_to]
 	elif here.distance_to(city.pins[city.nearest])<=14: hint="E   Read "+city.player.identity.first_name()+"’s journal    /    "+city.walks[city.nearest][3]+"       ·       Shift   Run       F   Truck"
 	elif city.truck.visible and city.player.position.distance_to(city.truck.position)<5: hint="F   Enter truck"
@@ -1254,8 +1258,19 @@ func _draw():
 		elif city.doorway.is_empty() and city.speaking_to<0: hint=("Follow the blue line on your map" if not city.guide.path.is_empty() else "Follow the compass") + "      ·      R   Pause walk"
 	elif not city.mounted and city.doorway.is_empty() and here.distance_to(city.pins[city.nearest])<=14. and city.speaking_to<0:
 		hint="E   Read journal      ·      R   Walk this story      ·      M   Atlas"
+	var local_hint=false
+	if not city.mounted:
+		var incidental=city.district_life.prompt(city)
+		if incidental and city.speaking_to<0 and not city.guide.at_stop(here): hint=incidental
+		var local=city.street.prompt(city)
+		# Match the order of E actions in city.gd. A direction should
+		# never replace a nearby character, door or memory prompt.
+		if local.begins_with("E ") or (local and not (hint.begins_with("E ") or hint.begins_with("B "))):
+			hint=local
+			local_hint=true
+		city.street.draw(self)
 	if city.by_noticeboard(): hint="Enter   Depot    /    Local work"
 	if city.alert_time>0: hint=city.message
-	if on_walk or city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
+	if local_hint or on_walk or city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
 		box(306,803,828,56,panel)
 		draw_string(bold,Vector2(306,839),hint,HORIZONTAL_ALIGNMENT_CENTER,828,21,pale)

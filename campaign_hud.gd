@@ -40,7 +40,8 @@ static func drive(ui):
 	ui.draw_string(ui.title,center+Vector2(-60,12),str(speed),HORIZONTAL_ALIGNMENT_CENTER,120,59,LIGHT)
 	ui.txt("km/h",1278,790,18,MINT,ui.bold)
 	ui.txt("%.1f L"%g.fuel,1276,821,17,LIGHT,ui.bold)
-	ui.txt("R" if g.speed<-.15 else "D",1293,713,17,COLOR,ui.bold)
+	var gear=g.city.vehicle.gear
+	ui.txt("R" if gear<0 else ("N" if gear==0 else "D%d"%gear),1289,713,17,COLOR,ui.bold)
 	if c.yielding:
 		prompt(ui,"Space    ·    Yield to the cart")
 	elif g.fade>0.:
@@ -56,7 +57,7 @@ static func drive(ui):
 	elif stop==1:
 		prompt(ui,"WASD    Drive      ·      Space    Brake      ·      F    Park")
 	elif absf(g.speed)<.25:
-		prompt(ui,"V   Camera    ·    Hold Q   Rear view    ·    M   Dispatch    ·    Tab   Map")
+		prompt(ui,"V   Cab    ·    Q   Rear    ·    X   Horn    ·    M   Dispatch    ·    Tab   Map")
 	if g.skyline.caption:
 		ui.rect(37,131,300,42,PLATE)
 		ui.txt("[Distant blast, low rumble]",51,159,19,LIGHT,ui.bold)

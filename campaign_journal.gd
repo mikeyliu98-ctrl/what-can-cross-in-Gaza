@@ -47,6 +47,9 @@ func _valid(value)->bool:
 	var appointment=value.get("appointment","")
 	if appointment not in ["","driving","done"]: return false
 	if appointment!="" and not value.get("visited",false): return false
+	if value.has("tea"):
+		if value.tea not in ["shop","kitchen"] or appointment=="": return false
+		if value.tea=="kitchen" and appointment!="done": return false
 	var kitchen=value.get("kitchen","")
 	if kitchen not in ["","drive","inside","choose","pots","cooks"]: return false
 	if kitchen!="" and appointment!="done": return false
@@ -264,6 +267,7 @@ func _arrive(game):
 	var next=record.duplicate(true)
 	if trip.follow_up:
 		next.appointment="done"
+		if record.get("appointment")=="driving" and not next.has("tea"): next.tea="kitchen"
 	else:
 		next.visited=true
 	if next!=record and not _write(next):
@@ -427,6 +431,9 @@ func input(game,e)->bool:
 
 func tick(game,dt)->bool:
 	if not trip: return false
+	if game.street_story.shot>0.:
+		game.ui.queue_redraw()
+		return true
 	if trip.ride: trip.ride.tick(game,dt)
 	elif trip.kitchen: trip.kitchen.tick(game,dt)
 	elif stage in ["drive","gate","arrival","bells"]: trip.tick(game,dt)
@@ -434,6 +441,7 @@ func tick(game,dt)->bool:
 	return true
 
 func draw(ui):
+	if ui.game.street_story.shot>0.: return
 	if stage=="finale":
 		Finale.draw(ui,self)
 	elif trip and (trip.ride or trip.kitchen):

@@ -96,7 +96,7 @@ func _draw():
 			txt("Preparing the streets",105,602,68,paper,title)
 			rect(108,650,1224,4,Color("405555"))
 			rect(108,650,1224*game.city_progress,4,pop)
-			txt("O   Old City      U   Al-Ahli Hospital      D   Depot      G   Graphics",108,707,24,paper)
+			txt("T   Market      O   Old City      U   Al-Ahli Hospital      D   Depot      G   Graphics",108,707,24,paper)
 		"profile": character_menu()
 		"": hud()
 		"impact":
@@ -116,6 +116,8 @@ func _draw():
 				"sources": history()
 				_: dialog()
 
+	game.street_story.draw(self)
+
 func opening():
 	# Two ways into one city. The smaller controls change shared preferences.
 	for x in range(0,1152,3):
@@ -133,7 +135,7 @@ func opening():
 	txt("One truck. Three partners. A promise to call back.",86,390,23,pale)
 	var detail=game.Story.summary(game)
 	_mode("story","Story mode",detail,436)
-	_mode("explore","Explore mode","City atlas    ·    Old City    ·    Al-Ahli Hospital",548)
+	_mode("explore","Explore mode","Street market    ·    Old City    ·    Al-Ahli",548)
 	var prefs=[["profile","Character    /    "+player_name],["settings","Effects & subtitles"]]
 	for i in prefs.size():
 		var r=Rect2(85+260*i,681,244,51)

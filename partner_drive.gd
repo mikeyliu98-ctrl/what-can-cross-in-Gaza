@@ -10,11 +10,27 @@ var cargo
 var elapsed=0.
 var showing_load=false
 
+func payload_kg():
+	# Gameplay estimates, independent of signed quantities. Read the actual
+	# load so a cold restart at the second drop cannot count both batches.
+	if not cargo: return 0.
+	if "pallets" in cargo:
+		var kg=0.
+		for pallet in cargo.pallets:
+			if pallet.visible: kg+=56.
+		return kg
+	match cargo.kind:
+		"return": return 92.
+		"batch": return 82.
+		"pickup": return 20.
+	return 0.
+
 func _take_wheel(c):
 	showing_load=false
 	c.mode=""
 
 func _park(c):
+	c.vehicle.park()
 	_take_wheel(c)
 	var t=c.shift_game.journal.trip
 	var road=t.cue.path

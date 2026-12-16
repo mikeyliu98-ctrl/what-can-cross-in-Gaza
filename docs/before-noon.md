@@ -4,7 +4,9 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 8** · Story mode carries the first morning, grocery, both gate visits, kitchen, next morning’s job and a dated memory through to an illustrated final page. Explore mode keeps its own city journal, local work and optional hospital visit. The longer café walk and notebook errand below remain proposals.
+**Playable in 1.11.0 beta 1** · Story mode carries the first morning, grocery, both gate visits, kitchen, next morning’s job and a dated memory through to an illustrated final page. Explore mode keeps its own city journal, local work and optional hospital visit. The longer café walk and notebook errand below remain proposals.
+
+**The last flask** · On the way to the second gate the grocer asks for tea for the packers. The player can stop and share it with **C** or continue driving and keep it for Sami. The decision changes the kitchen bench, Sami’s reply and the closing page. The choice of tea never changes whether a family receives a delivery. In Explore, a separate walk takes the flask from this stall back to the kitchen.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 

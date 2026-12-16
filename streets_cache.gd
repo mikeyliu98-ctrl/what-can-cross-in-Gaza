@@ -3,7 +3,7 @@ extends RefCounted
 # Precompute the busiest historic blocks during packaging. Store the generated
 # static nodes only. The visitor, actors, physics state and saves stay live.
 # Increment when previously baked geometry would alter visitor access.
-const GEOMETRY_VERSION=3
+const GEOMETRY_VERSION=4
 const ROOT="res://baked_city/"
 const Block=preload("res://block.gd")
 const Landmark=preload("res://landmark.gd")

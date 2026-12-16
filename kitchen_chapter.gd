@@ -81,6 +81,8 @@ func _furnish(c):
 	c.world.add_child(room)
 	room.transform=Roads.pose()
 	room.build(c,stock,meals,lid)
+	var tea=c.shift_game.journal.record.get("tea","")
+	if tea: preload("res://tea_service.gd").tray(room,Vector3(2.94,.837,-2.14),tea=="kitchen",tea=="kitchen")
 	rattle=AudioStreamPlayer3D.new()
 	room.add_child(rattle)
 	rattle.position=room.LIDS[lid]

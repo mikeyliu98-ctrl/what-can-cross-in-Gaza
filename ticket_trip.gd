@@ -59,6 +59,8 @@ func start(g):
 		g.cart.hide()
 		g.engine.stop()
 	var c=g.city
+	c.district_life.helped=g.journal.record.get("tea")=="shop"
+	hood_view=g.campaign.hood_view if not from_title else false
 	c.daylight=0
 	c.world.set_daylight(c.daylight)
 	c.ui.hide()
@@ -82,7 +84,12 @@ func start(g):
 		performance.begin(c,performance.GROCERY)
 	_shop(c)
 
+func payload_kg():
+	if ride: return ride.payload_kg()
+	return 8. if gate and red else 0.
+
 func _spawn(c):
+	c.vehicle.park()
 	var a=cue.path[0]
 	var road=a-cue.path[1]
 	c.heading=atan2(road.x,road.y)
@@ -111,6 +118,7 @@ func look(game,relative:Vector2):
 	c.look=clampf(c.look-relative.y*.0028,-.81,1.18)
 
 func pause(c):
+	c.vehicle.park()
 	c.mode="map"
 	c.velocity=0.
 	c.engine.stop()
@@ -187,6 +195,7 @@ func depart(c,visit:bool,helped:bool,returning:bool=false):
 	else: performance.begin(c,performance.RED if red else performance.GREEN)
 
 func skip_drive(c):
+	c.vehicle.park()
 	# A ride gets the player to the pavement. The interaction still belongs
 	# to the player. Keep the parked truck clear of the doorway and camera.
 	var last=cue.path.size()-1
@@ -279,6 +288,7 @@ func _shot(c):
 
 func finish(g):
 	var c=g.city
+	c.vehicle.park()
 	if ride: ride.cleanup(c)
 	if kitchen: kitchen.cleanup(c)
 	performance.finish()
@@ -558,7 +568,7 @@ func draw(ui):
 	ui.rect(66,794,1308,66,ui.PLATE)
 	ui.txt(alert if alert_for>0. else prompt,96,836,24,ui.paper,ui.bold)
 	var shortcut="Tab   Skip drive" if (gate or kitchen or ride) else "Tab   Sketch"
-	var options="V   View     Q   Rear     " if driving else ""
+	var options="V  Cab    Q  Rear    X  Horn    " if driving else ""
 	var keys=options+shortcut+"    I   Stats    R   Restart    Esc   Exit"
 	ui.draw_string(ui.bold,Vector2(728,835),keys,HORIZONTAL_ALIGNMENT_RIGHT,615,18,ui.pop)
 
@@ -607,7 +617,18 @@ func _shop(c):
 		var display=StaticBody3D.new()
 		store.add_child(display)
 		c.world.collider(display,Vector3(side*1.51,.49,.7),Vector3(1.48,.92,.77))
-	grocer=store.attendant(store,Vector3(.1,.04,.75),PI,3,1,0,false)
+	grocer=preload("res://market_grocer.gd").new()
+	grocer.npc=true
+	grocer.crew=false
+	grocer.carries=false
+	grocer.variant=3
+	grocer.identity.gender=1
+	grocer.identity.style=0
+	grocer.identity.tone=0
+	grocer.position=Vector3(.1,.04,.75)
+	grocer.rotation.y=PI
+	grocer.base_yaw=PI
+	store.add_child(grocer)
 	var fill=OmniLight3D.new()
 	fill.omni_range=4.4
 	fill.light_color=Color("ffddb5")

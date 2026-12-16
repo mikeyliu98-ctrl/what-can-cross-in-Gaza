@@ -3,6 +3,7 @@ extends Node3D
 # Capture nearby geometry from within the street. Reuse the cubemap while
 # walking in the same block, avoiding a six-face render every frame.
 var probe
+var air
 var bulbs=[]
 var check_in=0.
 var previous=-1
@@ -43,6 +44,10 @@ func update(city,p,dt):
 	# while standing still so newly detailed blocks can contribute lights.
 	var stationary=flat.distance_squared_to(last_lamp_check)<1. and last_count==city.live.size()
 	check_in=.65 if stationary else .18
+	# Resuming a chapter can set the same daylight preset again, restoring
+	# the yard defaults. Reapply the street grade without a new capture.
+	if not changed and air and city.world.sky_environment.fog_light_color!=air.tint:
+		air.grade()
 	if city.daylight>=2 and not city.world.wartime:
 		update_lamps(city,p,tier)
 	elif changed:
@@ -57,13 +62,23 @@ func update(city,p,dt):
 	if changed:
 		previous=state
 		previous_tier=tier
+		if not air:
+			air=preload("res://street_air.gd").new()
+			air.setup(city)
+			add_child(air)
+		air.grade()
 		if probe: probe.queue_free()
 		var env=city.world.sky_environment
 		var span=[72.,84.,96.][tier]
-		probe=capture(self,anchor+Vector3.UP*4.,Vector3(span,39,span),env)
-		probe.max_distance=[45.,59.,72.][tier]
+		# The projected box runs from just under the paving to above the
+		# roofs. Keep the capture itself above the truck and shop canopies.
+		probe=capture(self,anchor+Vector3.UP*17.7,Vector3(span,39,span),env)
+		probe.origin_offset=Vector3.DOWN*13.7
+		probe.cull_mask=1 # Architecture and traffic, excluding dust and the cab overlay.
+		probe.intensity=[.88,.84,.91,.96][city.daylight]
+		probe.max_distance=[39.,50.,63.][tier]
 	else:
-		probe.position=anchor+Vector3.UP*4.
+		probe.position=anchor+Vector3.UP*17.7
 
 func update_lamps(city,p,tier):
 	# A bounded nearest list avoids sorting every working light in the

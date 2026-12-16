@@ -304,8 +304,11 @@ func building(row):
 		# Display stock belongs in a non-entry bay. The Old City has its
 		# own souq geometry and wartime shutters must remain visible.
 		var shop=style in [0,2,6]
+		# Story and Explore share the grocer's full-depth awning, shutters
+		# and display. Leave just this street-facing bay to TicketTrip.
+		var grocery=tile_key=="2_3" and building_index==0 and i==0
 		var accent=district[1] if (row_hash+i)%3 else district[2]
-		if not historic and not wartime and not mosque and entry>0:
+		if not grocery and not historic and not wartime and not mosque and entry>0:
 			var cell=length/bays
 			var door=a+dir*entry*cell+UP*.08
 			if shop and kitted: Fronts.shop_door(self,door,dir,outward,cell)
@@ -314,7 +317,7 @@ func building(row):
 				Fronts.display(self,door+dir*adjacent*cell,dir,outward,accent,row_hash%6)
 			elif not shop:
 				Fronts.house(self,door,dir,outward,cell,accent,row_hash+i)
-		if length<5: continue
+		if length<5 or grocery: continue
 		var mid=(a+b)*.5
 		var lip=mid+height
 		if ruin_state==0 and not kitted: slab(lip,dir*(length*.5),UP*.12,outward*.19,CONCRETE)

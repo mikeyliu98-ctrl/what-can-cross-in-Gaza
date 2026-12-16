@@ -6,6 +6,7 @@ const FOLEY=preload("res://hospital/audio/foley.res")
 const SURF=preload("res://data/surf.res")
 const QUIET=-62.
 var clips={}
+var drive=preload("res://driving_audio.gd").new()
 var surf=AudioStreamPlayer.new()
 var room_tone=AudioStreamPlayer.new()
 var birds=AudioStreamPlayer3D.new()
@@ -25,7 +26,11 @@ var heel=false
 var metres=0.
 var last_step_time=-1.
 
+func horn(city)->bool:
+	return drive.horn(city)
+
 func setup(city):
+	drive.setup(city)
 	rng.seed=1841
 	for i in FOLEY.clip_count:
 		clips[FOLEY.get_clip_name(i)]=FOLEY.get_clip_stream(i)
@@ -142,7 +147,7 @@ func fade(source,db,dt):
 func update(city,dt):
 	var indoors=city.room!=null
 	var paused=city.mode in ["map","brief","memory","note"] or (city.mode=="shift" and city.shift_game.page!="")
-	var talking=city.mode=="talk" or (indoors and city.room.speaking>=0)
+	var talking=drive.speaking(city) or city.mode=="talk" or (indoors and city.room.speaking>=0)
 	var avatar=city.truck if city.mounted else city.player
 	var p=city.point(avatar.position)
 	if not paused:
@@ -150,6 +155,7 @@ func update(city,dt):
 		if sampled.distance_squared_to(p)>60.*60. or (check_in<=0 and sampled.distance_squared_to(p)>4.):
 			check_in=.36
 			sample(city,p)
+	drive.update(city,p,coast_range,dt,paused,talking)
 	var loss=7. if talking else 0.
 	if paused: loss=56.
 	elif city.mounted: loss+=5.
@@ -203,5 +209,6 @@ func update(city,dt):
 		traffic.position+=city.pos(pass_along)*dt*8.
 
 func stop():
+	drive.stop()
 	for source in [surf,room_tone,birds,traffic]:
 		source.stop()

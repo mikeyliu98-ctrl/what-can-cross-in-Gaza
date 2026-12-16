@@ -10,13 +10,21 @@ Independent educational game inspired by public reporting. It is not affiliated 
 
 Story mode and local deliveries depict displacement, sudden strikes and non-graphic deaths. Open **Effects & subtitles** before dispatch to disable shake, flashes or sudden sounds separately. Dialogue is always written. Sound captions are optional. Settings persist locally. No payment information is collected. Only the support and report buttons open external pages.
 
-## Two ways to play · 1.10.0 beta 8
+## Two ways to play · 1.11.0 beta 1
 
 **Story mode** opens the truck manifest at 09:50. Change the load with the arrows or press **Return** to drive. Follow Dima’s notebook through the grocery, both gate visits and the kitchen. What you do with one van decides tomorrow’s drive. Afterward, Dima remembers a bread delivery from February 2025. Press **Return** after each handoff to carry on. The last page, **Coffee for Two**, remembers what you delivered and who got a call.
 
-**Explore mode** opens the city atlas. Press **M** to walk, **D** to take local work or **U** to visit Al-Ahli in January 2023. Press **M** at the hospital to return to the atlas or the street where you left off. **Q** on the atlas takes you back to the main menu. You can change your character and effects from the main menu for either mode.
+**Explore mode** opens the city atlas. Press **T** to visit Market Street, **M** to walk, **D** to take local work or **U** to visit Al-Ahli in January 2023. Press **M** at the hospital to return to the atlas or the street where you left off. **Q** on the atlas takes you back to the main menu. You can change your character and effects from the main menu for either mode.
 
 **Returning players** · Select **Story mode → Continue** to pick up the saved truck or notebook. A completed story opens its final page. If an older version left two different mornings, you can inspect either save before deciding which to continue. Confirming a new story replaces the truck at the first successful checkpoint and the notebook at the first morning’s receipts. Explore keeps its own city journal and depot checkpoint. Older single deliveries resume at **Explore mode → D**.
+
+## Market Street · Living City
+
+For a short walk, choose **Explore mode → T**. Approach the grocer under the red, cream and teal awning. Press **E** to borrow the blue flask. Follow the amber marker to Olive Kitchen, walk through the open doors, then press **E** by the pots. Visit the stall again to hear what the grocer remembers. You can leave and come back with the flask. This errand has its own entry in the city journal and leaves your Story choices alone.
+
+In **Story mode**, listen to the grocer on the drive to the **second gate**. Brake under the striped awning and press **C** to share the last tea with the packers. Or carry on to keep it for Sami. Sharing lasts a few seconds. Press **R** to hear the reply again or **W** to drive. Look for the tray on the kitchen’s side bench, listen to Sami, and check Dima’s closing page.
+
+On both routes, slow down to see the vendor with his bicycle, someone sweeping and neighbours passing a ball. Walk up to a neighbour in Explore and use **E** when prompted. These street routines are decorative and allow passage through the characters. Only the nearby groups are active.
 
 ## Before Noon · The first morning
 
@@ -26,7 +34,8 @@ Choose **Story mode**. The crew starts with eight crates ready. Press **Return**
 |---|---|
 | Accelerate, steer and reverse | W, A/D, S |
 | Brake, then park in the gold bay | Space, then F |
-| Switch between chase and forward views | V |
+| Switch between chase view and the cab with working instruments | V |
+| Sound the horn near a neighbour (requires Sudden sounds) | X |
 | Look behind | Hold Q |
 | Rejoin the route when stopped | Delete or Backspace |
 | Open the map or dispatch | Tab or M |
@@ -188,7 +197,11 @@ The game includes 15 three-turn conversations in free roam and 21 dispatch and s
 - Choose **Explore mode → D**, start a delivery, then **Voice notes** on the dispatch board. Use **1**, **2** or **3** to hear a specific site. Press **R** to replay a spoken message and **Esc** to return from voice notes.
 - Under **Effects & subtitles**, switch **Arabic voices** off to mute the recordings. Use **P** in conversation for manual reading. Sound captions are a separate option.
 
+The [street recordings and sound bank](data/STREET_AUDIO.md) include 12 original lines for Adel, Sami and the grocer. Bilingual captions also work with speech off. These voices use Arabic synthesis and still need local review.
+
 ## Performance on Mac
+
+**Air** keeps the cab instruments and proximity indicators, skips the extra rear camera and omits airborne dust. On **Balanced** and **Cinematic**, the mirror uses a small rear camera that updates more often in reverse. Hold **Q** for a full rear view on any profile. The truck responds to load, road surface and braking. The simulation uses fictional weights. Turn off **Camera shake** to remove suspension movement from the camera.
 
 **G** on the atlas or outdoors in free roam cycles three profiles. Use **F3** during a shift. Your choice is saved locally. Press **I** in free roam or during deliveries for frame timing, the upscaler, 3D resolution scale and block counts. A second line shows the latest ten seconds of average FPS, 95th-percentile frame time and worst frame. Opening the map or switching profiles clears the sample. For an M4 MacBook Air, try **Balanced** first and switch to **Air** if frame times are uneven. Cinematic has the highest GPU cost. These recommendations still need timing on a physical Mac.
 
@@ -250,7 +263,7 @@ godot --headless --import
 godot --path .
 ```
 
-For the Mac build, extract `WhatCanCross-1.10.0-beta.8-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.10.0-beta.8-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
+For the Mac build, extract `WhatCanCross-1.11.0-beta.1-macOS-AppleSilicon.zip` (M1 and later) or `WhatCanCross-1.11.0-beta.1-macOS-Intel.zip` (Intel Macs) in Finder and open **What Can Cross.app**. The build is ad hoc signed for local testing. It has no Developer ID signature or Apple notarization. If macOS prevents opening it, run the source project in Godot.
 
 ## First depot delivery
 
@@ -286,7 +299,7 @@ mkdir -p ../build
 godot --headless --import
 godot --rendering-method gl_compatibility --audio-driver Dummy --script tools/bake_city.gd
 godot --headless --import
-godot --headless --export-release macOS ../build/WhatCanCross-1.10.0-macOS.zip
+godot --headless --export-release macOS ../build/WhatCanCross-1.11.0-macOS.zip
 ```
 
 The bake command needs a graphical display because a headless renderer drops repeated objects’ transforms. Generated scenes in `baked_city/` are ignored by Git. Re-run the bake after changing street geometry, materials, landmarks, trees, map data or poses. From a clean source checkout the game generates streets on demand. After changing background outfits or motion data, rebuild the crowd library with `godot --headless --script tools/bake_people.gd` before baking streets.
@@ -309,6 +322,9 @@ Run after import. A failing assertion gives a nonzero exit status.
 The steering test drives both branches under keyboard input and checks actual parking. The gate driving test steers four routes, switches cameras, parks, walks and knocks. Appointment tests cover upgrades, interrupted writes, both appointments, mouse and keyboard interaction, sound settings and the local frame report. Run the streaming test with a display to exercise background loads. The headless test uses synchronous loads to avoid a Godot 4.6 dummy renderer race. The road test sweeps truck clearance across streets and turns. The matrix covers all 116 nonempty manifests, both calls, both travel modes and 100 seeds. Fixed simulation rates test game logic. They do not measure display performance.
 
 ```sh
+for test in vehicle_motion vehicle_cab district_detail district_life street_cycle driving_audio light_cycle living_city; do
+    godot --headless --fixed-fps 60 --script "tests/$test.gd" || exit 1
+done
 godot --headless --fixed-fps 60 --script tests/story.gd
 godot --headless --fixed-fps 60 --script tests/explore_visit.gd
 for rate in 10 30 60; do

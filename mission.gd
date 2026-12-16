@@ -38,6 +38,7 @@ var skyline=preload("res://skyline_event.gd").new()
 var campaign=preload("res://campaign_drive.gd").new()
 var events=preload("res://campaign_events.gd").new()
 var journal=preload("res://campaign_journal.gd").new()
+var street_story=preload("res://street_story.gd").new()
 var journal_saved=false
 const Story=preload("res://story_flow.gd")
 var depot_finished=false
@@ -116,8 +117,6 @@ func _ready():
 	add_child(speech)
 	add_child(audio)
 	add_child(engine)
-	engine.stream = sound(56,0.5,true)
-	engine.volume_db = -25
 	add_child(ui)
 	ui.game=self
 	if city:
@@ -491,6 +490,7 @@ func drive_toggle():
 			tell("Find more room to park.")
 			return
 		speed=0.
+		city.vehicle.park()
 		driving=false
 		city.mounted=false
 		player.visible=true
@@ -543,28 +543,18 @@ func drive(dt):
 	var weight = 0
 	for id in book.ids("truck"):
 		weight += book.cargo[id[0]].mass
-	var drag = 1.0+weight/200.0
 	var input = axis(KEY_W,KEY_S)
 	var brake = Input.is_physical_key_pressed(KEY_SPACE)
 	var old = speed
-	var accel = 14.0 if brake else (3.4 if not input else 4.5)
-	var limit=9.5
+	var vehicle=city.vehicle
 	if campaign.active:
-		# A lower reverse gear and progressive steering for the keyboard.
-		limit=4.8 if input<0 else 14.5
-		accel=17. if brake else (3.1 if not input else 5.2)
-		if campaign.yielding and (input>0 or speed>0.):
-			brake=true
-			accel=17.
-		elif not brake and input*speed<0: accel=12.
-	speed = move_toward(speed,0 if brake else input*limit,dt*accel/drag)
+		vehicle.steer=campaign.steer
+		if campaign.yielding and (input>0 or speed>0.): brake=true
+	vehicle.sample(city,options["Camera shake"])
+	var turn=vehicle.advance(dt,speed,input,brake,axis(KEY_A,KEY_D),weight,vehicle.STORY if campaign.active else vehicle.LOCAL)
+	speed=vehicle.speed
+	if campaign.active: campaign.steer=vehicle.steer
 	var p=truck.position
-	var turn=axis(KEY_A,KEY_D)*minf(1.,absf(speed)/3.)*signf(speed)*dt*1.14
-	if campaign.active:
-		var wheel=axis(KEY_A,KEY_D)
-		campaign.steer=move_toward(campaign.steer,wheel,dt*(6.4 if wheel else 9.))
-		var rate=lerpf(1.16,.60,clampf((absf(speed)-5.)/9.,0.,1.))
-		turn=campaign.steer*minf(1.,absf(speed)/3.)*signf(speed)*dt*rate
 	var proposed=truck.rotation.y+turn
 	if turn and city.clear_at(p,1.28,3.62,proposed,true):
 		truck.rotation.y=proposed
@@ -586,7 +576,6 @@ func drive(dt):
 	player.position=truck.position
 	var delta = truck.position.distance_to(p)
 	if campaign.active:
-		world.brake_lenses.emission_enabled=brake or input*old<0.
 		campaign.tick(self,city.point(truck.position),RoadGuide.trace(self))
 	else:
 		fuel = maxf(0,fuel-delta*0.047)
@@ -598,6 +587,7 @@ func drive(dt):
 		speed=0
 		book.record.append("Fuel exhausted. Dispatch stopped the movement.")
 		finish()
+	vehicle.present(city,speed)
 	for w in world.tires:
 		w.rotation.x-=speed*dt/0.55
 	for id in book.ids("truck"):
@@ -712,8 +702,9 @@ func camera_pose():
 		cam.look_at(truck.to_global(Vector3(-2,3.5,-5)))
 	elif driving:
 		cam.fov=61.+(4.*smoothstep(4.,14.,absf(speed)) if campaign.active else 0.)
-		if campaign.active and campaign.cab_view(cam,truck,
-				campaign.hood_view and page!="passage",page=="" and Input.is_physical_key_pressed(KEY_Q)):
+		var rear=page=="" and Input.is_physical_key_pressed(KEY_Q)
+		if campaign.cab_view(cam,truck,campaign.hood_view and page=="",rear):
+			city.ride_camera(not rear,speed)
 			return
 		var pivot=truck.position+Vector3.UP*2.7
 		var lift=events.chase_lift() if campaign.active else 0.
@@ -722,6 +713,7 @@ func camera_pose():
 		var hit=get_world_3d().direct_space_state.intersect_ray(query)
 		cam.position=eye if hit.is_empty() else hit.position.move_toward(pivot,.18)
 		cam.look_at(truck.to_global(Vector3(0,1.12,-6)))
+		if page=="": city.ride_camera(false,speed)
 	elif not overhead:
 		cam.fov=62
 		var pivot=player.position+Vector3.UP*1.52
@@ -772,6 +764,7 @@ func update_cargo_pause():
 
 func _physics_process(dt):
 	if campaign.active and city: skyline.tick(self,dt)
+	street_story.tick(self,dt)
 	if page=="tickets" and journal.tick(self,dt): return
 	if campaign.active:
 		campaign.saved_flash=maxf(0.,campaign.saved_flash-dt)
@@ -807,23 +800,8 @@ func _physics_process(dt):
 			drive(dt)
 		else:
 			walk(dt)
-	if driving and page=="":
-		if campaign.active:
-			# The motor climbs and drops through three gears. Smooth the
-			# transition so letting go of a key never snaps to idle.
-			var v=absf(speed)
-			var rpm=1.+v*.16 if v<5. else (1.22+(v-5.)*.122 if v<10. else 1.36+(v-10.)*.10)
-			if Input.is_physical_key_pressed(KEY_W): rpm+=.075
-			engine.pitch_scale=lerpf(engine.pitch_scale,rpm,1.-exp(-dt*7.))
-			engine.volume_db=lerpf(-28.,-23.,minf(1.,v/14.5))
-		else:
-			engine.pitch_scale=1+abs(speed)*0.08
-			engine.volume_db=-25.
-		if not engine.playing:
-			engine.play()
-	else:
-		if campaign.active: world.brake_lenses.emission_enabled=false
-		engine.stop()
+	if campaign.active and (not driving or page!=""):
+		world.brake_lenses.emission_enabled=false
 	var capture=page=="" and (driving or not overhead)
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if capture else Input.MOUSE_MODE_VISIBLE
 	sync_speech()
@@ -1116,6 +1094,14 @@ func action(key):
 	ui.queue_redraw()
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and city:
+		if e.physical_keycode==KEY_X and ((page=="" and driving and city.mode=="shift") or (page=="tickets" and city.mounted and city.mode=="")):
+			city.horn()
+			get_viewport().set_input_as_handled()
+			return
+		if page=="tickets" and street_story.input(self,e.physical_keycode):
+			get_viewport().set_input_as_handled()
+			return
 	if page=="tickets" and journal.input(self,e):
 		get_tree().root.set_input_as_handled()
 		return
@@ -1216,7 +1202,7 @@ func _input(e):
 		return
 	match k:
 		KEY_V:
-			if campaign.active and driving: campaign.hood_view=not campaign.hood_view
+			if driving: campaign.hood_view=not campaign.hood_view
 			else: overhead=not overhead
 		KEY_M,KEY_ESCAPE,KEY_TAB:
 			page="board"

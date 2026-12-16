@@ -82,6 +82,7 @@ var shift_era=false
 var heading=0.0
 var look=-.14
 var velocity=0.0
+var vehicle=preload("res://vehicle_motion.gd").new()
 var mounted=false
 var truck
 var intro=true
@@ -97,6 +98,12 @@ var show_hud=true
 var nearby_roads={}
 var engine=AudioStreamPlayer.new()
 var time=0.0
+var district_detail=preload("res://district_detail.gd").new()
+var district_life=preload("res://district_life.gd").new()
+var cycle=preload("res://street_cycle.gd").new()
+var cab=preload("res://vehicle_cab.gd").new()
+var street=preload("res://market_street.gd").new()
+var cab_view=false
 var soundscape=preload("res://city_audio.gd").new()
 var foot=AudioStreamPlayer.new()
 var wind=AudioStreamPlayer.new()
@@ -127,6 +134,7 @@ func _ready():
 		return
 	progress.load(journal_path)
 	guide.setup(progress)
+	street.setup(self)
 	var stored=progress.get_value("exploration","conversations",{})
 	if stored is Dictionary: memories=stored
 	auto_reply=progress.get_value("exploration","auto_reply",true)!=false
@@ -149,6 +157,7 @@ func _ready():
 		pins.append(Vector2(item[1],item[2]))
 	add_child(world)
 	world.lighting(true)
+	world.add_child(district_detail)
 	noticeboard=preload("res://dispatch_sites.gd").new()
 	world.add_child(noticeboard)
 	noticeboard.street_notice(self,preload("res://dispatch_route.gd").new())
@@ -201,6 +210,7 @@ func _ready():
 	camera.near=.04
 	camera.far=graphics.horizon()
 	add_child(camera)
+	camera.add_child(cab)
 	add_child(marker)
 	world.cylinder(marker,0,2.1,0,.13,.24,"f4c77c",4,0).rotation.x=PI
 	world.cylinder(marker,0,2.34,0,.13,.24,"f4c77c",4,0)
@@ -209,8 +219,6 @@ func _ready():
 	latch.volume_db=-12.
 	add_child(wind)
 	add_child(engine)
-	engine.stream=motor_loop()
-	engine.volume_db=-28
 	soundscape.setup(self)
 	ui.city=self
 	add_child(ui)
@@ -248,7 +256,10 @@ func restore_target():
 			if pin.is_equal_approx(Landmark.approach(sites[i],sites[i].approach)):
 				select_site(i)
 				break
-		if site_index<0 and places.selected<0 and not shops.restore(self,custom): set_pin(custom)
+		# This is a walk-in doorway. Snapping it to the nearest road loses
+		# the last turn on a cold restart while carrying the flask.
+		if site_index<0 and places.selected<0 and not street.targets_kitchen(self,custom) and not shops.restore(self,custom):
+			set_pin(custom)
 	else:
 		select(nearest)
 	guide.restore(progress,destination)
@@ -356,6 +367,7 @@ func start_shift():
 
 func begin_shift(game):
 	shift_game=game
+	district_life.helped=false
 	shift_daylight=daylight
 	noticeboard.hide()
 	shift_era=world.wartime
@@ -402,6 +414,7 @@ func resume_shift(board=false):
 
 func release_shift(cancelled=false):
 	shift_game=null
+	district_life.helped=street.status=="returned"
 	ui.show()
 	places.process_mode=Node.PROCESS_MODE_INHERIT
 	places.show()
@@ -463,23 +476,6 @@ func cycle_light():
 	world.set_daylight(daylight)
 	save_place()
 	ui.queue_redraw()
-
-func motor_loop():
-	# Integer frequencies join seamlessly over one second of idling.
-	var pcm=PackedByteArray()
-	pcm.resize(44100)
-	for i in 22050:
-		var t=TAU*i/22050
-		var cycle=t*46+.055*sin(2*t)
-		var pulse=.36*sin(cycle)+.2*sin(cycle*2)+.08*sin(cycle*4)+.04*sin(cycle*7)
-		pcm.encode_s16(i*2,int(32000*pulse*(.83+.14*sin(t*23))))
-	var wave=AudioStreamWAV.new()
-	wave.format=AudioStreamWAV.FORMAT_16_BITS
-	wave.mix_rate=22050
-	wave.data=pcm
-	wave.loop_end=22050
-	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	return wave
 
 func ocean():
 	var st=SurfaceTool.new()
@@ -600,6 +596,7 @@ func tile_distance(k,p):
 	return d.max(Vector2.ZERO).length()
 
 func stream(p,immediate=false,background=false):
+	district_detail.update_view(self,p)
 	var current=Vector2i((p/CELL).floor())
 	if current!=cell or immediate or stream_anchor.distance_squared_to(p)>64.:
 		stream_anchor=p
@@ -1227,6 +1224,21 @@ func leave_room(crossing=false):
 	alert_time=0.
 	close_map()
 
+func horn():
+	if soundscape.horn(self):
+		district_life.horn(self)
+		cycle.horn(self)
+
+# All driving modes share the truck's suspension. Apply after chase collision
+# or the cab pose has been computed, never to the collision body.
+func ride_camera(in_cab:bool,speed:float):
+	if in_cab:
+		cab.drive(truck,speed,vehicle.steer,graphics.tier,get_physics_process_delta_time())
+	elif cab.visible: cab.hide()
+	if not shake or (shift_game and not shift_game.options["Camera shake"]): return
+	camera.position+=camera.basis*vehicle.camera_offset()
+	camera.rotate_object_local(Vector3.BACK,vehicle.camera_roll())
+
 func _input(e):
 	if mode=="hospital": return
 	if shift_game and mode in ["shift","brief"]: return
@@ -1364,6 +1376,9 @@ func _input(e):
 		cycle_light()
 		return
 	if mode=="map":
+		if k==KEY_T:
+			street.visit(self)
+			return
 		if k==KEY_O:
 			select_site(4)
 			travel()
@@ -1398,21 +1413,28 @@ func _input(e):
 		match k:
 			KEY_M,KEY_ESCAPE: atlas()
 			KEY_F: toggle_truck()
+			KEY_X:
+				if mounted: horn()
 			KEY_V:
-				if not mounted: first_person=not first_person
+				if mounted: cab_view=not cab_view
+				else: first_person=not first_person
 			KEY_B: enter_room()
 			KEY_H: show_hud=not show_hud
 			KEY_E:
+				if not mounted and street.interact(self): return
 				if not mounted and guide.at_stop(point(player.position)):
 					read_memory()
 				elif not mounted and speaking_to>=0:
 					listen()
+				elif not mounted and district_life.interact(self): return
 				elif not mounted and point(player.position).distance_to(pins[nearest])<=14:
 					open_note(nearest)
 				elif not mounted and not doorway.is_empty(): enter_room()
 
 func _physics_process(dt):
 	if ui.city==null or mode=="hospital": return
+	# Maintain the driveline on physics ticks, even between rendered frames.
+	soundscape.update(self,dt)
 	if room:
 		if gate:
 			camera.position=room.position+room.eye
@@ -1429,14 +1451,6 @@ func _physics_process(dt):
 	marker.rotation.y=time
 	var avatar=truck if mounted else player
 	var previous=avatar.position
-	if mounted and mode=="":
-		if not engine.playing: engine.play()
-		var speed=absf(velocity)
-		var revs=.88+minf(speed,5)*.11+fmod(speed,5)*.07
-		engine.pitch_scale=lerpf(engine.pitch_scale,revs,minf(1,dt*4))
-		engine.volume_db=-28+speed*.45
-	elif engine.playing:
-		engine.stop()
 	if mode=="brief": return
 	if mode=="shift":
 		if shift_game.page in ["","board","loading_film","plan"]:
@@ -1486,8 +1500,10 @@ func _physics_process(dt):
 		if mounted:
 			var gas=axis(KEY_W,KEY_S)
 			var brake=Input.is_physical_key_pressed(KEY_SPACE)
-			velocity=move_toward(velocity,0 if brake else gas*(15 if gas>0 else 6),dt*(14 if brake else 4.1))
-			var turn=axis(KEY_A,KEY_D)*minf(1,absf(velocity)/3)*signf(velocity)*dt*1.43
+			var trip=shift_game.journal.trip if shift_game and shift_game.page=="tickets" else null
+			vehicle.sample(self,shift_game.options["Camera shake"] if trip else shake)
+			var turn=vehicle.advance(dt,velocity,gas,brake,axis(KEY_A,KEY_D),trip.payload_kg() if trip else 0.,vehicle.CITY)
+			velocity=vehicle.speed
 			drive_yaw+=turn
 			if turn!=0 and not clear_at(truck.position,1.26,3.57,drive_yaw,true): drive_yaw-=turn
 			truck.rotation.y=drive_yaw
@@ -1496,6 +1512,7 @@ func _physics_process(dt):
 			for tire in world.tires:
 				tire.rotation.x-=velocity*dt/.55
 		else:
+			if vehicle.active: vehicle.park()
 			var v=Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(UP,heading)
 			var pace=6.1 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.64
 			if v.length()>.1:
@@ -1508,6 +1525,7 @@ func _physics_process(dt):
 			avatar.position=previous
 			velocity=0
 			caution("Edge of the walking map   /   M  Choose another street")
+		if mounted: vehicle.present(self,velocity)
 	var here=point(avatar.position)
 	locate_interactions(here)
 	guide.update(here,pin)
@@ -1515,8 +1533,14 @@ func _physics_process(dt):
 	marker.position=pos(goal,marker.position.y)
 	marker.visible=show_hud and here.distance_to(goal)>(2. if guide.active>=0 else 6.) and here.distance_to(goal)<110
 	update_nearest(here)
-	if mounted and shift_game and shift_game.page=="tickets":
-		if shift_game.campaign.cab_view(camera,truck,shift_game.journal.trip.hood_view,Input.is_physical_key_pressed(KEY_Q)):
+	if mounted:
+		var hood=cab_view
+		if shift_game and shift_game.page=="tickets":
+			hood=shift_game.journal.trip.hood_view
+		var rear=Input.is_physical_key_pressed(KEY_Q)
+		if preload("res://campaign_drive.gd").cab_view(camera,truck,hood,rear):
+			ride_camera(hood and not rear,velocity)
+			if show_hud: ui.queue_redraw()
 			return
 	var pivot=avatar.position+UP*(2.7 if mounted else 1.52)
 	var basis_view=Basis(UP,heading)*Basis(Vector3.RIGHT,look)
@@ -1537,6 +1561,7 @@ func _physics_process(dt):
 	if shake and not mounted and mode=="":
 		camera.position.y+=sin(player.phase*2)*.019*minf(1,player.velocity.length()/3)
 	camera.basis=basis_view
+	if mounted: ride_camera(false,velocity)
 	if show_hud or mode=="talk" or graphics.stats: ui.queue_redraw()
 
 func step_sound(pace):
@@ -1684,7 +1709,9 @@ func _exit_tree():
 
 func _process(dt):
 	if ui.city==null or mode=="hospital": return
-	soundscape.update(self,dt)
+	street.tick(self,dt)
+	district_life.tick(self,dt)
+	cycle.tick(self,dt)
 	if shift_game and shift_game.page=="tickets" and mode in ["","note"] and shift_game.journal.trip:
 		shift_game.journal.trip.performance.sample(self,dt)
 	if mode in ["map","brief"]:

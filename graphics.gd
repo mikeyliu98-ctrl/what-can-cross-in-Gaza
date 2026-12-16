@@ -87,9 +87,25 @@ func apply(city):
 	# rest of the block. The hospital sets its own shorter distances.
 	sun.directional_shadow_max_distance=[48.,72.,88.][tier]
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1=.24
 	sun.directional_shadow_blend_splits=tier!=0
-	sun.shadow_blur=[1.,1.24,1.6][tier]
+	if hospital:
+		sun.directional_shadow_split_1=.24
+		sun.shadow_blur=[1.,1.24,1.6][tier]
+	else:
+		# Keep the cab and the next crossing in the near split. Smaller
+		# normal offsets hold feet, wheel edges and thin rails to the ground.
+		sun.directional_shadow_split_1=[.30,.27,.23][tier]
+		sun.directional_shadow_fade_start=.76
+		sun.shadow_bias=.023
+		sun.shadow_normal_bias=.55
+		sun.shadow_blur=[1.,1.1,1.3][tier]
+		if forward:
+			# Limit broad halos along facades while keeping the joints
+			# between stones, door frames and the curb locally shaded.
+			env.ssao_radius=.94
+			env.ssao_intensity=2.1
+			env.ssao_power=1.48
+			env.ssao_detail=.72
 	# Moving through streamed geometry invalidates the voxel lighting.
 	# Use the coastal sky, local reflection volumes and shaded surfaces
 	# outside. The hospital has its own baked field and planar mirror.
