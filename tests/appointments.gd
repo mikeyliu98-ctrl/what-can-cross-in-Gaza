@@ -38,7 +38,10 @@ func launch():
 	root.add_child(game)
 	current_scene=game
 	await settle()
-	game.action("tickets")
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.page=="story_book" and not game.ui.actions.is_empty() and game.ui.actions[0][0]=="tickets","Story offers the saved appointment first"): return
+	press(KEY_ENTER)
 	await settle()
 
 func unload():
@@ -91,17 +94,6 @@ func driving(follow_up):
 	if game.page!="tickets" or j.stage!="gate" or not j.trip or not game.city: return false
 	return j.trip.follow_up==follow_up and j.trip.red==(red if follow_up else not red) and game.city.mounted
 
-func select_replay(action):
-	var ui=game.ui
-	for i in ui.actions.size():
-		if ui.focus>=ui.actions.size() or ui.actions[ui.focus].is_empty(): break
-		if ui.actions[ui.focus][0]==action:
-			press(KEY_ENTER)
-			await settle()
-			return true
-		press(KEY_DOWN)
-	return check(false,"Missing replay button "+action)
-
 func fail_save(key,stage):
 	# A regular file cannot also contain a directory. This exercises the
 	# real write failure without changing the existing save or permissions.
@@ -119,6 +111,9 @@ func fail_save(key,stage):
 func depart():
 	var j=game.journal
 	if not check(j.stage=="receipt" and saved(""),"Reopen the original first visit"): return
+	if not check(not game.ui.actions.is_empty() and game.ui.actions[0][0]=="ticket_continue" and
+			not game.ui.actions.any(func(a): return a[0] in ["ticket_drive","ticket_revisit"]),
+			"Continue to the next visit without replay buttons"): return
 	game.action("ticket_revisit")
 	if not check(j.stage=="receipt" and saved(""),"Cannot replay a visit before it happens"): return
 	await fail_save(KEY_ENTER,"receipt")
@@ -171,10 +166,16 @@ func replays():
 	var original=j.record.duplicate(true)
 	game.action("ticket_continue")
 	if not check(j.stage=="receipt" and saved("done"),"Cannot schedule a finished appointment twice"): return
-	if not await select_replay("ticket_revisit"): return
+	if not check(not game.ui.actions.is_empty() and game.ui.actions[0][0]=="ticket_kitchen" and
+			not game.ui.actions.any(func(a): return a[0] in ["ticket_drive","ticket_revisit"]),
+			"The completed ticket leads to the kitchen"): return
+	# Exercise the legacy replay paths directly to prove old receipts stay idempotent.
+	game.action("ticket_revisit")
+	await settle()
 	await complete(true)
 	if failures: return
-	if not await select_replay("ticket_drive"): return
+	game.action("ticket_drive")
+	await settle()
 	if not check(driving(false) and saved("done"),"Replay the original route without undoing the appointment"): return
 	press(KEY_TAB)
 	await settle()

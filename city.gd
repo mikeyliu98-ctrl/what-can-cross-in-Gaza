@@ -72,6 +72,9 @@ var mode="map"
 # Dispatch borrows this scene's avatar, truck, camera, street stream and atlas.
 # The same scene can be opened from the title or joined from a walking visit.
 var shift_game
+const HOSPITAL="res://hospital/visit.tscn"
+var hospital
+var hospital_return=""
 var noticeboard
 var brief_from_street=false
 var shift_daylight=0
@@ -255,6 +258,84 @@ func dispatch_yard():
 
 func by_noticeboard():
 	return mode=="" and not mounted and player.position.distance_squared_to(noticeboard.position)<64.
+
+# The hospital is a January memory within Explore. Keep the streamed
+# neighbourhood, truck, pin and atlas in memory while its dated set replaces
+# the street. Only one set has lighting, collision and active NPCs at a time.
+func visit_hospital():
+	if shift_game or mode not in ["map",""]: return
+	if mounted and absf(velocity)>.45 and mode=="":
+		caution("Stop with Space to visit the hospital.")
+		return
+	save_place()
+	hospital_return=mode
+	mode="hospital"
+	velocity=0.
+	marker.hide()
+	graphics.pause_timer()
+	soundscape.stop()
+	for source in [wind,foot,engine,latch]: source.stop()
+	ui.reset_drag()
+	places.hide()
+	ui.queue_redraw()
+	get_viewport().disable_3d=true
+	# Load the detailed ward and garden only after choosing the visit. The
+	# headless renderer needs the same synchronous fallback as street blocks.
+	var scene
+	if DisplayServer.get_name()!="headless" and ResourceLoader.load_threaded_request(HOSPITAL,"PackedScene")==OK:
+		while ResourceLoader.load_threaded_get_status(HOSPITAL)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		scene=ResourceLoader.load_threaded_get(HOSPITAL)
+	else: scene=load(HOSPITAL)
+	if not scene:
+		mode=hospital_return
+		get_viewport().disable_3d=mode=="map"
+		places.show()
+		ui.queue_redraw()
+		caution("Couldn’t open the hospital.")
+		return
+	ui.hide()
+	# A street probe may still be capturing its six faces over successive
+	# frames. Retire it before the renderer loses the street scenario.
+	if lighting.probe:
+		lighting.probe.free()
+		lighting.probe=null
+		lighting.previous=-1
+	remove_child(player)
+	remove_child(world)
+	hospital=scene.instantiate()
+	hospital.city=self
+	hospital.journal_path=journal_path
+	add_child(hospital)
+	hospital.camera.current=true
+
+func finish_hospital(to_title:bool):
+	if not hospital: return
+	if to_title:
+		# Let _exit_tree release the suspended blocks without uploading them again.
+		menu()
+		return
+	var tier=hospital.graphics.tier
+	remove_child(hospital)
+	hospital.queue_free()
+	hospital=null
+	add_child(world)
+	add_child(player)
+	camera.current=true
+	# Leaving the visit restores the shared shader parameters. Rebuilding
+	# the wartime layer would also discard the original street blocks.
+	Block.wartime=world.wartime
+	RenderingServer.global_shader_parameter_set("war",1. if world.wartime else 0.)
+	if graphics.tier!=tier:
+		graphics.tier=tier
+		graphics.apply(self)
+	else: world.set_daylight(daylight)
+	mode=hospital_return
+	ui.show()
+	places.show()
+	ui.queue_redraw()
+	get_viewport().disable_3d=mode=="map"
+	if mode=="": close_map()
 
 func start_shift():
 	if shift_game or (mode!="map" and not by_noticeboard()): return
@@ -1147,6 +1228,7 @@ func leave_room(crossing=false):
 	close_map()
 
 func _input(e):
+	if mode=="hospital": return
 	if shift_game and mode in ["shift","brief"]: return
 	if mode=="map" and not shift_game and ui.search_input(e):
 		get_viewport().set_input_as_handled()
@@ -1330,7 +1412,7 @@ func _input(e):
 				elif not mounted and not doorway.is_empty(): enter_room()
 
 func _physics_process(dt):
-	if ui.city==null: return
+	if ui.city==null or mode=="hospital": return
 	if room:
 		if gate:
 			camera.position=room.position+room.eye
@@ -1592,11 +1674,16 @@ func _exit_tree():
 	graphics.restore(get_viewport())
 	save_place()
 	discard_pending()
+	# Also release suspended streets if the player closes the application
+	# from inside the visit, before the regular return to the atlas.
+	if hospital:
+		world.free()
+		player.free()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	db.close()
 
 func _process(dt):
-	if ui.city==null: return
+	if ui.city==null or mode=="hospital": return
 	soundscape.update(self,dt)
 	if shift_game and shift_game.page=="tickets" and mode in ["","note"] and shift_game.journal.trip:
 		shift_game.journal.trip.performance.sample(self,dt)

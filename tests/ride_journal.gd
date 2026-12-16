@@ -41,16 +41,15 @@ func settle():
 	await process_frame
 	await process_frame
 
-func select(action):
+func resume_story():
 	var ui=game.ui
-	for i in ui.actions.size():
-		if ui.focus>=ui.actions.size() or ui.actions[ui.focus].is_empty(): break
-		if ui.actions[ui.focus][0]==action:
-			press(KEY_ENTER)
-			await settle()
-			return true
-		press(KEY_DOWN)
-	return check(false,"Cannot select "+action+" with the keyboard")
+	if not check(game.page=="title" and not ui.actions.is_empty() and ui.actions[0][0]=="story","Story is the first mode"): return false
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.page=="story_book" and not ui.actions.is_empty() and ui.actions[0][0]=="tickets","The journal is the active story"): return false
+	press(KEY_ENTER)
+	await settle()
+	return check(game.page=="tickets","Resume through Story")
 
 func unload():
 	if not is_instance_valid(game): return
@@ -119,7 +118,7 @@ func at(stage,state):
 
 func restart(stage,state):
 	await title()
-	if not await select("tickets"): return false
+	if not await resume_story(): return false
 	return at(stage,state)
 
 func escape(state):
@@ -217,11 +216,13 @@ func ending():
 
 func replay():
 	var digest=FileAccess.get_sha256(file+".campaign")
-	press(KEY_ENTER)
+	# Explicitly exercise the old receipt handler, now absent from the UI.
+	game.journal.trip.ride._finish_job(game)
 	await settle()
 	if not at("receipt","done"): return
 	if game.city: payload("")
-	if not await select("ticket_ride"): return
+	game.action("ticket_ride")
+	await settle()
 	if not at("ride_drive","done"): return
 	press(KEY_TAB)
 	press(KEY_E)
@@ -240,8 +241,21 @@ func replay():
 		press(KEY_E)
 		await settle()
 	if not at("ride_home","done"): return
-	await escape("done")
 	check(FileAccess.get_sha256(file+".campaign")==digest,"Replay retains the exact completed save")
+	var city=game.city
+	var trip=game.journal.trip
+	await fail_save(KEY_ENTER)
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.journal.stage=="bread_choose" and game.city==city and game.journal.trip==trip,
+			"Enter carries the original truck from Day 4 into the bread episode"): return
+	payload("")
+	var saved=from_disk()
+	check(saved.bread=="choose" and saved.kitchen==prior.kitchen and saved.ride=="done",
+		"Starting the next delivery keeps the earlier jobs")
+	press(KEY_ESCAPE)
+	await settle()
+	check(game.page=="title" and not game.city and from_disk()==saved,"Exit preserves the bakery checkpoint")
 
 func chapter():
 	seed_file(prior)
@@ -273,21 +287,20 @@ func chapter():
 
 func preview(saved,digest):
 	var j=game.journal
-	for option in [KEY_ESCAPE,KEY_1,KEY_2]:
-		if not await select("ticket_preview"): return
-		if not check(game.page=="try_ride" and not game.city,"Open the quick practice chooser"): return
-		press(option)
+	for option in ["cancel","pots","cooks"]:
+		var choice="pots" if option=="cancel" else option
+		j.sample_kitchen(game,choice)
 		await settle()
-		if option!=KEY_ESCAPE:
-			var choice="pots" if option==KEY_1 else "cooks"
-			if not check(j.practice and j.stage=="courtyard" and j.record.kitchen==choice,
-					"Start at the matching courtyard for "+choice): return
+		if not check(j.practice and j.stage=="courtyard" and j.record.kitchen==choice,
+				"Start at the matching courtyard for "+choice): return
+		if option!="cancel":
+			if not check(FileAccess.get_sha256(file+".campaign")==digest,"Courtyard leaves the saved run intact"): return
 			press(KEY_J)
 			await settle()
 			if not check(j.stage=="ride_drive","Drive from quick practice"): return
 			payload("pickup" if choice=="pots" else "batch")
-			press(KEY_ESCAPE)
-			await settle()
+		press(KEY_ESCAPE)
+		await settle()
 		check(game.page=="title" and not game.city and not j.practice and j.record==saved
 			and FileAccess.get_sha256(file+".campaign")==digest,"Cancel practice without changing the saved run")
 
@@ -302,7 +315,8 @@ func practice():
 	await preview(saved,digest)
 	if failures: return
 	for choice in [KEY_1,KEY_2]:
-		if not await select("ticket_practice"): return
+		game.journal.sample_kitchen(game)
+		await settle()
 		for key in [KEY_TAB,KEY_E,KEY_TAB,KEY_E,KEY_H,choice,KEY_ENTER]:
 			press(key)
 			await settle()

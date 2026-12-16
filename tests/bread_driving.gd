@@ -149,11 +149,11 @@ func drive(game,bus_first,second,call_ahead):
 		"Keep this stop visible for its reply")
 
 func visit(game,bus_first,call_ahead):
-	game.action("ticket_bread")
+	game.journal.sample_kitchen(game,"bread")
 	await process_frame
 	var j=game.journal
 	if not check(j.practice and j.stage=="bread_choose" and j.record.bread=="choose",
-			"Open bread practice directly from the title"): return
+			"Start the isolated bread delivery fixture"): return
 	var t=j.trip
 	t.performance.file_path=file+".json"
 	var c=game.city

@@ -13,15 +13,56 @@ const SUBJECTS={
 	"pergola":[Vector3(-10,1.65,-35),"The vine arbour","العريشة"],
 	"citrus":[Vector3(6,1.32,-33),"The citrus corner","شجر الحمضيات"]
 }
+const THUMB_WIDTH=416
 var asked=false
 var delivered=false
 var subject=""
 var picture
+var thumbnail=""
 var visited={}
 var speaker=""
 var lines=[]
 var turn=0
 var handing_over=false
+
+# Keep just a small copy for the handover if the player leaves and
+# comes back. Full-resolution export to Pictures is a separate choice.
+func keep(id,photo):
+	subject=id
+	picture=photo
+	asked=true
+	thumbnail=""
+
+func record():
+	var data={"asked":asked,"subject":subject,"delivered":delivered,"visited":visited.duplicate()}
+	if not delivered and picture:
+		if thumbnail.is_empty():
+			var image=picture.get_image()
+			if image and not image.is_empty():
+				if image.get_width()>THUMB_WIDTH:
+					var height=roundi(float(THUMB_WIDTH)*image.get_height()/image.get_width())
+					image.resize(THUMB_WIDTH,maxi(1,height),Image.INTERPOLATE_BILINEAR)
+				thumbnail=Marshalls.raw_to_base64(image.save_webp_to_buffer(false,.8))
+		data.thumbnail=thumbnail
+	return data
+
+func restore(progress):
+	var data=progress.get_value("exploration","postcard",{})
+	if not data is Dictionary: return
+	if data.get("subject") is String and data.subject in SUBJECTS: subject=data.subject
+	asked=subject!="" or is_same(data.get("asked"),true)
+	delivered=subject!="" and is_same(data.get("delivered"),true)
+	# An encoded WebP starts with a RIFF header ("UklGR" in base64).
+	var saved=data.get("thumbnail","")
+	if not delivered and subject!="" and saved is String and saved.length()<300000 and saved.begins_with("UklGR"):
+		var image=Image.new()
+		if image.load_webp_from_buffer(Marshalls.base64_to_raw(saved))==OK:
+			thumbnail=saved
+			picture=ImageTexture.create_from_image(image)
+	var known=data.get("visited",{})
+	if known is Dictionary:
+		for id in PEOPLE:
+			if is_same(known.get(id),true): visited[id]=true
 
 func objective():
 	if delivered: return "Postcard delivered   ·   Explore at your own pace"

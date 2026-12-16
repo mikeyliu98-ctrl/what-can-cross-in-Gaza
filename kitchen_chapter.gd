@@ -385,7 +385,7 @@ func _click(game,p):
 		"dispatch": _courtyard(game)
 		"courtyard":
 			if DRIVE_BUTTON.has_point(p): j.action(game,"ticket_ride")
-			elif p.y>=816: _finish(game)
+			elif p.y>=816 and j.practice: _finish(game)
 
 func input(game,e):
 	var j=game.journal
@@ -438,7 +438,9 @@ func input(game,e):
 		_tour(c)
 	elif confirm or k==KEY_SPACE:
 		if j.stage=="dispatch": _courtyard(game)
-		elif j.stage=="courtyard": _finish(game)
+		elif j.stage=="courtyard":
+			if j.practice: _finish(game)
+			else: j.action(game,"ticket_ride")
 	return true
 
 const DRIVE_BUTTON=Rect2(889,749,502,66)
@@ -477,7 +479,7 @@ func draw(ui):
 			title="DAY 04    /    KITCHEN COURTYARD"
 			title+="     ·     "+("Bowls returned" if final_choice=="pots" else "Two more cooks")
 			action="The second stove is cold." if final_choice=="pots" else "Yesterday’s pots missed their ride."
-			keys=("V    Wide view" if walking else "WASD    Walk")+"        R    Replay       Enter    "+("Exit" if j.practice else "Receipt")
+			keys=("V    Wide view" if walking else "WASD    Walk")+"        R    Replay       Enter    "+("Exit" if j.practice else "Drive")
 	ui.rect(0,0,1440,60,ui.PLATE)
 	ui.txt(title,46,39,22,ui.pop,ui.bold)
 	if j.practice: ui.txt("PRACTICE  /  NO SAVE",1197,39,18,ui.paper,ui.bold)
@@ -492,9 +494,9 @@ func draw(ui):
 		var job="Pick up the cook" if final_choice=="pots" else "Deliver the first batch"
 		if j.record.get("ride","")=="done": job="Replay the drive"
 		ui.draw_rect(DRIVE_BUTTON,ui.pop)
-		ui.txt("J",918,791,26,ui.ink,ui.bold)
-		ui.rect(954,761,2,42,Color("946432"))
-		ui.txt(job,978,790,25,ui.ink,ui.bold)
+		ui.txt("J" if j.practice else "Enter",903 if not j.practice else 918,790,20,ui.ink,ui.bold)
+		ui.rect(969,761,2,42,Color("946432"))
+		ui.txt(job,991,790,25,ui.ink,ui.bold)
 		ui.draw_polyline(PackedVector2Array([Vector2(1347,772),Vector2(1358,782),Vector2(1347,792)]),ui.ink,3.,true)
 	ui.txt(t.alert if t.alert_for>0. else action,48,867,24,ui.paper,ui.bold)
 	ui.draw_string(ui.bold,Vector2(789,866),keys,HORIZONTAL_ALIGNMENT_RIGHT,603,21,ui.pop)

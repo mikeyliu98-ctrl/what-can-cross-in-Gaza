@@ -51,8 +51,9 @@ func run():
 	root.add_child(game)
 	game.links=func(url): opened.append(url); return OK
 	await snap("title")
+	# Use the disrupted local shift fixture. No variant picker on the title.
 	game.action("shift")
-	press(KEY_ENTER)
+	game.action("start")
 	await snap("dispatch")
 	game.action("plan")
 	game.action("add0")

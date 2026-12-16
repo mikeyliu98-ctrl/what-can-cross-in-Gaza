@@ -48,7 +48,7 @@ func run():
 
 	press(KEY_D)
 	await settle("city-briefing")
-	check(city.mode=="brief" and city.shift_game and not ui.visible,"D opens the story warning from the city atlas")
+	check(city.mode=="brief" and city.shift_game and not ui.visible,"D opens the local shift briefing from Explore")
 	press(KEY_ESCAPE)
 	await settle()
 	check(city.mode=="map" and city.shift_game==null and ui.visible and city.places.visible,"Escape restores free roam atlas")
@@ -62,7 +62,11 @@ func run():
 	var saved_view=[ui.pan,ui.zoom,ui.landmarks]
 	click(ui.START_SHIFT.get_center())
 	await settle()
-	check(city.mode=="brief","Story button opens the briefing")
+	check(city.mode=="brief","Local shift button opens the briefing")
+	var actions=city.shift_game.ui.actions
+	check(not actions.is_empty() and actions[0][0]=="start" and
+			not actions.any(func(a): return a[0] in ["chapter","classic_chapter","story","tickets"]),
+			"Local dispatch stays within Explore")
 	press(KEY_ENTER)
 	await settle("city-dispatch")
 	var game=city.shift_game

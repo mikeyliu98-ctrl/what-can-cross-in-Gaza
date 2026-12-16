@@ -99,7 +99,9 @@ func restart(pending,after_decision=false):
 	if not check(FileAccess.file_exists(journal+".shift"),"Saved checkpoint to disk"): return false
 	await unload()
 	await title()
+	if not await choose("story"): return false
 	if not await choose("continue_shift"): return false
+	if game.page=="continue_old" and not await choose("continue_original"): return false
 	if not check(game.campaign.active and game.chapter and game.campaign.run_id==run_id,"Restored the original campaign"): return false
 	check(game.route.campaign and game.target_stop()==target,"Restore the correct destination")
 	check(game.campaign.path==route,"Restore the same street-by-street route")
@@ -199,7 +201,10 @@ func receive(site,amount,signed):
 	return true
 
 func morning(north,detour):
-	if not await choose("chapter"): return
+	if not await choose("story"): return
+	if game.page=="story_book":
+		if not await choose("chapter"): return
+		if not await choose("begin_story"): return
 	if not check(game.page=="plan" and game.campaign.active and game.book.minutes==590,"Start the citywide chapter at 09:50"): return
 	game.events.setup(2,false) # Fixed draw, different offers according to place and time.
 	if not check(game.plan==[2,3,3],"Start with the suggested split"): return
@@ -272,6 +277,7 @@ func morning(north,detour):
 		return
 	await unload()
 	await title()
+	if not await choose("story"): return
 	if not await choose("tickets"): return
 	check(game.page=="tickets" and game.journal.record.run==run_id,"Open the same book after a restart")
 	check(game.journal.record.choice==("verify" if north else "visit"),"Tomorrow’s decision is durable")
@@ -307,7 +313,7 @@ func through_bread(original_city,origin,time,north,record):
 	press(KEY_ENTER)
 	await settle()
 	if not check(game.journal.stage=="courtyard","Return after the one trip"): return
-	press(KEY_J)
+	press(KEY_ENTER)
 	await settle()
 	var ride=game.journal.trip.ride
 	check(game.journal.stage=="ride_drive" and ride.pickup==north and original_city==game.city,"Start a fourth morning in the same truck and city")
@@ -327,11 +333,11 @@ func through_bread(original_city,origin,time,north,record):
 		press(KEY_E)
 		await settle()
 	if not check(game.journal.stage=="ride_home" and game.journal.record.ride=="done","Day four job done"): return
-	# Take the side story from the original wartime streets, with the
+	# Enter Dima’s memory from the original wartime streets, with the
 	# dispatch props and free-roam data still present beneath this trip.
 	var relay=record.outcome!="runner"
 	var ending="bus_done" if north else "kitchen_done"
-	press(KEY_J)
+	press(KEY_ENTER)
 	await settle()
 	if not check(game.journal.stage=="bread_choose" and game.city==original_city,"Keep the original city for the bakery"): return
 	press(KEY_1 if north else KEY_2)
@@ -350,7 +356,7 @@ func through_bread(original_city,origin,time,north,record):
 		if not check(game.journal.stage=="bread_exchange","Reach the receiving partner"): return
 		press(KEY_ENTER)
 	await settle()
-	check(game.journal.stage=="receipt" and game.journal.record.bread==ending,"Record both allocations")
+	check(game.journal.stage=="finale" and game.journal.record.finished and game.journal.record.bread==ending,"Record both allocations")
 	press(KEY_ESCAPE)
 	await settle()
 	check(game.page=="letters" and original_city==game.city and not root.disable_3d,"Day one restored")
@@ -359,8 +365,9 @@ func through_bread(original_city,origin,time,north,record):
 	check(game.journal.record.signed==record.signed and game.journal.record.held==record.held and game.journal.record.callback==record.callback,"stock and memory intact")
 	await unload()
 	await title()
+	if not await choose("story"): return
 	if not await choose("tickets"): return
-	if not check(game.journal.stage=="bread_exchange" and game.journal.record.bread==ending and game.journal.trip.ride.called==relay,"Restore the final partner and phone call"): return
+	if not check(game.journal.stage=="finale" and not game.journal.trip and game.journal.record.bread==ending and game.journal.record.get("called",false)==relay,"Restore the final partner and phone call"): return
 	if not check(game.journal.record.ride=="done" and game.journal.record.appointment=="done" and game.journal.record.kitchen==("pots" if north else "cooks"),"Restore the van decision and the Day 4 job after reopening"): return
 	press(KEY_ESCAPE)
 	check(game.page=="title","Exit to title")

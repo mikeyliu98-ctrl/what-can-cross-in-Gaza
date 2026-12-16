@@ -88,6 +88,7 @@ func resume():
 	var access=game.book.sites[2].access
 	await unload()
 	await title()
+	if not await choose("story"): return false
 	if not await choose("continue_shift"): return false
 	if not check(game.page=="board" and game.chapter and game.driving,"Restore the chapter and the driver's seat"): return false
 	check(game.book.minutes==minutes and game.book.record==reports,"Clock and access decision survive the restart")
@@ -109,7 +110,7 @@ func dry_only():
 	check(game.Morning.can_wait(game.book),"The call becomes available with ready food aboard")
 
 func kitchen_only():
-	if not await choose("chapter"): return
+	if not await choose("story"): return
 	game.events.setup(1,true)
 	for i in 2: press(KEY_LEFT)
 	press(KEY_DOWN)
@@ -133,7 +134,8 @@ func kitchen_only():
 	check(game.book.clock()=="10:34" and c.eta()=="11:05","Reconsidering a call costs no time")
 
 func branch(wait_for_reply):
-	if not await choose("classic_chapter",KEY_UP): return
+	# Old short-route saves still resume through the story book.
+	game.action("classic_chapter")
 	if not check(game.page=="plan" and game.book.minutes==590,"Open Before Noon at 09:50"): return
 	for i in 2:
 		press(KEY_DOWN)
@@ -187,11 +189,14 @@ func branch(wait_for_reply):
 		press(KEY_M)
 		if not await choose("finish",KEY_UP): return
 	check(game.page=="letters" and not FileAccess.file_exists(journal+".shift"),"The chapter ends in letters and clears its checkpoint")
+	if not check(game.journal_saved and game.journal.record.signed[i]==4 and FileAccess.file_exists(journal+".campaign"),
+			"Old chapter receipts become the next story day"): return
 	var letters=[]
 	for site in 3: letters.append(game.Morning.message(game,site))
 	check(letters[0]!=letters[1] and letters[1]!=letters[2] and letters[0]!=letters[2] and not letters.has(""),"Three distinct replies")
 	replies.append(letters)
-	if not await choose("debrief"): return
+	if not await choose("notebook",KEY_DOWN): return
+	if not await choose("debrief",KEY_DOWN): return
 	check(game.page=="debrief","Review the ledger after the letters")
 
 func run():
@@ -200,13 +205,14 @@ func run():
 		await branch(wait_for_reply)
 		await unload()
 		if failures: break
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(journal+".campaign"))
 	if check(replies.size()==2,"Both branches completed"):
 		check(replies[0][0]==replies[1][0],"Same unfilled request gives the same reply")
 		check(replies[0][1]!=replies[1][1] and replies[0][2]!=replies[1][2],"Sami and Hala each respond to changed circumstances")
 		await title()
 		await kitchen_only()
 		await unload()
-	for path in [journal,journal+".shift"]:
+	for path in [journal,journal+".shift",journal+".campaign"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Before Noon checks ",checks," failures ",failures)
 	quit(1 if failures else 0)

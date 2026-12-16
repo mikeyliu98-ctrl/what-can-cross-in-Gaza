@@ -121,7 +121,8 @@ func _handoff(c):
 
 func _advance(game):
 	if second:
-		_finish_job(game)
+		if game.journal.practice: _finish_job(game)
+		else: game.journal.finish_story(game)
 		return
 	if not _checkpoint(game.journal,"bread",_prefix()+"_second"): return
 	reply.stop(stop.speaker)
@@ -329,6 +330,6 @@ func draw(ui):
 	ui.txt("R    Replay",772,814,20,ui.pop,ui.bold)
 	ui.txt(t.alert if t.alert_for>0. else reply.line.get("en",""),52,860,25,ui.paper,ui.bold,866)
 	var action="Drive to the kitchen" if bus_first else "Drive to the shelter"
-	if second and j.stage!="bread_call": action="Exit practice" if j.practice else "Journal"
+	if second and j.stage!="bread_call": action="Exit practice" if j.practice else "Coffee with Dima"
 	ui.draw_rect(CONTINUE,ui.pop)
 	ui.draw_string(ui.bold,Vector2(953,834),"Enter    "+action,HORIZONTAL_ALIGNMENT_CENTER,420,24,ui.ink)

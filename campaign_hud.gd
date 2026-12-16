@@ -205,5 +205,5 @@ static func ending(ui):
 	ui.txt(reply if reply else "Three replies in Dima’s notebook.",144,692,24,LIGHT)
 	ui.btn("tickets",g.journal.day_label()+"    /    "+g.journal.next_stop(),141,729,423,65,true)
 	ui.btn("notebook","Read replies",579,729,219,65)
-	ui.btn("roam","Explore the city",813,729,260,65)
+	ui.btn("explore","Explore mode",813,729,260,65)
 	ui.btn("restart","Menu",1088,729,205,65)

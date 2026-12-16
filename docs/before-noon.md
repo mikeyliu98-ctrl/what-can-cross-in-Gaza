@@ -4,7 +4,7 @@
 
 At 09:50, Dima writes three names in the dispatch book. By noon you will have an answer for everyone. One of those answers will be difficult to give. That evening a coffee seller turns the book around and asks why your own name is missing.
 
-**Playable in 1.10.0 beta 7** · The first shift, grocery, gate visits, kitchen and next morning’s jobs, plus a dated bakery episode, take place on shared city streets. Chapters 4–5 and the proposed opening are planned. Aim for 60–80 minutes across five chapters with free exploration between them.
+**Playable in 1.10.0 beta 8** · Story mode carries the first morning, grocery, both gate visits, kitchen, next morning’s job and a dated memory through to an illustrated final page. Explore mode keeps its own city journal, local work and optional hospital visit. The longer café walk and notebook errand below remain proposals.
 
 All characters, conversations, deliveries, decision windows and routes are fictional. The setting is Gaza City. Keep the historical walks clearly dated and let people have lives outside their relationship to the truck.
 
@@ -79,7 +79,7 @@ The first choice changes the time and the work left for the driver. After the fi
 * **At 18:00** · The lamp and kitchen window at the red gate are lit. Pull into the bay, stop and signal the runner. The resident draws the parcel toward her and invites you in for tea.
 * **At 08:00 the following day** · Embroidered cloth hangs by the green gate. The upper bell sounds once. The lower bell sounds twice. Match the marks with the sound, or ask for help. The resident points out his sister’s nameplate.
 
-The choice and both visits save separately. A quit during a drive resumes at the start of that leg. The saved receipt can replay either drive. An older receipt opens at the outstanding appointment. The sets are shallow and the scene stays outside. The four [Arabic performances](../data/GATE_AUDIO.md) are synthetic and need local review.
+The choice and both visits save separately. A quit during a drive resumes at the start of that leg. After both visits, the receipt leads to the kitchen. An older receipt opens at the outstanding appointment. The sets are shallow and the scene stays outside. The four [Arabic performances](../data/GATE_AUDIO.md) are synthetic and need local review.
 
 ## Chapter 3 · One More Bowl
 
@@ -92,7 +92,7 @@ The choice and both visits save separately. A quit during a drive resumes at the
 | Hot meals | Lidded pots in a strapped rack | People return stacks of empty bowls. No extra cooks arrive. |
 | Two cooks | Two seated passengers with their bags | Both cooking stations are working. Yesterday’s pots missed their ride. |
 
-Walk through the courtyard to see the result and listen to Sami’s [recorded line](../data/KITCHEN_AUDIO.md). Reloading restores the same decision. Replaying a completed chapter preserves the first outcome. A separate practice drive from the title is available before the campaign reaches the kitchen.
+Walk through the courtyard to see the result and listen to Sami’s [recorded line](../data/KITCHEN_AUDIO.md). Reloading restores the same decision. Press **Return** to drive the next morning’s job.
 
 **Open playtest** · Watch five new players attempt the sequence without coaching. At least four should find the kitchen, send the van and explain who has to wait. Repeat on mute and check that marks and motion are enough to solve the clue. Ask a Gazan speaker to review the synthetic Arabic. On an M4 Air, compare cold and warm runs with the same graphics settings using the local frame report. Inspect thin overhead wires, Arabic signs, lid movement and fingers against the bowl.
 
@@ -111,9 +111,9 @@ Both jobs have [short synthetic Arabic replies](../data/RIDE_AUDIO.md), English 
 
 **Test before expanding** · Watch five new drivers play without coaching. At least four should identify yesterday’s tradeoff, find the right stop and finish a handoff. Repeat on mute. Ask them to point to a physical detail that told them what changed. Measure each route on the M4 Air at matching output resolution. Test cold launch, a warm return and ten continuous minutes. Record the slowest frame, 95th percentile and minimum internal scale. Compare the bus sign, fingertips and seat belt in motion. A Gazan speaker should review the dialogue before recording human performances.
 
-## The Bread Run · A February 2025 side story
+## The Bread Run · A February 2025 memory
 
-**Playable** · Take the job with **J** when Day 4 ends or go straight to **The Bread Run** on the title screen. The two trays of bagged flatbread come from a WFP-supported bakery. The driver works with a local partner. The blue bus stop is a rendezvous with the shelter team. The red awning belongs to the lunch kitchen. The grocer is a neighbour helping the two teams communicate.
+**Playable** · When Day 4 ends, Dima remembers the bakery run. Press **Return** to take the wheel in February 2025. The two trays of bagged flatbread come from a WFP-supported bakery. The driver works with a local partner. The blue bus stop is a rendezvous with the shelter team. The red awning belongs to the lunch kitchen. The grocer is a neighbour helping the two teams communicate.
 
 | First stop | What that team can do | On the 327 m drive to the other stop |
 |---|---|---|
@@ -123,6 +123,10 @@ Both jobs have [short synthetic Arabic replies](../data/RIDE_AUDIO.md), English 
 **Space** brakes. **C** asks the grocer to call when the truck is stopped by his awning. **H** assists the optional stop. Driving straight through is valid. Both teams still receive their reserved loads. The response is determined by the order and the call, never by speed or time spent reading. There is no points bonus.
 
 [Research and film notebook](food-assistance.md) · [Arabic voice credits](../data/BREAD_AUDIO.md)
+
+## Coffee for Two · Playable ending
+
+After the second bread handoff Dima turns the notebook around. The player’s name joins hers beside the coffee cups. The entries draw on the first receipts, gate order, kitchen decision, bread route and call. Closing the game before acknowledging the second reply restores that conversation. Once acknowledged, the notebook opens straight to this page. From there the player can enter Explore, review the field notes or return to the main menu.
 
 ## Proposed follow-up chapters
 
@@ -155,7 +159,7 @@ Use one small set of facts across chapters. Carry forward each person’s planne
 1. **Show the cost before commitment.** Present time, stock and the specific person affected. Let the player listen, read and change their mind without running down a real-time clock.
 2. **Answer twice.** Give an immediate change in sound, gesture or a prop. Pay it off in a later scene with a different companion, clue or task. Record signatures separately from good intentions.
 3. **Vary the verb.** A load decision, a short drive, a walk to a door, a visual puzzle, a conversation, a photograph. After the first trip, shorten repeated crossing and paperwork sequences to one skippable update with the full time cost.
-4. **Protect agency.** Keep manual handling as an option. No reputation bar, tragedy score, reward for witnessing harm or paid shortcut. The eight standalone shifts can keep their original events. The campaign never uses a random catastrophe to punish a choice.
+4. **Protect agency.** Keep manual handling as an option. No reputation bar, tragedy score, reward for witnessing harm or paid shortcut. The eight local depot jobs in Explore keep their original events. The campaign never uses a random catastrophe to punish a choice.
 5. **Leave space for everyday life.** Give the player chances to joke with the cook, sit for coffee, or say nothing. A declined conversation should still leave a clear way to finish the chapter.
 
 ## Production order and review criteria

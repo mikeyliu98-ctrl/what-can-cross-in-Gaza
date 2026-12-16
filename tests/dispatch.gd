@@ -76,7 +76,7 @@ func visit_street(city):
 						break
 			if door_found: break
 		if door_found: break
-	check(door_found,"Found a street entrance during story play")
+	check(door_found,"Found a street entrance during a local delivery")
 	if door_found:
 		press(KEY_ENTER)
 		check(city.room!=null and city.mode=="inside" and not game.ui.visible,"Enter opens an existing city interior")
@@ -106,11 +106,12 @@ func run():
 	await process_frame
 	game.shift=6
 	if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
-	press(KEY_DOWN) # Single shift, below the story chapter.
-	press(KEY_ENTER)
+	# Exercise the local shift directly. Its player entry point in Explore
+	# is covered separately by dispatch_atlas.gd.
+	game.action("start")
 	var city=game.city
 	var world=city.world
-	check(game.cam==city.camera and game.world==world and game.player==city.player and game.truck==city.truck,"Title opens a shift on the main city")
+	check(game.cam==city.camera and game.world==world and game.player==city.player and game.truck==city.truck,"Local dispatch opens on the main city")
 	for id in game.bodies:
 		var physical=PhysicsServer3D.body_get_state(game.bodies[id].get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM)
 		check(physical.origin.distance_to(game.yard_spot(id))<.02,"Physics spawn "+id)

@@ -92,7 +92,8 @@ func walk_hud():
 		draw_rect(Rect2(43,766,w,88),PLATE)
 		text("A POSTCARD FOR SALMA     /     OPTIONAL",64,797,16,GOLD,strong)
 		text(line,64,834)
-	var help="WASD   Walk      V   View      C   Camera      Esc   Menu" if v.elapsed<12. else "Esc   Menu"
+	var help="M   "+v.exit_label()+"      Esc   Menu"
+	if v.elapsed<12.: help="WASD   Walk      V   View      C   Camera      "+help
 	var w=strong.get_string_size(help,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+38
 	draw_rect(Rect2(1397-w,810,w,44),PLATE)
 	text(help,1416-w,839,19,PALE,strong)
@@ -152,13 +153,13 @@ func pause_panel():
 	for i in controls.size():
 		text(controls[i][0],130,336+i*37,21,GOLD,strong)
 		text(controls[i][1],346,336+i*37,22)
-	text("Leaving ends this visit. Save photos with S in the viewer.",130,602,20,SOFT)
+	text("Save the photo to Pictures with S in the viewer.",130,602,20,SOFT)
 	buttons.clear()
 	for i in 3:
 		var b=Rect2(128,627+i*54,594,48)
 		var focus=b.has_point(get_local_mouse_position())
 		draw_rect(b,GOLD if focus else Color(.82,.92,.79,.09))
-		text(["Esc     Resume","M        City atlas","Q        Main menu"][i],148,b.position.y+32,22,INK if focus else PALE,strong)
+		text(["Esc     Resume","M        "+visit.exit_label(),"Q        Main menu"][i],148,b.position.y+32,22,INK if focus else PALE,strong)
 		buttons.append(b)
 
 func _process(_dt):

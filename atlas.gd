@@ -13,9 +13,10 @@ const panel=Color(.044,.064,.053,.84)
 const bounds=Rect2(34,75,898,729)
 const SCALE=.0847
 const ORIGIN=Vector2(6200,4400)
-const LIGHT=Rect2(297,15,172,49)
-const START_SHIFT=Rect2(733,15,199,49)
-const FIT_ROUTE=START_SHIFT
+const LIGHT=Rect2(273,15,144,49)
+const VISIT=Rect2(642,15,148,49)
+const START_SHIFT=Rect2(801,15,131,49)
+const FIT_ROUTE=Rect2(733,15,199,49)
 const SHIFT_ROW_HEIGHT=76
 const STOPS=preload("res://dispatch_route.gd").STOPS
 const Nav=preload("res://campaign_navigation.gd")
@@ -28,14 +29,14 @@ const PAGE_SIZE=9
 const PLACE_ROWS=Rect2(962,132,440,51*PAGE_SIZE)
 var directory=false
 var shopping=false
-const SHOPS=Rect2(161,15,124,49)
+const SHOPS=Rect2(157,15,105,49)
 const SHOP_ROWS=Rect2(962,144,440,69*6)
 var directory_page=0
 const SEARCH=Rect2(962,88,286,37)
 var order=[]
 var query=""
 var searching=false
-const LAYER=Rect2(481,15,240,49)
+const LAYER=Rect2(428,15,203,49)
 var landmarks=false
 var footprints={}
 var detail_tiles=Rect2i()
@@ -333,6 +334,9 @@ func map_input(e):
 		return true
 	if e is InputEventKey and e.pressed and not e.echo:
 		var key=e.physical_keycode
+		if key==KEY_U:
+			city.visit_hospital()
+			return true
 		if key==KEY_S:
 			toggle_shops()
 			return true
@@ -417,6 +421,9 @@ func click(p):
 	if city.mode!="map": return
 	if city.shift_game:
 		shift_click(p)
+		return
+	if VISIT.has_point(p):
+		city.visit_hospital()
 		return
 	if START_SHIFT.has_point(p):
 		city.start_shift()
@@ -592,7 +599,7 @@ func draw_roam_symbols():
 		symbols.draw_rect(Rect2(yard-Vector2(13,13),Vector2(26,26)),cyan)
 		symbols.draw_string(bold,yard+Vector2(-10,6),"D",HORIZONTAL_ALIGNMENT_CENTER,20,17,dark)
 		symbols.draw_rect(Rect2(yard+Vector2(17,-13),Vector2(103,26)),panel)
-		symbols.draw_string(bold,yard+Vector2(25,6),"Story shift",HORIZONTAL_ALIGNMENT_LEFT,-1,17,cyan)
+		symbols.draw_string(bold,yard+Vector2(25,6),"Depot",HORIZONTAL_ALIGNMENT_LEFT,-1,17,cyan)
 	for i in (city.sites.size() if landmarks else city.pins.size()):
 		var target=Vector2(city.sites[i].x,city.sites[i].z) if landmarks else city.pins[i]
 		var p=project(target)-bounds.position
@@ -694,7 +701,7 @@ func draw_shift_map():
 		return
 	text("You     ·     T   Parked truck     ·     Click a stop to mark it     ·     Scroll to zoom     ·     Drag to pan",59,841,19)
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional stops and route. No live access information.",35,878,17,muted)
-	text("SHIFT  %02d    /    ROUTE"%(game.shift+1),961,73,43,pale,title)
+	text("LOCAL WORK    /    ROUTE",961,73,43,pale,title)
 	text("Choose a stop     ·     1–6 or arrows",964,113,21,muted)
 	for i in STOPS.size():
 		var y=SHIFT_ROWS.position.y+i*SHIFT_ROW_HEIGHT
@@ -769,22 +776,37 @@ func draw_campaign_card(game,target):
 func distance_label(meters):
 	return "%.1f km"%(meters/1000) if meters>=1000 else "%d m"%roundi(meters)
 
+func map_hint(mouse):
+	if START_SHIFT.has_point(mouse):
+		return "Depot    ·    Check the dispatch board for local work"
+	if VISIT.has_point(mouse):
+		var card=city.progress.get_value("exploration","postcard",{})
+		var action="Meet Rania at reception"
+		if card is Dictionary and is_same(card.get("asked"),true):
+			action="Photograph the garden for Salma"
+			if card.get("subject") is String and not card.subject.is_empty(): action="Take the picture to Rania"
+			if is_same(card.get("delivered"),true): action="Postcard delivered"
+		return "Al-Ahli Arab Hospital    ·    January 2023    ·    "+action
+	return "You     ·     Click a street to mark it     ·     Scroll or + / − to zoom     ·     Drag to pan     ·     0 to reset"
+
 func draw_map(here):
 	box(0,0,1440,900,dark)
 	if city.shift_game:
 		draw_shift_map()
 		return
 	text("GAZA CITY",34,50,30,pale,title)
-	button(SHOPS,"Journal   S" if shopping else "Shops    S")
+	button(SHOPS,"Journal  S" if shopping else "Shops   S")
 	box(SHOPS.position.x,SHOPS.position.y,4,SHOPS.size.y,cyan)
-	button(START_SHIFT,"Story shift    /    D")
+	button(VISIT,"Al-Ahli   /   U")
+	box(VISIT.position.x,VISIT.position.y,4,VISIT.size.y,amber)
+	button(START_SHIFT,"Depot   /   D")
 	box(START_SHIFT.position.x,START_SHIFT.position.y,4,START_SHIFT.size.y,cyan)
-	button(LIGHT,city.LIGHTS[city.daylight]+"    /    L")
-	button(LAYER,"Wartime damage   /   Y" if city.world.wartime else "January 2023    /    Y")
+	button(LIGHT,city.LIGHTS[city.daylight]+"  /  L")
+	button(LAYER,"Wartime   /   Y" if city.world.wartime else "January 2023   /   Y")
 	draw_rect(bounds,Color("20261f"))
 	symbols.queue_redraw()
 	draw_circle(Vector2(44,834),6,cyan)
-	text("You     ·     Click a street to mark it     ·     Scroll or + / − to zoom     ·     Drag to pan     ·     0 to reset",59,841,19)
+	text(map_hint(get_viewport().get_mouse_position()),59,841,19)
 	text("© OpenStreetMap contributors   ·   ODbL 1.0   ·   Fictional scenes and writing. No live access information.",35,878,17,muted)
 	button(BROWSE,"Journal  P" if directory else "Places   P")
 	button(TAB_MODE,"Journal  Tab" if landmarks else "Old City  Tab")
@@ -1132,6 +1154,12 @@ func _draw():
 	if city==null: return
 	chart.visible=city.mode=="map"
 	if city.mode=="brief": return
+	if city.mode=="hospital":
+		box(0,0,1440,900,Color("102a29"))
+		text("OLD CITY    /    JANUARY 2023",108,516,21,amber,bold)
+		text("Al-Ahli Arab Hospital",105,602,68,pale,title)
+		text("Opening the hospital gardens…",108,707,24)
+		return
 	var target=city.truck if city.mounted else city.player
 	var here=city.point(target.position)
 	if city.mode=="map":
@@ -1195,7 +1223,7 @@ func _draw():
 	draw_heading(here)
 	box(38,35,327,76,panel)
 	text(city.walks[city.nearest][0].to_upper(),56,73,30,pale,title)
-	text("FREE ROAM     /     "+city.LIGHTS[city.daylight].to_upper()+"     ·     L",56,98,17,muted,bold)
+	text("EXPLORE     /     "+city.LIGHTS[city.daylight].to_upper()+"     ·     L",56,98,17,muted,bold)
 	box(1110,35,291,54,panel)
 	text("M   Atlas     V   View     H   HUD",1130,70,20,pale,bold)
 	if city.mounted:
@@ -1226,7 +1254,7 @@ func _draw():
 		elif city.doorway.is_empty() and city.speaking_to<0: hint=("Follow the blue line on your map" if not city.guide.path.is_empty() else "Follow the compass") + "      ·      R   Pause walk"
 	elif not city.mounted and city.doorway.is_empty() and here.distance_to(city.pins[city.nearest])<=14. and city.speaking_to<0:
 		hint="E   Read journal      ·      R   Walk this story      ·      M   Atlas"
-	if city.by_noticeboard(): hint="Enter   Read the dispatch board    /    Story shift"
+	if city.by_noticeboard(): hint="Enter   Depot    /    Local work"
 	if city.alert_time>0: hint=city.message
 	if on_walk or city.by_noticeboard() or hint.begins_with("B ") or city.time<20 or city.alert_time>0 or hint.begins_with("E ") or city.mounted or hint.begins_with("F "):
 		box(306,803,828,56,panel)

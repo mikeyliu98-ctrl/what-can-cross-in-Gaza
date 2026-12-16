@@ -189,7 +189,8 @@ func _advance(game):
 		if pickup: _drive(game,true)
 		else: _home(game)
 	elif j.stage=="ride_home":
-		_finish_job(game)
+		if j.practice: _finish_job(game)
+		else: j.action(game,"ticket_bread")
 
 func input(game,e):
 	var j=game.journal
@@ -200,7 +201,7 @@ func input(game,e):
 		if driving and not showing_load: t.look(game,e.relative)
 		return true
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-		if j.stage=="ride_home" and BREAD.has_point(e.position):
+		if j.practice and j.stage=="ride_home" and BREAD.has_point(e.position):
 			j.action(game,"ticket_bread")
 		elif CONTINUE.has_point(e.position):
 			if not driving: _advance(game)
@@ -280,19 +281,20 @@ func draw(ui):
 		action="Enter    Drive him back" if pickup else "Enter    Finish delivery"
 	else:
 		caption="His bag is by the stove. The second pot is on." if pickup else "Breakfast is served. The truck is empty."
-		action="Enter    Exit practice" if j.practice else "Enter    Receipt"
+		action="Enter    Exit practice" if j.practice else "Enter    The Bread Run"
 	ui.rect(0,0,1440,60,ui.PLATE)
 	ui.txt(title,46,39,22,ui.pop,ui.bold)
 	var hint="I    Stats      Esc    Exit" if t.performance.active else "Esc    Exit"
 	ui.draw_string(ui.bold,Vector2(1030,39),"PRACTICE  /  NO SAVE" if j.practice else hint,HORIZONTAL_ALIGNMENT_RIGHT,355,20,ui.paper)
-	if j.stage=="ride_home":
+	if j.stage=="ride_home" and j.practice:
 		ui.draw_rect(BREAD,ui.pop)
 		ui.draw_string(ui.bold,Vector2(953,705),"J    The Bread Run    /    Feb 2025",HORIZONTAL_ALIGNMENT_CENTER,420,23,ui.ink)
 	ui.rect(0,750,1440,150,ui.PLATE)
 	if j.stage=="ride_exchange":
 		ui.draw_string(ui.game.speech.arabic_font,Vector2(52,808),reply.line.get("ar",""),HORIZONTAL_ALIGNMENT_LEFT,836,28,ui.paper)
 		ui.txt("R    Replay",755,809,20,ui.pop,ui.bold)
-	elif not driving: ui.txt("DAY 04    /    JOB COMPLETE",52,807,19,ui.pop,ui.bold)
+	elif not driving:
+		ui.txt("DAY 04    /    JOB COMPLETE" if j.practice else "DIMA    /    “Remember the bakery run? That was February.”",52,807,20,ui.pop,ui.bold)
 	else: ui.txt(destination().to_upper(),52,807,20,ui.pop,ui.bold)
 	ui.txt(t.alert if t.alert_for>0. else caption,52,858,26,ui.paper,ui.bold)
 	ui.draw_rect(CONTINUE,ui.pop if not driving else Color("194444"))

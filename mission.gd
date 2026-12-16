@@ -39,6 +39,11 @@ var campaign=preload("res://campaign_drive.gd").new()
 var events=preload("res://campaign_events.gd").new()
 var journal=preload("res://campaign_journal.gd").new()
 var journal_saved=false
+const Story=preload("res://story_flow.gd")
+var depot_finished=false
+var replacing_story=false
+var superseded_run=""
+var source_from_finale=false
 var saving_event=false
 var give_count=0
 var just_signed=0
@@ -97,7 +102,6 @@ var audio = AudioStreamPlayer.new()
 var engine = AudioStreamPlayer.new()
 var cfg = ConfigFile.new()
 const CITY_SCENE="res://city.tscn"
-const HOSPITAL_SCENE="res://hospital/visit.tscn"
 var loading_scene=CITY_SCENE
 var city_progress=0.
 
@@ -117,9 +121,11 @@ func _ready():
 	add_child(ui)
 	ui.game=self
 	if city:
+		Story.depot(self)
 		adopt_city()
 		fill.free()
 		return
+	if FileAccess.file_exists(journal_path+".story.shift"): Story.story_slot(self)
 	# A compact title backdrop. The playable shift is built on city.tscn.
 	world=Yard.new()
 	add_child(world)
@@ -682,7 +688,7 @@ func camera_pose():
 		player.rotation.y=PI+.43+preview_turn
 		cam.position=player.position+Vector3(-.09,1.47,1.79)
 		cam.look_at(player.position+Vector3(-.38,1.23,0))
-	elif page in ["title","try_ride"] or (page=="settings" and back=="title"):
+	elif page in ["title","story_book","replace_story","continue_old"] or (page=="settings" and back=="title"):
 		cam.position=Vector3(-8.6+sin(elapsed*.13)*.25,2.1,-10.7)
 		cam.look_at(Vector3(2.4,1.75,-2.3))
 	elif page in ["arrival","incident","handoff","signed"] and arrived>=0 and sites_root:
@@ -831,26 +837,35 @@ func _physics_process(dt):
 		skyline.camera(self)
 	ui.queue_redraw()
 
+func save_story_milestone():
+	if not campaign.active: return
+	# Authorize replacement only for a new story confirmed by the player.
+	# The old file survives cancellation and a failed atomic write.
+	if replacing_story:
+		if checkpoint.write(self): replacing_story=false
+		else: tell("Couldn’t save. Open dispatch and press S to retry.")
+	elif not campaign.autosave(self):
+		tell("Checkpoint unchanged. Open dispatch and press S to save.")
+
 func finish():
 	book.close()
-	if campaign.active and book.entry=="Cleared" and campaign.to_stop!=1:
+	# Old short-route saves can carry their receipts into the same story.
+	var legacy=chapter and not campaign.active and not checkpoint.run_id.is_empty()
+	if legacy: campaign.run_id=checkpoint.run_id
+	if (legacy or (campaign.active and campaign.to_stop!=1)) and book.entry=="Cleared":
 		journal_saved=journal.persist(self)
 		if not journal_saved:
 			page="journal_error"
 			return
 	checkpoint.clear_finished()
+	Story.complete_job(self)
 	page="letters" if chapter else "debrief"
 
 func action(key):
 	if key.begins_with("ticket"):
-		if key=="ticket_bread" and page=="title": journal.sample_kitchen(self,"bread")
-		elif key=="ticket_practice": journal.sample_kitchen(self)
-		elif key=="ticket_preview" and page=="title": page="try_ride"
-		elif page=="try_ride" and key in ["ticket_pots","ticket_cooks","ticket_cancel"]:
-			page="title"
-			if key!="ticket_cancel":
-				journal.sample_kitchen(self,"pots" if key=="ticket_pots" else "cooks")
-		elif key=="tickets" and page in ["letters","title"] and journal.available(): journal.begin(self)
+		if key=="tickets" and page in ["letters","title","story_book"] and journal.available():
+			if page=="story_book": page="title"
+			journal.begin(self)
 		elif page=="tickets": journal.action(self,key)
 		ui.queue_redraw()
 		return
@@ -864,7 +879,9 @@ func action(key):
 		"next_leg":
 			campaign.next(self)
 		"ride":
-			if page=="leg": campaign.launch(self,true)
+			if page=="leg":
+				campaign.launch(self,true)
+				save_story_milestone()
 			elif page=="board" and driving: campaign.ride_with_adel(self)
 		"skip_ride":
 			campaign.complete_cut(self)
@@ -886,16 +903,35 @@ func action(key):
 			player.identity.save()
 			player.rotation.y=0
 			page="title"
-		"explore","hospital":
-			loading_scene=HOSPITAL_SCENE if key=="hospital" else CITY_SCENE
+		"explore":
+			loading_scene=CITY_SCENE
 			city_progress=0.
 			if ResourceLoader.load_threaded_request(loading_scene)==OK:
 				page="city_load"
 				ui.queue_redraw()
 			else: get_tree().change_scene_to_file(loading_scene)
 			return
+		"story":
+			Story.open(self)
+		"story_cancel":
+			page="story_book"
+		"continue_original":
+			if page!="continue_old": return
+			superseded_run=journal.record.get("run","")
+			Story.resume(self)
+		"begin_story":
+			if page!="replace_story": return
+			replacing_story=true
+			superseded_run=journal.record.get("run","")
+			page="title"
+			action("chapter")
 		"chapter","classic_chapter":
-			if page not in ["title","brief"]: return
+			if page=="story_book":
+				page="replace_story"
+				ui.queue_redraw()
+				return
+			if page!="title": return
+			Story.story_slot(self)
 			if key=="chapter":
 				campaign.begin(self)
 				plan=[2,3,3]
@@ -914,6 +950,7 @@ func action(key):
 			if page=="loading_film":
 				film.finish(self)
 				page=""
+				save_story_milestone()
 				camera_pose()
 		"handoff":
 			if page in ["","arrival","signed","board"]: Manifest.offer(self)
@@ -925,9 +962,11 @@ func action(key):
 				if give_count>Manifest.available(self,arrived): return
 				page="handoff"
 			Manifest.sign(self)
+			if page=="signed": save_story_milestone()
 		"drive_on":
 			if campaign.active and page=="leg":
 				campaign.launch(self,false)
+				save_story_milestone()
 				return
 			page=""
 			if not driving: drive_toggle()
@@ -935,10 +974,8 @@ func action(key):
 			if campaign.active: campaign.choose(self,key=="call_hala")
 			else: Morning.choose(self,key=="call_hala")
 		"continue_shift":
-			if page not in ["title","brief"]: return
-			checkpoint.refresh()
-			if checkpoint.saved: start_dispatch(true)
-			else: page="missing_shift"
+			if page not in ["title","brief","story_book"]: return
+			Story.resume(self)
 		"return_to_start":
 			page="brief" if city else "title"
 		"save_shift","replace_shift":
@@ -963,7 +1000,6 @@ func action(key):
 			select_stop(int(key.right(1)))
 		"shift":
 			shift=(shift+1)%book.data.variants.size()
-			if page=="title": ui.focus=2 if checkpoint.saved else 1
 		"voice0","voice1","voice2":
 			note_site=int(key.right(1))
 			note_back=page
@@ -986,6 +1022,10 @@ func action(key):
 			if book.entry=="Pending" and (page=="board" or (page=="note" and note_back=="plan")):
 				planning_note=""
 				page="plan"
+		"story_return":
+			if page=="sources" and source_from_finale:
+				source_from_finale=false
+				page="tickets"
 		"board","debrief","credits","sources","closing","letters","notebook":
 			if key=="board" and saving_event:
 				page="incident"
@@ -1126,10 +1166,7 @@ func _input(e):
 	var k=e.physical_keycode
 	if city: get_viewport().set_input_as_handled()
 	if page!="":
-		if page=="try_ride" and k in [KEY_1,KEY_KP_1,KEY_2,KEY_KP_2,KEY_ESCAPE]:
-			if k==KEY_ESCAPE: action("ticket_cancel")
-			else: action("ticket_pots" if k in [KEY_1,KEY_KP_1] else "ticket_cooks")
-		elif page=="passage":
+		if page=="passage":
 			if k in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE,KEY_W]: action("skip_ride")
 		elif page=="arrival" and campaign.active and k in [KEY_F,KEY_ESCAPE]:
 			action("play")
@@ -1160,6 +1197,12 @@ func _input(e):
 			page=note_back
 		elif k==KEY_R:
 			speech.replay()
+		elif k==KEY_ESCAPE and page in ["replace_story","continue_old"]:
+			action("story_cancel")
+		elif k==KEY_ESCAPE and page=="story_book":
+			action("return_to_start")
+		elif k==KEY_ESCAPE and page=="sources" and source_from_finale:
+			action("story_return")
 		elif k==KEY_ESCAPE and page=="profile":
 			action("saved")
 		elif k==KEY_S and page=="board":

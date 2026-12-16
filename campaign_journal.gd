@@ -7,6 +7,7 @@ const Events=preload("res://campaign_events.gd")
 const Trip=preload("res://ticket_trip.gd")
 const Sketch=preload("res://ticket_sketch.gd")
 const Bread=preload("res://bread_chapter.gd")
+const Finale=preload("res://story_finale.gd")
 const VERSION=1
 var path=""
 var record={}
@@ -60,6 +61,9 @@ func _valid(value)->bool:
 	if bread!="" and (ride!="done" or bread not in Bread.STEPS): return false
 	if not value.get("called",false) is bool: return false
 	if value.get("called",false) and bread not in ["bus_second","kitchen_second","bus_done","kitchen_done"]: return false
+	if not value.get("finished",false) is bool: return false
+	if value.get("finished",false) and bread not in ["bus_done","kitchen_done"]: return false
+	if not value.get("coordinator","") is String: return false
 	if value.get("north","Pending") not in ["Pending","Open","Closed"]: return false
 	if not value.get("verified",false) is bool: return false
 	if not value.get("meals",false) is bool: return false
@@ -118,7 +122,7 @@ func persist(game)->bool:
 	if outcome:
 		history.append(outcome)
 		if history.size()>2: history.pop_front()
-	return _write({"format":VERSION,"run":run,"promised":game.plan.duplicate(),
+	return _write({"format":VERSION,"run":run,"coordinator":game.book.coordinator,"promised":game.plan.duplicate(),
 		"verified":game.campaign.verified,"north":game.book.sites[2].access,"meals":game.book.meals,
 		"signed":signed,"held":held,"outcome":outcome,"callback":game.events.callback(),
 		"recent":history,"choice":"","visited":false,"appointment":""})
@@ -130,6 +134,7 @@ func day_label()->String:
 	return "Day 3" if record.get("visited",false) and record.choice=="visit" else "Day 2"
 
 func next_stop()->String:
+	if record.get("finished",false): return "Coffee for Two"
 	var bread=record.get("bread","")
 	if bread=="choose": return "First drop"
 	if bread!="":
@@ -176,7 +181,9 @@ func begin(game):
 	offset=1 if record.outcome in ["checked","runner","copy"] else 2
 	game.ui.focus=0
 	if record.get("verified",false): offset=0
-	if record.get("bread","")!="":
+	if record.get("finished",false):
+		stage="finale"
+	elif record.get("bread","")!="":
 		_bread(game,record.bread)
 	elif record.get("ride","")!="":
 		_ride(game,record.ride)
@@ -229,6 +236,20 @@ func _stop_trip(game):
 		trip.finish(game)
 		trip=null
 
+func finish_story(game):
+	if practice or stage!="bread_exchange" or record.bread not in ["bus_done","kitchen_done"]: return
+	# Save acknowledgement separately. A quit during the final reply
+	# should let the player hear it after reopening the game.
+	var next=record.duplicate(true)
+	next.finished=true
+	if not _write(next):
+		trip.warn("Couldn’t save. Check disk space and try again.")
+		return
+	_stop_trip(game)
+	stage="finale"
+	game.ui.focus=0
+	game.ui.queue_redraw()
+
 func _desk(game):
 	if stage!="drive": return
 	# Keep the market block resident. The next drive starts on this street.
@@ -254,6 +275,16 @@ func _arrive(game):
 func action(game,key:String):
 	if game.page!="tickets": return
 	match key:
+		"ticket_menu","ticket_explore","ticket_sources":
+			if stage!="finale": return
+			if key=="ticket_sources":
+				game.source_from_finale=true
+				game.page="sources"
+			else:
+				stage=""
+				game.page=origin
+				if key=="ticket_explore": game.action("explore")
+				elif origin!="title": game.action("restart")
 		"ticket_back":
 			_stop_trip(game)
 			game.page=origin
@@ -403,7 +434,9 @@ func tick(game,dt)->bool:
 	return true
 
 func draw(ui):
-	if trip and (trip.ride or trip.kitchen):
+	if stage=="finale":
+		Finale.draw(ui,self)
+	elif trip and (trip.ride or trip.kitchen):
 		if trip.ride: trip.ride.draw(ui)
 		else: trip.kitchen.draw(ui)
 		trip.performance.draw(ui)

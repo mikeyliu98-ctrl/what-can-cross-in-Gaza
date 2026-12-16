@@ -42,7 +42,7 @@ func play(mute):
 	var j=game.journal
 	for option in ["Sudden sounds","Sound captions","Camera shake","Arabic voices"]:
 		game.options[option]=not mute
-	game.action("ticket_practice")
+	game.journal.sample_kitchen(game)
 	await settle()
 	var c=game.city
 	var t=j.trip

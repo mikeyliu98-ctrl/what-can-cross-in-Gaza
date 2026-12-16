@@ -18,6 +18,7 @@ var ui=preload("res://hospital/overlay.gd").new()
 var camera=Camera3D.new()
 var progress=ConfigFile.new()
 var journal_path="user://journal.cfg"
+var city
 var stream_anchor=Vector2.INF
 var daylight=0
 var gates=[]
@@ -72,7 +73,12 @@ func _ready():
 	world.sky_environment.sky.sky_material=sky
 	add_child(reflections)
 	world.set_process_unhandled_input(false)
-	progress.load(journal_path)
+	if city:
+		# Share the live journal only after setting up the January lighting.
+		# A visit never changes the map layer or the driver’s stored position.
+		progress=city.progress
+		story.restore(progress)
+	else: progress.load(journal_path)
 	var settings=ConfigFile.new()
 	settings.load("user://settings.cfg")
 	shake=settings.get_value("effects","Camera shake",true)
@@ -291,6 +297,7 @@ func next_line():
 	var finished=story.delivered
 	if story.advance():
 		end_talk()
+		if city: store_postcard()
 		if not finished and story.delivered: caution("Salma’s postcard   ·   Delivered")
 	else: life.set_speaker(story.speaker,story.lines[story.turn][1])
 	ui.queue_redraw()
@@ -326,12 +333,15 @@ func framed():
 
 func keep_photo():
 	if card_subject!="" and not story.delivered:
-		story.subject=card_subject
-		story.picture=photo
-		story.asked=true
+		story.keep(card_subject,photo)
+		if city: store_postcard()
 		caution("Picture for Salma   ·   Return to reception")
 	else: caution("Photo kept   ·   P   View latest picture")
 	set_mode("walk")
+
+func store_postcard():
+	progress.set_value("exploration","postcard",story.record())
+	if progress.save(journal_path)!=OK: caution("Couldn’t save postcard progress.")
 
 func save_photo():
 	if not photo or photo_saved: return
@@ -402,6 +412,7 @@ func _input(e):
 		return
 	match key:
 		KEY_ESCAPE: set_mode("pause")
+		KEY_M: leave("res://city.tscn")
 		KEY_H: show_hud=not show_hud
 		KEY_E,KEY_ENTER: speak()
 		KEY_V: first_person=not first_person
@@ -411,7 +422,15 @@ func _input(e):
 			else: caution("C   Open the camera outdoors")
 
 func leave(path):
-	get_tree().change_scene_to_file(path)
+	if city:
+		# Restore after this input event so the same M cannot reopen the map.
+		get_viewport().set_input_as_handled()
+		ready_to_walk=false
+		city.finish_hospital.call_deferred(path=="res://mission.tscn")
+	else: get_tree().change_scene_to_file(path)
+
+func exit_label():
+	return "Return to the street" if city and city.hospital_return=="" else "City atlas"
 
 func axis(a,b):
 	return float(Input.is_physical_key_pressed(a))-float(Input.is_physical_key_pressed(b))

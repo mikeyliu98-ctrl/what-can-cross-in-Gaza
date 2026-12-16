@@ -58,9 +58,12 @@ func approach(g,dest):
 	print("Bay %d / gap %.2f m / stopped %.2f s"%[dest,closest,stopped])
 
 func run():
-	change_scene_to_file("res://mission.tscn")
-	await scene_changed
-	var g=current_scene
+	# Loading a plan now autosaves. Keep the player's own slot untouched.
+	var journal="user://crossing-%d.cfg"%OS.get_process_id()
+	var g=load("res://mission.tscn").instantiate()
+	g.journal_path=journal
+	root.add_child(g)
+	current_scene=g
 	g.action("chapter")
 	g.plan=[1,5,2]
 	g.action("load_plan")
@@ -70,5 +73,7 @@ func run():
 	for dest in [2,3,5]: await approach(g,dest)
 	g.queue_free()
 	for n in 6: await process_frame
+	for path in [journal,journal+".shift"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Crossing checks ",checks," failures ",failures)
 	quit(1 if failures else 0)

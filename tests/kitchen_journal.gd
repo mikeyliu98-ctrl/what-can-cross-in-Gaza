@@ -32,16 +32,15 @@ func settle():
 	await process_frame
 	await process_frame
 
-func select(action):
+func resume_story():
 	var ui=game.ui
-	for i in ui.actions.size():
-		if ui.focus>=ui.actions.size() or ui.actions[ui.focus].is_empty(): break
-		if ui.actions[ui.focus][0]==action:
-			press(KEY_ENTER)
-			await settle()
-			return true
-		press(KEY_DOWN)
-	return check(false,"Cannot select "+action+" with the keyboard")
+	if not check(game.page=="title" and not ui.actions.is_empty() and ui.actions[0][0]=="story","Story is the first mode"): return false
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.page=="story_book" and not ui.actions.is_empty() and ui.actions[0][0]=="tickets","The journal is the active story"): return false
+	press(KEY_ENTER)
+	await settle()
+	return check(game.page=="tickets","Resume through Story")
 
 func unload():
 	if not is_instance_valid(game): return
@@ -106,7 +105,7 @@ func title():
 
 func restart(stage,state):
 	await title()
-	if not await select("tickets"): return false
+	if not await resume_story(): return false
 	return at(stage,state)
 
 func escape(state):
@@ -129,7 +128,7 @@ func fail_save(key):
 		"Failed writes leave "+stage+" ready to retry")
 
 func depart():
-	if not check(game.ui.actions.size()>0 and game.ui.actions[0][0]=="ticket_kitchen",
+	if not check(not game.ui.actions.is_empty() and game.ui.actions[0][0]=="ticket_kitchen",
 			"The kitchen is first on the completed appointment receipt"): return
 	await fail_save(KEY_ENTER)
 	press(KEY_ENTER)
@@ -195,10 +194,13 @@ func dispatch(outcome):
 func replay(outcome):
 	check(game.journal.trip.kitchen.final_choice==outcome,"The courtyard reflects the saved trip")
 	var before=FileAccess.get_sha256(file+".campaign")
-	press(KEY_ENTER)
+	# The live flow advances to the drive. Exercise legacy replay via the
+	# cleanup helper so old receipts still keep the original van decision.
+	game.journal.trip.kitchen._finish(game)
 	await settle()
 	if not at("receipt",outcome): return
-	if not await select("ticket_kitchen"): return
+	game.action("ticket_kitchen")
+	await settle()
 	if not at("kitchen_drive",outcome): return
 	await enter_room(outcome)
 	if failures: return
@@ -209,11 +211,17 @@ func replay(outcome):
 	press(KEY_ENTER)
 	await settle()
 	if not at("courtyard",outcome): return
+	await fail_save(KEY_ENTER)
+	check(FileAccess.get_sha256(file+".campaign")==before,"Replaying keeps the original saved branch")
+	var city=game.city
+	var trip=game.journal.trip
 	press(KEY_ENTER)
 	await settle()
-	if not at("receipt",outcome): return
+	if not at("ride_drive",outcome): return
+	check(game.city==city and game.journal.trip==trip and trip.ride.pickup==(outcome=="pots"),
+		"Enter leaves the courtyard for the saved Day 4 job without reloading")
+	check(from_disk().ride=="drive","Enter saves the next job")
 	await escape(outcome)
-	check(FileAccess.get_sha256(file+".campaign")==before,"Replaying keeps the original saved branch")
 
 func kitchen(outcome):
 	seed_file({})
@@ -246,12 +254,13 @@ func kitchen(outcome):
 	if at("courtyard",other): await escape(other)
 
 func practice():
-	# A player trying the kitchen early must keep their unfinished gate run.
+	# The old kitchen fixture must keep an unfinished story intact.
 	seed_file({"appointment":"driving"})
 	await title()
 	var before=game.journal.record.duplicate(true)
 	var digest=FileAccess.get_sha256(file+".campaign")
-	if not await select("ticket_practice"): return
+	game.journal.sample_kitchen(game)
+	await settle()
 	if not check(game.journal.practice and game.journal.stage=="kitchen_drive","Take a practice drive"): return
 	for key in [KEY_TAB,KEY_E,KEY_TAB,KEY_E,KEY_H,KEY_2,KEY_ENTER]:
 		press(key)

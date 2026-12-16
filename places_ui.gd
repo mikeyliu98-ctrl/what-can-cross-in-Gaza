@@ -83,15 +83,15 @@ func choose(i):
 
 func _input(e):
 	var c=city()
-	if c and c.mode=="map" and atlas().shopping: return
-	if c and c.mode=="map" and atlas().searching and e is InputEventKey: return
-	if c and c.mode in ["map",""] and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_U:
-		var place=selected if c.mode=="map" else near
-		if place>=0 and marks[place].name=="Al-Ahli Arab Hospital" and (c.mode=="" or not atlas().landmarks):
+	if not c or c.shift_game: return
+	if c.mode=="map" and atlas().shopping: return
+	if c.mode=="map" and atlas().searching and e is InputEventKey: return
+	if c.mode=="" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_U:
+		if near>=0 and marks[near].name=="Al-Ahli Arab Hospital":
 			get_viewport().set_input_as_handled()
-			get_tree().change_scene_to_file("res://hospital/visit.tscn")
+			c.visit_hospital()
 			return
-	if c==null or c.mode!="map" or atlas().landmarks: return
+	if c.mode!="map" or atlas().landmarks: return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_K:
 		choose((selected+1)%marks.size() if marks.size() else 0)
 		get_viewport().set_input_as_handled()
@@ -184,7 +184,7 @@ func _draw():
 		if active>=0:
 			line=marks[active].name+"   ·   Enter to travel      ·      K   Next landmark"
 		if active>=0 and marks[active].name=="Al-Ahli Arab Hospital":
-			line="Al-Ahli    ·    Enter   Travel    ·    U   January 2023 demo"
+			line="Al-Ahli    ·    Enter   Travel    ·    U   January 2023 visit"
 		var w=bold.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+30
 		draw_rect(Rect2(46,712,w,32),panel)
 		draw_string(bold,Vector2(61,734),line,HORIZONTAL_ALIGNMENT_LEFT,-1,17,gold)
@@ -203,5 +203,5 @@ func _draw():
 	var hint="Walk in through the signed door" if mark.has("tile") else "Open to walk around"
 	if mark.kind=="port": hint="Waterfront overlook"
 	if closed_in_layer(mark): hint="Interior closed in this layer   ·   Y   January 2023"
-	if mark.name=="Al-Ahli Arab Hospital": hint="U   Walk the January 2023 hospital demo"
+	if mark.name=="Al-Ahli Arab Hospital": hint="U   Visit the hospital and garden    ·    January 2023"
 	draw_string(regular,Vector2(x+24,184),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,15,muted)

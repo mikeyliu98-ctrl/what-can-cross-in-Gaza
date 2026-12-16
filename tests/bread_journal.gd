@@ -39,17 +39,16 @@ func settle():
 	await process_frame
 	await process_frame
 
-func select(action):
+func resume_story():
 	var ui=game.ui
-	for i in ui.actions.size():
-		if ui.focus>=ui.actions.size() or ui.actions[ui.focus].is_empty(): break
-		if ui.actions[ui.focus][0]==action:
-			press(KEY_ENTER)
-			await settle()
-			if game.journal.trip: game.journal.trip.performance.file_path=file+".json"
-			return true
-		press(KEY_DOWN)
-	return check(false,"Cannot select "+action+" with the keyboard")
+	if not check(game.page=="title" and not ui.actions.is_empty() and ui.actions[0][0]=="story","Story is the first mode"): return false
+	press(KEY_ENTER)
+	await settle()
+	if not check(game.page=="story_book" and not ui.actions.is_empty() and ui.actions[0][0]=="tickets","The journal is the active story"): return false
+	press(KEY_ENTER)
+	await settle()
+	if game.journal.trip: game.journal.trip.performance.file_path=file+".json"
+	return check(game.page=="tickets","Resume through Story")
 
 func unload():
 	if not is_instance_valid(game): return
@@ -94,6 +93,7 @@ func from_disk():
 func invalid_saves():
 	for patch in [{"bread":true},{"bread":3},{"bread":"handoff"},{"bread":"kitchen_return"},
 			{"called":true},{"bread":"bus_handoff","called":true},{"bread":"kitchen_second","called":"yes"},
+			{"finished":true},{"bread":"bus_second","finished":true},{"bread":"kitchen_done","finished":"yes"},
 			{"bread":"choose","ride":""},{"bread":"bus","ride":"drive"},
 			{"bread":"kitchen_handoff","ride":"return"},{"bread":"bus_done","ride":"exchange"}]:
 		var bad=beta_six(true)
@@ -106,6 +106,7 @@ func at(stage,state,called=false):
 	var expected=prior.duplicate(true)
 	if state!="": expected.bread=state
 	if called: expected.called=true
+	if stage=="finale": expected.finished=true
 	return check(game.page=="tickets" and not j.practice and j.stage==stage
 			and j.record==expected and from_disk()==expected,
 		"Expected %s with bread '%s', saw %s and %s"%[stage,state,j.stage,j.record.get("bread","")])
@@ -119,7 +120,7 @@ func restart(stage,state,called=false):
 		check(game.page=="title" and not game.city and not game.journal.trip
 			and FileAccess.get_sha256(file+".campaign")==digest,"Escape preserves "+state)
 	await title()
-	if not await select("tickets"): return false
+	if not await resume_story(): return false
 	return at("bread_drive" if stage=="bread_call" else stage,state,called)
 
 func fail_save(code):
@@ -186,7 +187,7 @@ func grocer(state):
 	saved.bread=state
 	seed_file(saved)
 	await title()
-	if not await select("tickets"): return false
+	if not await resume_story(): return false
 	var t=game.journal.trip
 	var road=t.cue.path
 	var suffix=road.slice(road.find(t.PARK))
@@ -262,12 +263,22 @@ func assisted_leg(first,second,called=false):
 	await speech(stem)
 	payload(0 if second else 1)
 	var trip=game.journal.trip
-	if not second: await fail_save(KEY_ENTER)
+	var cargo=trip.ride.cargo
+	await fail_save(KEY_ENTER)
 	press(KEY_ENTER)
 	await settle()
 	if second:
-		if at("receipt",next,called):
-			check(not trip.ride,"Release the encounter at the receipt")
+		if not at("finale",next,called): return
+		check(not game.journal.trip and not game.city and not is_instance_valid(cargo),
+			"Release the last encounter at the ending")
+		if not await restart("finale",next,called): return
+		check(not game.ui.actions.any(func(a): return a[0] in ["ticket_ride","ticket_kitchen","ticket_drive","ticket_revisit"]),
+			"The ending never leads back to older jobs")
+		var digest=FileAccess.get_sha256(file+".campaign")
+		press(KEY_ESCAPE)
+		await settle()
+		check(game.page=="title" and not game.city and FileAccess.get_sha256(file+".campaign")==digest,
+			"Leave the finished story without touching the result")
 	else:
 		check(game.journal.trip==trip,"No reload between deliveries")
 		at("bread_drive",first+"_second")
@@ -280,7 +291,7 @@ func chapter(first):
 	var last=trip.ride.yard if trip.ride.pickup else trip.ride.stop
 	await fail_save(KEY_J)
 	if first=="bus": press(KEY_J)
-	else: click(trip.ride.BREAD.get_center())
+	else: click(trip.ride.CONTINUE.get_center())
 	await settle()
 	check(game.city==city and game.journal.trip==trip,"Carry the city from day four into the bread run")
 	check(not is_instance_valid(last) and city.truck.visible,"Clear the old stop and show the truck")
@@ -304,9 +315,11 @@ func practice():
 	var digest=FileAccess.get_sha256(file+".campaign")
 	await title()
 	for option in [KEY_ESCAPE,KEY_1,KEY_2]:
-		if not await select("ticket_bread"): return
+		game.journal.sample_kitchen(game,"bread")
+		await settle()
+		if game.journal.trip: game.journal.trip.performance.file_path=file+".json"
 		var j=game.journal
-		if not check(j.practice and j.stage=="bread_choose","Open practice from the title"): return
+		if not check(j.practice and j.stage=="bread_choose","Start the isolated bread fixture"): return
 		click(Vector2(50,300))
 		if not check(j.stage=="bread_choose","A stray click cannot pick an order"): return
 		if option==KEY_ESCAPE: press(option)
@@ -328,7 +341,7 @@ func practice():
 				await settle()
 		check(game.page=="title" and not game.city and not j.practice and j.record==saved
 			and FileAccess.get_sha256(file+".campaign")==digest,"Practice restores the exact previous run")
-	if not await select("tickets"): return
+	if not await resume_story(): return
 	var j=game.journal
 	if check(j.stage=="bread_drive" and not j.practice and j.trip.ride.second and not j.trip.ride.bus_first,
 			"Continue the saved second drive after practice"): payload(1)

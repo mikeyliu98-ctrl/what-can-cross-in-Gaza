@@ -53,6 +53,7 @@ func valid(d):
 	if not d.has_all(SHIFT) or not d.get("book") is Dictionary or not d.book.has_all(BOOK): return false
 	if not d.shift is int or d.shift<0 or d.shift>=Ledger.new().data.variants.size(): return false
 	if not d.get("chapter",false) is bool: return false
+	if not d.get("replaces","") is String: return false
 	if d.get("chapter",false) and d.shift!=preload("res://before_noon.gd").VARIANT: return false
 	if not d.arrived is int or d.arrived< -1 or d.arrived>2: return false
 	if not d.chosen_stop is int or d.chosen_stop<0 or d.chosen_stop>5: return false
@@ -117,6 +118,10 @@ func write(game):
 	if run_id.is_empty(): run_id=Crypto.new().generate_random_bytes(16).hex_encode()
 	var data={"format":FORMAT,"chapter":game.chapter,"id":run_id,"profile":[profile.gender,profile.style,profile.tone],
 		"truck":game.truck.transform,"player":game.player.transform,"cargo":{},"book":{}}
+	if game.chapter and game.superseded_run:
+		data.replaces=game.superseded_run
+	elif owned() and saved.has("replaces"):
+		data.replaces=saved.replaces
 	if game.campaign.active:
 		data.format=CITY_FORMAT
 		data.campaign=game.campaign.snapshot(game)

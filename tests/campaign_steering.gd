@@ -98,7 +98,10 @@ func branch(north):
 func run():
 	for north in [false,true]:
 		await branch(north)
+		var journal=g.journal_path
 		g.queue_free()
 		for f in 6: await process_frame
+		for path in [journal,journal+".shift"]:
+			if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Steering checks over ",roundi(metres)," metres, ",steering_changes," steering inputs, failures ",failures)
 	quit(1 if failures>0 else 0)

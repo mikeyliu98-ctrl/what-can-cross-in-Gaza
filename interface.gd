@@ -86,17 +86,17 @@ func _draw():
 			if last=="arrival" and game.campaign.active: DriveHUD.arrival(self)
 			else: visit()
 		"letters":
-			if game.campaign.active and game.journal_saved: DriveHUD.ending(self)
+			if game.journal_saved: DriveHUD.ending(self)
 			else:
 				rect(0,0,1440,900,Color(.02,.09,.1,.55))
 				letters()
 		"city_load":
 			rect(0,0,1440,900,ink)
 			txt("EXPLORATION    /    GAZA CITY",108,516,21,pop,bold)
-			txt("Al-Ahli Arab Hospital" if game.loading_scene==game.HOSPITAL_SCENE else "Preparing the streets",105,602,68,paper,title)
+			txt("Preparing the streets",105,602,68,paper,title)
 			rect(108,650,1224,4,Color("405555"))
-			rect(108,650,1224*game.city_progress*(.2 if game.loading_scene==game.HOSPITAL_SCENE else 1.),4,pop)
-			txt("An imagined visit to the Old City in January 2023." if game.loading_scene==game.HOSPITAL_SCENE else "On the atlas, press O to walk through the Old City or G to change graphics.",108,707,24,paper)
+			rect(108,650,1224*game.city_progress,4,pop)
+			txt("O   Old City      U   Al-Ahli Hospital      D   Depot      G   Graphics",108,707,24,paper)
 		"profile": character_menu()
 		"": hud()
 		"impact":
@@ -117,52 +117,57 @@ func _draw():
 				_: dialog()
 
 func opening():
-	for x in range(0,1080,3):
-		rect(x,0,3,900,Color(.022,.035,.03,.96*(1-smoothstep(180,1080,x))))
-	for y in range(680,900,2):
-		rect(0,y,1440,2,Color(.021,.036,.03,.94*smoothstep(680,900,y)))
-	var pale=Color("f1eddf")
-	var amber=Color("e9be78")
-	var light=Color("babcae")
-	rect(84,84,38,3,amber)
-	txt("G A Z A     /     F I E L D    J O U R N A L",141,92,17,amber,bold)
-	txt("WHAT CAN",79,218,122,pale,title)
-	txt("CROSS?",78,355,165,pale,title)
-	paragraph("Drive across Gaza City as "+game.player.identity.first_name()+". Three partners. One truck.",86,401,485,22,pale)
-	var buttons_list=[
-		["chapter","Before Noon","CITY DRIVE"],
-		["start","Single shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]],
-		["ticket_bread","The Bread Run","FEB 2025  /  PRACTICE"],
-		["ticket_preview","Try both drives","DAY 4  /  PRACTICE"],
-		["explore","Explore Gaza City","FREE ROAM"],
-		["hospital","Al-Ahli Arab Hospital","WALKING DEMO"],
-		["profile","Choose character",game.player.identity.first_name().to_upper()],
-		["settings","Effects & subtitles",""],
-		["shift","Change shift","%02d    /    %02d"%[game.shift+1,b.data.variants.size()]]]
-	if game.journal.available():
-		var chapter="One More Bowl" if game.journal.record.get("kitchen","")!="" else "Two Bus Tickets"
-		if game.journal.record.get("ride","")!="": chapter="Who Rides Tomorrow?"
-		if game.journal.record.get("bread","")!="": chapter="Bread run · resume"
-		buttons_list.insert(2,["tickets",chapter,game.journal.day_label().to_upper()+"   /   "+game.journal.next_stop().to_upper()])
-	if game.journal.record.get("appointment")!="done":
-		buttons_list.insert(2,["ticket_practice","One More Bowl","PRACTICE  /  NO SAVE"])
-	buttons_list.append(["classic_chapter","Short route","LOCAL"])
-	if game.checkpoint.saved:
-		buttons_list.push_front(["continue_shift","Continue shift",game.checkpoint.describe()])
-	var height=mini(39,floori(300./buttons_list.size()))
-	for i in buttons_list.size():
-		var y=454+i*height
-		var r=Rect2(84,y,503,height-1)
-		var sel=focus==i or r.has_point(mouse)
-		if sel:
-			rect(84,y,503,height-1,Color(.89,.84,.69,.1))
-			rect(84,y+5,3,height-10,amber)
-		txt(buttons_list[i][1],105,y+height/2+8,24,pale if sel else light,bold)
-		draw_string(bold,Vector2(354,y+height/2+6),buttons_list[i][2],HORIZONTAL_ALIGNMENT_RIGHT,213,16,amber)
-		actions.append([buttons_list[i][0],r])
-	paragraph("Fiction set during Israeli airstrikes in Gaza. Includes displacement and non-graphic death.",86,776,517,19,pale)
+	# Two ways into one city. The smaller controls change shared preferences.
+	for x in range(0,1152,3):
+		rect(x,0,3,900,Color(.02,.056,.052,.96*(1-smoothstep(205,1090,x))))
+	for y in range(645,900,3):
+		rect(0,y,1440,3,Color(.026,.06,.053,.97*smoothstep(638,877,y)))
+	var pale=Color("f6efdb")
+	var amber=Color("ffc27a")
+	var light=Color("c4d2c8")
+	rect(84,78,43,3,amber)
+	txt("G A Z A   C I T Y      /      F I E L D   J O U R N A L",147,85,17,amber,bold)
+	txt("WHAT CAN",79,214,119,pale,title)
+	txt("CROSS?",78,345,158,pale,title)
+	var player_name=game.player.identity.first_name()
+	txt("One truck. Three partners. A promise to call back.",86,390,23,pale)
+	var detail=game.Story.summary(game)
+	_mode("story","Story mode",detail,436)
+	_mode("explore","Explore mode","City atlas    ·    Old City    ·    Al-Ahli Hospital",548)
+	var prefs=[["profile","Character    /    "+player_name],["settings","Effects & subtitles"]]
+	for i in prefs.size():
+		var r=Rect2(85+260*i,681,244,51)
+		var sel=focus==actions.size() or r.has_point(mouse)
+		if sel: rect(r.position.x,730,215,2,amber)
+		txt(prefs[i][1],r.position.x,715,21,amber if sel else light,bold)
+		actions.append([prefs[i][0],r])
+	paragraph("Story and local work depict displacement, airstrikes and non-graphic death.",86,768,546,19,pale,2)
 	paragraph(LIGHT,86,855,990,17,light)
-	txt(("09:50" if focus<actions.size() and actions[focus][0]=="chapter" else "08:00")+"    /    STAGING YARD",1137,853,20,pale,bold)
+	draw_string(bold,Vector2(1030,855),"↑  ↓    Select      Enter    Open",HORIZONTAL_ALIGNMENT_RIGHT,325,18,pale)
+
+func _mode(key,name,detail,y):
+	var r=Rect2(84,y,540,100)
+	var sel=focus==actions.size() or r.has_point(mouse)
+	var hue=Color("ffc27a")
+	var line=ink if sel else hue
+	draw_rect(r,hue if sel else Color(.044,.109,.105,.9))
+	if not sel: draw_rect(r,Color(.79,.87,.82,.39),false,1.)
+	txt(name,171,y+43,36,ink if sel else paper,title)
+	txt(detail,172,y+76,19,ink if sel else Color("c5d6cd"),regular,390)
+	draw_set_transform(Vector2(128,y+50))
+	if key=="story":
+		draw_rect(Rect2(-15,-18,30,36),line,false,2.4,true)
+		draw_line(Vector2(-8,-18),Vector2(-8,18),line,2.,true)
+		for a in [-8,-2,4]: draw_line(Vector2(-3,a),Vector2(9,a),line,1.8,true)
+	else:
+		draw_arc(Vector2.ZERO,18.,0.,TAU,44,line,2.,true)
+		var tip=Vector2(7,-13)
+		var side=tip.orthogonal().normalized()*5.
+		draw_colored_polygon(PackedVector2Array([side,tip,-side]),line)
+		draw_polyline(PackedVector2Array([side,-tip,-side]),line,1.8,true)
+	draw_set_transform(Vector2.ZERO)
+	draw_polyline(PackedVector2Array([Vector2(580,y+41),Vector2(589,y+50),Vector2(580,y+59)]),line,3.,true)
+	actions.append([key,r])
 
 func character_menu():
 	var who=game.player.identity
@@ -502,28 +507,28 @@ func subtitles(spoken,x,top):
 
 func dialog():
 	match last:
-		"try_ride":
-			card("WHO RIDES TOMORROW?","Yesterday the kitchen van made one trip. Choose what it carried and drive the other job this morning.",[
-				["ticket_pots","1     Sent meals yesterday      /      Pick up the cook"],
-				["ticket_cooks","2     Collected the cooks      /      Deliver the first batch"],
-				["ticket_cancel","Back    /    Esc"]],"DAY 04     /     PRACTICE     ·     NO SAVE")
 		"journal_error":
 			card("COULD NOT SAVE TOMORROW","The previous notebook is intact. Check free space and retry.",[["finish","Retry"],["journal_skip","Read today’s replies"]])
 		"saved_shift":
-			card("SHIFT SAVED","Resume from the main menu or the city briefing. The truck will be stopped. Your city journal is saved separately.",[["play","Resume shift"],["board","Return to dispatch"],["restart","Main menu"]],game.checkpoint.describe())
+			var next="Choose Story mode to continue." if game.chapter else "Open the depot in Explore mode to continue."
+			card("PROGRESS SAVED",next+" Your truck will be parked. The city journal is saved separately.",[["play","Resume shift"],["board","Return to dispatch"],["restart","Main menu"]],game.checkpoint.describe())
 		"save_error":
 			card("COULD NOT SAVE","Check that there is free space on this device. You can continue playing and try again from dispatch.",[["board","Return to dispatch"]])
 		"missing_shift":
 			card("SAVE UNAVAILABLE","The saved shift could not be opened on this device. Your city journal is separate.",[["return_to_start","Go back"]])
 		"replace_shift":
 			var previous=game.checkpoint.describe() if game.checkpoint.saved else "UNREADABLE SAVE"
-			card("REPLACE SAVED SHIFT?","This device keeps one shift at a time. Replacing it removes the earlier checkpoint. The city journal stays intact.",[["board","Keep previous save"],["replace_shift","Replace with current shift"]],previous)
+			card("REPLACE SAVED SHIFT?","This replaces the earlier truck checkpoint for this mode. The city journal and the other mode stay saved.",[["board","Keep previous save"],["replace_shift","Replace with current shift"]],previous)
+		"story_book":
+			game.Story.book(self)
+		"replace_story":
+			card("START A NEW STORY?","Your first new checkpoint replaces the saved truck. Finishing the first morning replaces the previous story notebook. Explore and local work stay saved.",[["story_cancel","Keep current story    /    Esc"],["begin_story","Start again from Before Noon"]],"STORY    /    NEW GAME")
+		"continue_old":
+			card("CONTINUE THIS MORNING?","This truck belongs to another morning. Completing it replaces your previous story notebook. Go back to open that notebook instead.",[["story_cancel","Go back    /    Esc"],["continue_original","Continue with this truck"]],"STORY    /    TWO SAVES")
 		"brief":
-			var options=[["start","Open dispatch board"],["chapter","Before Noon     /     Story chapter"],["shift","Change shift     /     %02d of %02d"%[game.shift+1,b.data.variants.size()]],["settings","Effects & subtitles"],["cancel_shift","Return to the street" if game.city.brief_from_street else "Return to the city map"]]
-			if game.checkpoint.saved:
-				options[0][1]="Start new shift"
-				options.push_front(["continue_shift","Continue    /    "+game.checkpoint.describe()])
-			card("ONE TRUCK, THREE REQUESTS","Take a fictional aid shift on the city streets. This story includes displacement, sudden strikes and non-graphic deaths. Adjust effects before starting.",options,"GAZA CITY    /    STORY")
+			var job=["start","Take the next delivery"]
+			if game.checkpoint.saved: job=["continue_shift","Continue delivery    /    "+game.checkpoint.describe().right(5)]
+			card("LOCAL WORK","Drive a load for the depot, then return to the city. Work may involve airstrikes, displacement and non-graphic death. Your story stays saved.",[job,["settings","Effects & subtitles"],["cancel_shift","Back to the street    /    Esc" if game.city.brief_from_street else "Back to the atlas    /    Esc"]],"EXPLORE    /    DISPATCH DEPOT")
 		"note":
 			var site=b.sites[game.note_site]
 			card(site.name.to_upper(),site.line,[["next_note","Next message    /    "+b.sites[(game.note_site+1)%3].lead],[game.note_back,"Return to load    /    Esc" if game.note_back=="plan" else "Return to dispatch    /    Esc"]],"VOICE NOTE   %d OF 3    /    %s    /    %s"%[game.note_site+1,site.time,site.access.to_upper()])
@@ -532,7 +537,7 @@ func dialog():
 			for k in game.options:
 				buttons.append([k,k+"     /     "+("On" if game.options[k] else "Off")])
 			buttons.append(["back","Return"])
-			card("EFFECTS & SUBTITLES","Quiet drive skips road events, including distant strikes. The separate single shifts have scripted scenes. Arabic voices are synthetic.",buttons,"PREFERENCES")
+			card("EFFECTS & SUBTITLES","Quiet drive skips road events, including distant strikes. Local depot work includes scripted scenes. Arabic voices are synthetic.",buttons,"PREFERENCES")
 		"border":
 			if game.campaign.active:
 				card("CARGO ENTRY","%d ready    ·    %d dry    /    Crew transfer   +25 min"%[b.ids("truck","R").size(),b.ids("truck","D").size()],[["present","Present manifest"],["hold","End shift"]],b.clock()+"    /    TRANSFER BAY")
@@ -582,7 +587,7 @@ func dialog():
 		"dispatch":
 			card("MOVEMENT STOPPED",b.medical+" I’ve logged %d confirmed receipts. I’m closing the route."%b.ids("received").size(),[["finish","Record the shift as Dima"]],"DIMA    /    DISPATCHER’S ACCOUNT")
 		"closing":
-			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["sources","Read the sources"],["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["credits","Credits"],["roam","Explore the city"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
+			card("AFTER THE SHIFT","WFP reported on 20 October 2025 that an oven in Nuseirat was baking again as supplies returned. Support opens WFP’s official campaign in your browser.",[["sources","Read the sources"],["donate","Support WFP’s food assistance in Gaza"],["fallback","Campaign landing page"],["credits","Credits"],["explore" if game.chapter else "roam","Explore mode"],["restart","Main menu"],["exit","Exit"]],"EPILOGUE    /    20 OCT 2025")
 		"credits":
 			card("WHAT CAN CROSS?","Map © OpenStreetMap contributors (ODbL). MakeHuman and Poly Haven assets. WFP mark © WFP. Fictional dialogue. Synthetic Arabic by Piper (Kareem and ClArTTS). See data/DIALOGUE.md for sources.",[["closing","Return"]],"CREDITS")
 
@@ -608,7 +613,7 @@ func debrief():
 	paragraph(b.medical,150,683,1110,23,ink,3)
 	btn("letters" if game.chapter else "closing","Last messages" if game.chapter else "Continue",149,755,318,60,true)
 	btn("sources","Read the sources",485,755,275,60)
-	btn("roam","Explore the city",783,755,295,60)
+	btn("explore" if game.chapter else "roam","Explore mode",783,755,295,60)
 
 func history():
 	rect(74,38,1292,824,paper)
@@ -621,6 +626,9 @@ func history():
 		txt(s[2],385,y+21,23,ink,bold)
 		paragraph(s[3],385,y+51,900,20)
 		btn("source"+str(i),s[1],126,y+29,186,44)
+	if game.source_from_finale:
+		btn("story_return","Return to Dima    /    Esc",125,780,344,58,true)
+		return
 	btn("letters" if game.chapter else "closing","Last messages" if game.chapter else "To closing screen",125,780,300,58,true)
 	btn("debrief","Back to debrief",440,780,243)
 
@@ -823,8 +831,8 @@ func letters():
 		txt(s.lead,197,y+24,29,teal,bold)
 		txt("%d of %d signed"%[s.received,s.need],197,y+58,19,grey)
 		paragraph(game.Morning.message(game,i),419,y+27,810,25,ink,3)
-	if game.campaign.active and game.journal_saved: btn("letters","Back to results",197,717,342,63,true)
+	if game.journal_saved: btn("letters","Back to results",197,717,342,63,true)
 	else: btn("debrief","Read the shift log",197,717,342,63,true)
-	if game.campaign.active and game.journal_saved: btn("debrief","Read shift log",555,717,331,63)
-	else: btn("roam","Explore the city",555,717,331,63)
+	if game.journal_saved: btn("debrief","Read shift log",555,717,331,63)
+	else: btn("explore" if game.chapter else "roam","Explore mode",555,717,331,63)
 	btn("restart","Main menu",902,717,340,63)
