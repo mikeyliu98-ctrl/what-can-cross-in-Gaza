@@ -1,0 +1,6 @@
+9b112ae95db1acb44b51703aaa2f86e746d394154e1113363d466abefe2d04a6  WhatCanCross-1.11.0-beta.1-macOS-AppleSilicon.zip
+9952070f046c7864fcab51dc127d956932af391793d7365411e202f2da8b7ab6  WhatCanCross-1.11.0-beta.1-macOS-Intel.zip
+d0a9363e6ebeea0cb9c7f475f5dc33cce7db1c77baf680407112c6bc1dd262f3  WhatCanCross-1.11.0-beta.1-source.zip
+7d9d1baf21ce8164a9d9fabdb1eafac8a3bffc7c3393ada836fc050c81401c32  Checks.json
+f8169c4188e5436174be9235cb22f39c3a8602900d8e4835bf2775af92f1344a  Market-Street.html
+8d1fb582bc34a0ffb6230ecf269e4db317abbe45dc465a39108664031028f8e1  WhatCanCross-Quick-Guide.pdf

@@ -1,0 +1,221 @@
+{
+  "version": "1.11.0-beta.1",
+  "revision": "ec24d61b16611ca19424cb43dc9e15084ebb95ee",
+  "environment": "Godot 4.6 stable on Linux. Exported game data tested headlessly, visual checks with Mesa software rendering. Simulation rates do not indicate GPU frame rate.",
+  "visual_review": "Rendered main menu, story continuation, start-over prompt, later stop, field notes and closing page in the exported game data. Nine further views from the export cover the cab, grocer, kitchen, market walk and atlas. Checked local activity and the same streets before and after the detail pass using the source project. Software OpenGL lacks VSync control and Forward+ subsurface scattering.",
+  "migration": "1.10 beta 8 wrote four save files. 1.11 beta 1 restored both morning routes and their distinct cargo plans, depot delivery 05, and the final bakery reply with a remembered call. A separate pre-loading checkpoint restored its empty truck. Eight setup checks and fourteen recovery checks passed.",
+  "render_comparison": {
+    "method": "Two matched first-person views from the Market Street travel point in Explore. The player model was hidden, the camera was fixed at 1.58 m, 640 x 400 output. Godot compatibility renderer on Mesa. These are counts of visible geometry submissions. They exclude shadow costs, GPU timing and native Mac rendering. The updated stalls, people and street details increase drawing work in these views.",
+    "previous": "1.10.0-beta.8",
+    "current": "1.11.0-beta.1",
+    "views": {
+      "Balanced / Market stall": {
+        "previous": {
+          "visible_draw_calls": 414,
+          "visible_primitives": 147936,
+          "blocks": 16,
+          "detailed": 4,
+          "scale": 0.9
+        },
+        "current": {
+          "visible_draw_calls": 469,
+          "visible_primitives": 174860,
+          "blocks": 16,
+          "detailed": 4,
+          "scale": 0.9
+        },
+        "change_in_visible_calls_percent": 13.3
+      },
+      "Balanced / Toward the kitchen": {
+        "previous": {
+          "visible_draw_calls": 458,
+          "visible_primitives": 161621,
+          "blocks": 16,
+          "detailed": 4,
+          "scale": 0.9
+        },
+        "current": {
+          "visible_draw_calls": 574,
+          "visible_primitives": 191137,
+          "blocks": 16,
+          "detailed": 4,
+          "scale": 0.9
+        },
+        "change_in_visible_calls_percent": 25.3
+      },
+      "Air / Market stall": {
+        "previous": {
+          "visible_draw_calls": 383,
+          "visible_primitives": 141753,
+          "blocks": 13,
+          "detailed": 4,
+          "scale": 0.78
+        },
+        "current": {
+          "visible_draw_calls": 426,
+          "visible_primitives": 166997,
+          "blocks": 13,
+          "detailed": 4,
+          "scale": 0.78
+        },
+        "change_in_visible_calls_percent": 11.2
+      },
+      "Air / Toward the kitchen": {
+        "previous": {
+          "visible_draw_calls": 412,
+          "visible_primitives": 155497,
+          "blocks": 13,
+          "detailed": 4,
+          "scale": 0.78
+        },
+        "current": {
+          "visible_draw_calls": 508,
+          "visible_primitives": 183171,
+          "blocks": 13,
+          "detailed": 4,
+          "scale": 0.78
+        },
+        "change_in_visible_calls_percent": 23.3
+      }
+    }
+  },
+  "game_data_sha256": "188342e8ddf9fc10c5359ba5d364c1bde0038a67a242cf9ace2ec27671bc6c3e",
+  "living_city": "The scripted walk covers loading a saved second appointment, sharing or keeping the tea, a failed save, controls and bilingual lines, independent Story and Explore memories, the actual route on foot and the kitchen doorway. The separate visual run moves the player between camera locations. Headless checks use physical movement.",
+  "preview": "Local in-memory browser check of the standalone comparison on five viewport sizes from 320 to 1310 pixels wide. All three Arabic clips, keyboard and button controls worked. No external requests.",
+  "driving": [
+    "First visit / red / 140 m, peak drift 0.1 m in 16.4 s",
+    "First visit / green / 254 m, peak drift 0.75 m in 32.4 s",
+    "Appointment / green / 394 m, peak drift 0.75 m in 46.4 s",
+    "Appointment / red / 394 m, peak drift 0.82 m in 46.4 s"
+  ],
+  "kitchen_driving": [
+    "Kitchen from red / 206 m in 23.0 s / peak drift 0.1 m",
+    "Kitchen from green / 188 m in 25.8 s / peak drift 0.82 m"
+  ],
+  "ride_driving": [
+    "Breakfast / 167 m in 23.9 s / peak drift 0.81 m",
+    "Bus stop / 160 m in 18.4 s / peak drift 0.0 m",
+    "Kitchen return / 160 m in 18.6 s / peak drift 0.0 m"
+  ],
+  "bread_driving": [
+    "Bread bus / 160 m in 18.6 s / peak drift 0.0 m",
+    "Bread bus_second / 327 m in 39.9 s / peak drift 0.8 m",
+    "Bread bus_second via grocer / 327 m in 40.8 s / peak drift 0.82 m",
+    "Bread kitchen / 167 m in 24.0 s / peak drift 0.79 m",
+    "Bread kitchen_second / 327 m in 39.7 s / peak drift 0.79 m",
+    "Bread kitchen_second via grocer / 327 m in 40.6 s / peak drift 0.79 m"
+  ],
+  "bread_contacts": [
+    "Shelter / 1356 grip samples, max gap 3.66 mm, finger clearance 87.95 mm",
+    "Kitchen / 1356 grip samples, max gap 3.66 mm, finger clearance 87.95 mm"
+  ],
+  "contact_samples": [
+    "Hand to pot gap 3.66 mm",
+    "Hand to bag gap 0.0 mm"
+  ],
+  "packed_test_runs_passing": 82,
+  "source_test_runs_passing": 26,
+  "extra_check": "Three keyboard playthroughs from the first morning through both gate visits and kitchen dispatch, the courtyard, both Day 4 outcomes, bread deliveries with and without a phone call, and the closing page with a cold reopen. Assisted travel between later stops. 427 checks passed with the export.",
+  "streaming_check": "The Godot 4.6 headless renderer uses synchronous loading. A separate X11 test of the source confirmed background worker loads on a graphics backend.",
+  "source_check": "Clean extraction and import, 18 cached scenes, 12 new lines, 19 local encounters, street signs and other facade detail, bicycle, dust, cab, both modes, saved games, six hospital visits, both bakery orders and grocer calls, nine other street legs, both kitchen outcomes, both Day 4 jobs, geometry and truck restoration, chapter saves, captions, controls, performance reporting, campaign journal and city streaming tested after extraction. All tracked files match.",
+  "archive_checks": "ZIP integrity, version, signed Mach-O CPU slices, executable flags, exported game data, Info.plist, resource manifests, icon, privacy file and SHA-256 and SHA-1 code page hashes verified.",
+  "remaining": [
+    "Street characters are nonblocking by design. Players can pass through them.",
+    "One transient Godot native error during a development test of the bakery route. Isolated repeats and the final packed and fresh source runs passed.",
+    "macOS launch and M4 performance need native testing",
+    "Ad hoc signature only, no Apple notarization",
+    "Synthetic Arabic needs local review, especially wording and delivery. Humans and environments are stylised prototypes."
+  ],
+  "sha256": {
+    "Market-Street.html": "f8169c4188e5436174be9235cb22f39c3a8602900d8e4835bf2775af92f1344a",
+    "WhatCanCross-1.11.0-beta.1-macOS-AppleSilicon.zip": "9b112ae95db1acb44b51703aaa2f86e746d394154e1113363d466abefe2d04a6",
+    "WhatCanCross-1.11.0-beta.1-macOS-Intel.zip": "9952070f046c7864fcab51dc127d956932af391793d7365411e202f2da8b7ab6",
+    "WhatCanCross-1.11.0-beta.1-source.zip": "d0a9363e6ebeea0cb9c7f475f5dc33cce7db1c77baf680407112c6bc1dd262f3",
+    "WhatCanCross-Quick-Guide.pdf": "8d1fb582bc34a0ffb6230ecf269e4db317abbe45dc465a39108664031028f8e1"
+  },
+  "tests": {
+    "hospital": "Hospital checks 69 failures 0",
+    "hospital_walk": "Forward walk (0.0, 0.000897, -26.07523) gates [true, true]",
+    "hospital_audio": "Hospital audio & visitor checks 129 failures 0",
+    "hospital_performance": "Performance path failures 0",
+    "hospital_graphics": "Hospital graphics checks 21 failures 0",
+    "city_graphics": "City graphics checks 31 failures 0",
+    "dispatch": "Failures: 0",
+    "dispatch_atlas": "Failures: 0",
+    "people": "PASS Street outfits and poses match the offline library []",
+    "kit": "PASS Bays face the street (war=true)",
+    "old_town": "Failures: 0",
+    "places": "Failures: 0",
+    "architecture": "Architecture checks 163, failures 0",
+    "explore": "Failures: 0",
+    "visitors": "Indoor visitor checks 120, failures 0",
+    "dialogue": "Checked 96 clips, 338 assertions passed. Failures: 0",
+    "cargo": "Failures: 0",
+    "branches": "Failures: 0",
+    "city_coverage": "City coverage 82 arrivals, 527 checks, failures 0",
+    "memory_walks": "Walked 3484.0 m, 0 sidesteps, 400 checks. Failures: 0",
+    "neighbourhood_rooms": "Neighbourhood room checks 504 failures 0",
+    "shop_orders": "Checked 127 failures 0",
+    "route10": "Failures: 0",
+    "route30": "Failures: 0",
+    "route60": "Failures: 0",
+    "route17": "Position (0.0, 0.000897, -26.07523)",
+    "scene_test23": "Entry [(389.9891, 0.0, 656.1813), (-0.798635, 0.0, -0.601815), \"market\", 0, 0, 0.0] bakes 1",
+    "walk_compass": "Compass stops 60 of 60",
+    "manifest": "Manifest checks 124 failures 0",
+    "before_noon": "Before Noon checks 110 failures 0",
+    "checkpoints": "Checkpoint checks 111 failures 0",
+    "city_audio": "City sound checks 28 failures 0",
+    "stream_returns": "Street return checks 97 failures 0",
+    "shop_finder": "Shop finder checks 57 failures 0",
+    "save_integrity": "Checks 16 failures 0",
+    "campaign_events": "Campaign incident checks 39508 failures 0",
+    "campaign_matrix": "Campaign state runs 46400 dry-only waits rejected 1000 failures 0",
+    "campaign_navigation": "Campaign navigation checks 310 failures 0",
+    "campaign_journal": "Ticket journal checks 25 failures 0",
+    "campaign_play": "Campaign play checks 350 failures 0",
+    "cedar": "Cedar checks 31 failures 0",
+    "campaign_steering": "Steering checks over 12744 metres, 6319 steering inputs, failures 0",
+    "campaign_roads": "Campaign roads checked 12716 m, 27718 collision samples, 608 checks, failures 0",
+    "campaign_play10": "Campaign play checks 350 failures 0",
+    "campaign_play30": "Campaign play checks 350 failures 0",
+    "campaign_crossing": "Crossing checks 18 failures 0",
+    "street_reaction": "Street reaction checks 16 failures 0",
+    "distant_rumble": "Rumble checks 12 failures 0",
+    "skyline_event": "Skyline checks 33 failures 0",
+    "appointments": "Appointment checks 87 failures 0",
+    "ticket_replies": "Ticket reply checks 34 failures 0",
+    "ticket_performance": "Ticket performance checks 36 failures 0",
+    "gate_visits": "Gate visit checks 71 failures 0",
+    "gate_driving": "Gate driving checks 71 failures 0",
+    "kitchen_driving": "Kitchen driving checks 35 failures 0",
+    "kitchen_journal": "Kitchen journal checks 183 failures 0",
+    "kitchen_access": "Kitchen access checks 51 failures 0",
+    "ride_driving10": "Ride driving checks 60 failures 0",
+    "ride_driving30": "Ride driving checks 60 failures 0",
+    "ride_driving60": "Ride driving checks 60 failures 0",
+    "ride_journal10": "Ride journal checks 196 failures 0",
+    "ride_journal30": "Ride journal checks 196 failures 0",
+    "ride_journal60": "Ride journal checks 196 failures 0",
+    "bread_driving10": "Bread driving checks 116 failures 0",
+    "bread_driving30": "Bread driving checks 116 failures 0",
+    "bread_driving60": "Bread driving checks 116 failures 0",
+    "bread_journal10": "Bread journal checks 420 failures 0",
+    "bread_journal30": "Bread journal checks 420 failures 0",
+    "bread_journal60": "Bread journal checks 420 failures 0",
+    "story": "Story flow checks 65 failures 0",
+    "explore_visit": "Explore visit checks 63 failures 0",
+    "modes": "Modes checks 5 failures 0",
+    "vehicle_motion": "Vehicle motion checks 53 failures 0",
+    "vehicle_cab": "Cab checks 18 failures 0",
+    "district_detail": "District detail 328 checks, 0 failures",
+    "district_life": "Checked 19 streets, 13 activities, both periods. Failures: 0",
+    "driving_audio": "Driving audio checks 107 failures 0",
+    "light_cycle": "Street light checks 34 failures 0",
+    "living_city": "Living City checks 73 failures 0",
+    "street_cycle": "Street bicycle checks 18 failures 0",
+    "bread_contact": "Bread contact checks 8 failures 0",
+    "ride_contact": "Ride contact checks 37 failures 0"
+  },
+  "release_packaging": "The Intel and source ZIPs were compressed again for GitHub’s 100 MiB Git file limit. Every archive entry, including signed app data and executable permissions, matches the tested ZIPs."
+}
