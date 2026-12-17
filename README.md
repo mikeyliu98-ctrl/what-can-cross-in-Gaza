@@ -2,6 +2,8 @@
 
 **[Get the stable Mac game and source project on GitHub](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/latest)** · Choose Apple Silicon for M1, M2, M3, M4 and later, or Intel for an older Intel Mac.
 
+**[Download the 1.11.0 beta 1 preview](https://github.com/mikeyliu98-ctrl/what-can-cross-in-Gaza/releases/tag/v1.11.0-beta.1)** · Story mode and Explore mode, the connected campaign and Market Street. The stable release is linked above.
+
 ![Approaching the Great Omari Mosque at sunset in the historical game world](docs/omari-entrance.png)
 
 **One truck, three requests** is an offline, single-player 3D logistics game. Choose a Palestinian coordinator working with local partners during a fictional shift inspired by 2024–2025 reporting on Gaza. The sites, procedures, capacities, travel times, characters, dialogue and mission events are fictional. The delivery stops and route are invented for play. They provide no real-world access information.
@@ -311,7 +313,7 @@ godot --headless --export-release "Mac downloads" ../build/WhatCanCross-download
 python3 tools/mac_downloads.py ../build/WhatCanCross-downloads.zip ../build --local
 ```
 
-This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. The beta 7 Intel archive exceeds that limit.
+This second preset keeps the prebuilt January market block. Each ZIP contains the original signed executable slice from the universal template with the same game data. Use `--local` for direct downloads. Omit it when preparing a Git branch to enforce the 100 MiB limit. From 1.11.0 beta 1 the Intel archive exceeds that limit, so the ZIPs are attached to the GitHub release instead of the downloads branch.
 
 Before distributing on macOS, validate launch, keyboard and trackpad input, audio, Retina scaling, performance and external browser handoff on an actual Mac. For public distribution, arrange Developer ID signing and notarization.
 
